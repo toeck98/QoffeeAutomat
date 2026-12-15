@@ -6,4 +6,4 @@ pytest-homeassistant-custom-component==0.13.375
 ruff==0.17.6
 mypy==2.4.1
 # PyYAML is provided and pinned by homeassistant via pytest-homeassistant-custom-component.
-types-PyYAML==6.0.12.20261122
+types-PyYAML==6.0.12.20261206
