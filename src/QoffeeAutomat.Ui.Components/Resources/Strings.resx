@@ -33,7 +33,10 @@
   <data name="NotFound.Text" xml:space="preserve"><value>There is no page at this address.</value></data>
 
   <data name="Setup.Title" xml:space="preserve"><value>First-run setup</value></data>
-  <data name="Setup.Intro" xml:space="preserve"><value>Set the password of this agent. Paste the setup token from the file secrets/setup-token.txt in the data directory of the agent.</value></data>
+  <data name="Setup.Intro" xml:space="preserve"><value>Set the password of this agent. The setup token proves that you are an administrator on this machine and is deleted automatically once setup completes.</value></data>
+  <data name="Setup.TokenHintTitle" xml:space="preserve"><value>Where to find the setup token</value></data>
+  <data name="Setup.TokenHintWindows" xml:space="preserve"><value>Windows (open as Administrator): C:\ProgramData\QoffeeAutomat\secrets\setup-token.txt</value></data>
+  <data name="Setup.TokenHintLinux" xml:space="preserve"><value>Linux (with sudo): /var/lib/qoffeeautomat/secrets/setup-token.txt</value></data>
   <data name="Setup.Token" xml:space="preserve"><value>Setup token</value></data>
   <data name="Setup.Password" xml:space="preserve"><value>New password</value></data>
   <data name="Setup.PasswordConfirm" xml:space="preserve"><value>Repeat the password</value></data>
