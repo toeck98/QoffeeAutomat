@@ -154,7 +154,7 @@ public partial class SensorsPage
 
     private async Task DeleteAsync(SensorDocument sensor)
     {
-        bool? confirmed = await Dialogs.ShowMessageBox(
+        bool? confirmed = await Dialogs.ShowMessageBoxAsync(
             L["Sensors.Delete.Title"],
             L.Format("Sensors.Delete.Message", sensor.Name, sensor.Id),
             yesText: L["Sensors.Delete"],

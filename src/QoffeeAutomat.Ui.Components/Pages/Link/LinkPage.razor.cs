@@ -207,7 +207,7 @@ public partial class LinkPage
 
     private async Task RevokeAsync(LinkClientInfo client)
     {
-        bool? confirmed = await Dialogs.ShowMessageBox(
+        bool? confirmed = await Dialogs.ShowMessageBoxAsync(
             L["Link.Revoke.Title"],
             L.Format("Link.Revoke.Message", client.Name),
             yesText: L["Link.Revoke"],

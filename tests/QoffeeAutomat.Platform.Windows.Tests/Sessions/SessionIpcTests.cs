@@ -8,6 +8,7 @@ using QoffeeAutomat.Core.Events;
 using QoffeeAutomat.Core.Platform;
 using QoffeeAutomat.Platform.Windows.Sessions;
 using QoffeeAutomat.SessionHost;
+using QoffeeAutomat.SessionHost.Ipc;
 
 namespace QoffeeAutomat.Platform.Windows.Tests.Sessions;
 
@@ -441,5 +442,55 @@ public sealed class SessionIpcTests
             Assert.Null(SessionHostOptions.Parse(wrong, 5, "C:\\Install", out string? error));
             Assert.False(string.IsNullOrEmpty(error));
         }
+    }
+
+    [Fact]
+    public void The_server_verifier_accepts_a_system_pipe_in_session_zero_when_open_process_is_denied()
+    {
+        const string agentPath = "C:\\Program Files\\QoffeeAutomat\\QoffeeAutomat.Agent.exe";
+        var identity = new PipeServerIdentity(
+            ProcessId: 10044,
+            SessionId: 0,
+            PipeOwnerSid: "S-1-5-18",
+            ProcessOpened: false,
+            ProcessOpenAccessDenied: true,
+            ImagePath: null,
+            TokenUserSid: null);
+
+        Assert.Null(NativePipeServerVerifier.Evaluate(identity, agentPath));
+    }
+
+    [Fact]
+    public void The_server_verifier_rejects_unverified_or_non_system_pipe_servers()
+    {
+        const string agentPath = "C:\\Program Files\\QoffeeAutomat\\QoffeeAutomat.Agent.exe";
+
+        Assert.NotNull(NativePipeServerVerifier.Evaluate(
+            new PipeServerIdentity(null, 0, "S-1-5-18", false, true, null, null),
+            agentPath));
+        Assert.NotNull(NativePipeServerVerifier.Evaluate(
+            new PipeServerIdentity(10044, 1, "S-1-5-18", false, true, null, null),
+            agentPath));
+        Assert.NotNull(NativePipeServerVerifier.Evaluate(
+            new PipeServerIdentity(10044, null, "S-1-5-18", false, true, null, null),
+            agentPath));
+        Assert.NotNull(NativePipeServerVerifier.Evaluate(
+            new PipeServerIdentity(10044, 0, "S-1-5-19", false, true, null, null),
+            agentPath));
+        Assert.NotNull(NativePipeServerVerifier.Evaluate(
+            new PipeServerIdentity(10044, 0, null, false, true, null, null),
+            agentPath));
+        Assert.NotNull(NativePipeServerVerifier.Evaluate(
+            new PipeServerIdentity(10044, 0, "S-1-5-18", false, false, null, null),
+            agentPath));
+        Assert.NotNull(NativePipeServerVerifier.Evaluate(
+            new PipeServerIdentity(10044, 0, "S-1-5-18", true, false, "C:\\Temp\\evil.exe", "S-1-5-18"),
+            agentPath));
+        Assert.NotNull(NativePipeServerVerifier.Evaluate(
+            new PipeServerIdentity(10044, 0, "S-1-5-18", true, false, agentPath, "S-1-5-20"),
+            agentPath));
+        Assert.Null(NativePipeServerVerifier.Evaluate(
+            new PipeServerIdentity(10044, 0, "S-1-5-18", true, false, agentPath, "S-1-5-18"),
+            agentPath));
     }
 }

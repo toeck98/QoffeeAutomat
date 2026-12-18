@@ -434,7 +434,7 @@ public partial class CommandEditorPage
             return;
         }
 
-        bool? leave = await Dialogs.ShowMessageBox(
+        bool? leave = await Dialogs.ShowMessageBoxAsync(
             L["Editor.Unsaved.Title"],
             L["Editor.Unsaved.Message"],
             yesText: L["Editor.Unsaved.Leave"],

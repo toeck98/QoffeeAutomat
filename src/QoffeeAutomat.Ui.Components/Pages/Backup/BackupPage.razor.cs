@@ -338,7 +338,7 @@ public partial class BackupPage
             return;
         }
 
-        bool? confirmed = await Dialogs.ShowMessageBox(
+        bool? confirmed = await Dialogs.ShowMessageBoxAsync(
             L["Backup.Revisions.Restore.Title"],
             L.Format("Backup.Revisions.Restore.Message", _documentId, entry.Revision),
             yesText: L["Backup.Revisions.Restore"],
