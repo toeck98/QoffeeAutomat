@@ -56,7 +56,8 @@ jobs:
             deps
             repo
           requireScope: false
-          subjectPattern: ^(?![A-Z]).+$
+          # Allow Dependabot's default "Bump ..." subject while keeping lowercase subjects for all other PRs.
+          subjectPattern: ^(?:Bump |(?![A-Z])).+$
           subjectPatternError: |
-            The subject "{subject}" must not start with an uppercase letter.
+            The subject "{subject}" must not start with an uppercase letter (except Dependabot's "Bump ...").
             Example: feat(agent): add metric engine (T205)
