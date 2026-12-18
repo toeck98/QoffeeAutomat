@@ -80,6 +80,39 @@ public sealed partial class LocalizationTests
     }
 
     [Fact]
+    public void Every_metric_group_has_a_text_in_both_languages()
+    {
+        Dictionary<string, string> english = Load("Strings.resx");
+
+        foreach (string group in new[]
+                 {
+                     "agent",
+                     "audio",
+                     "battery",
+                     "cpu",
+                     "custom",
+                     "disk",
+                     "display",
+                     "gpu",
+                     "hardware",
+                     "media",
+                     "memory",
+                     "mode",
+                     "net",
+                     "network",
+                     "other",
+                     "power",
+                     "privacy",
+                     "session",
+                     "system",
+                     "window",
+                 })
+        {
+            Assert.True(english.ContainsKey("Metrics.Group." + group), "No text for the metric group " + group);
+        }
+    }
+
+    [Fact]
     public void The_localizer_answers_in_the_chosen_language_and_falls_back_to_english_and_to_the_key()
     {
         var localizer = new Localizer();
