@@ -415,16 +415,23 @@
   <data name="Metrics.Privacy.Hint" xml:space="preserve"><value>This metric shows what you do or who you are. Switch it on and show it to Home Assistant only if you want everybody with access to Home Assistant to see it.</value></data>
   <data name="Metrics.Custom.Hint" xml:space="preserve"><value>Custom sensor. Change it on the Sensors page.</value></data>
   <data name="Metrics.SaveFailed" xml:space="preserve"><value>The change to {0} was not saved.</value></data>
+  <data name="Metrics.Group.agent" xml:space="preserve"><value>Agent</value></data>
   <data name="Metrics.Group.cpu" xml:space="preserve"><value>Processor</value></data>
   <data name="Metrics.Group.memory" xml:space="preserve"><value>Memory</value></data>
   <data name="Metrics.Group.disk" xml:space="preserve"><value>Disks</value></data>
+  <data name="Metrics.Group.net" xml:space="preserve"><value>Network</value></data>
   <data name="Metrics.Group.network" xml:space="preserve"><value>Network</value></data>
   <data name="Metrics.Group.gpu" xml:space="preserve"><value>Graphics</value></data>
+  <data name="Metrics.Group.hardware" xml:space="preserve"><value>Hardware</value></data>
   <data name="Metrics.Group.system" xml:space="preserve"><value>System</value></data>
+  <data name="Metrics.Group.power" xml:space="preserve"><value>Power</value></data>
+  <data name="Metrics.Group.mode" xml:space="preserve"><value>Modes</value></data>
   <data name="Metrics.Group.session" xml:space="preserve"><value>Session</value></data>
   <data name="Metrics.Group.audio" xml:space="preserve"><value>Audio</value></data>
+  <data name="Metrics.Group.media" xml:space="preserve"><value>Media</value></data>
   <data name="Metrics.Group.display" xml:space="preserve"><value>Displays</value></data>
   <data name="Metrics.Group.battery" xml:space="preserve"><value>Battery</value></data>
+  <data name="Metrics.Group.privacy" xml:space="preserve"><value>Privacy</value></data>
   <data name="Metrics.Group.window" xml:space="preserve"><value>Active window</value></data>
   <data name="Metrics.Group.custom" xml:space="preserve"><value>Custom sensors</value></data>
   <data name="Metrics.Group.other" xml:space="preserve"><value>Other</value></data>
