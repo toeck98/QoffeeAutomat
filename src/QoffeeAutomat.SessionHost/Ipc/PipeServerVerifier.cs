@@ -33,11 +33,30 @@ internal static class ExecutablePaths
     }
 }
 
+/// <summary>What the operating system reported about the server end of a connected session pipe.</summary>
+/// <param name="ProcessId">The server process id, or null when the pipe handle could not be queried.</param>
+/// <param name="SessionId">The session id of the server process from the pipe handle, or null when it could not be queried.</param>
+/// <param name="PipeOwnerSid">The owner SID of the pipe object itself, or null when it could not be read.</param>
+/// <param name="ProcessOpened">Whether the server process could be opened with <c>PROCESS_QUERY_LIMITED_INFORMATION</c>.</param>
+/// <param name="ProcessOpenAccessDenied">Whether opening the server process failed with <c>ERROR_ACCESS_DENIED</c> (normal for a standard user inspecting a SYSTEM service).</param>
+/// <param name="ImagePath">The executable path of the server process when it could be opened.</param>
+/// <param name="TokenUserSid">The token user SID of the server process when its token could be read.</param>
+public sealed record PipeServerIdentity(
+    uint? ProcessId,
+    uint? SessionId,
+    string? PipeOwnerSid,
+    bool ProcessOpened,
+    bool ProcessOpenAccessDenied,
+    string? ImagePath,
+    string? TokenUserSid);
+
 /// <summary>
-/// The <see cref="IPipeServerVerifier"/> backed by Windows: the server process must run in the services session 0 (a
-/// standard user cannot start a process there), its image must be the agent executable, and, where the SessionHost may
-/// look at the token of the server, the token user must be SYSTEM. A process that squats on the pipe name before the
-/// service starts fails all three.
+/// The <see cref="IPipeServerVerifier"/> backed by Windows: the server must run in the services session 0 (read from
+/// the pipe handle itself via <c>GetNamedPipeServerSessionId</c>, which works without opening the SYSTEM process), and
+/// the pipe object must be owned by SYSTEM. When the SessionHost is also permitted to open the server process, its
+/// image must be the agent executable and its token user must be SYSTEM. An unelevated user in an interactive session
+/// gets <c>ERROR_ACCESS_DENIED</c> when opening a LocalSystem service process, in which case session 0 plus the
+/// kernel-verified SYSTEM owner of the pipe prove the server is the service.
 /// </summary>
 public sealed class NativePipeServerVerifier : IPipeServerVerifier
 {
@@ -45,6 +64,9 @@ public sealed class NativePipeServerVerifier : IPipeServerVerifier
     private const uint TokenQuery = 0x0008;
     private const int TokenUserClass = 1;
     private const int MaxPath = 32768;
+    private const uint SeKernelObject = 6;
+    private const uint OwnerSecurityInformation = 0x00000001;
+    private const int ErrorAccessDenied = 5;
     private const string LocalSystemSid = "S-1-5-18";
 
     private readonly string _agentImagePath;
@@ -57,6 +79,57 @@ public sealed class NativePipeServerVerifier : IPipeServerVerifier
         _agentImagePath = agentImagePath;
     }
 
+    /// <summary>Evaluates the operating system identity of the pipe server against the expected agent image path.</summary>
+    /// <param name="identity">The identity reported by the operating system.</param>
+    /// <param name="agentImagePath">The expected executable path of the agent.</param>
+    /// <returns>Null when the server is trusted; otherwise why it is not.</returns>
+    public static string? Evaluate(PipeServerIdentity identity, string agentImagePath)
+    {
+        ArgumentNullException.ThrowIfNull(identity);
+        ArgumentException.ThrowIfNullOrWhiteSpace(agentImagePath);
+
+        if (identity.ProcessId is not { } processId)
+        {
+            return "the server process of the pipe is unknown.";
+        }
+
+        if (identity.SessionId is not 0)
+        {
+            return $"the server process {processId} does not run in the services session.";
+        }
+
+        if (identity.PipeOwnerSid is not null && !string.Equals(identity.PipeOwnerSid, LocalSystemSid, StringComparison.Ordinal))
+        {
+            return $"the session pipe is not owned by SYSTEM (owner is '{identity.PipeOwnerSid}').";
+        }
+
+        if (identity.ProcessOpened)
+        {
+            if (!ExecutablePaths.AreSame(identity.ImagePath, agentImagePath))
+            {
+                return $"the server process {processId} is not the agent (its image is '{identity.ImagePath ?? "unknown"}').";
+            }
+
+            // The token of a SYSTEM process is not readable for a standard user; where it can be read it must belong to SYSTEM.
+            if (identity.TokenUserSid is not null && !string.Equals(identity.TokenUserSid, LocalSystemSid, StringComparison.Ordinal))
+            {
+                return $"the server process {processId} does not run as SYSTEM.";
+            }
+
+            return null;
+        }
+
+        // An unelevated user token in an interactive session cannot OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION) on a
+        // LocalSystem service in session 0 (ERROR_ACCESS_DENIED). In that case, session 0 from the pipe handle plus the
+        // SYSTEM owner SID on the pipe object itself are kernel-enforced proof that the server runs as LocalSystem.
+        if (identity.ProcessOpenAccessDenied && string.Equals(identity.PipeOwnerSid, LocalSystemSid, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        return $"the server process {processId} cannot be inspected.";
+    }
+
     /// <inheritdoc />
     public string? Verify(NamedPipeClientStream pipe)
     {
@@ -64,41 +137,82 @@ public sealed class NativePipeServerVerifier : IPipeServerVerifier
 
         if (!NativeMethods.GetNamedPipeServerProcessId(pipe.SafePipeHandle, out uint processId))
         {
-            return "the server process of the pipe is unknown.";
+            return Evaluate(new PipeServerIdentity(null, null, null, false, false, null, null), _agentImagePath);
         }
 
-        if (!NativeMethods.ProcessIdToSessionId(processId, out uint sessionId) || sessionId != 0)
+        uint? sessionId = NativeMethods.GetNamedPipeServerSessionId(pipe.SafePipeHandle, out uint serverSessionId)
+            ? serverSessionId
+            : null;
+        string? pipeOwnerSid = QueryPipeOwnerSid(pipe.SafePipeHandle);
+
+        if (sessionId is not 0 || (pipeOwnerSid is not null && !string.Equals(pipeOwnerSid, LocalSystemSid, StringComparison.Ordinal)))
         {
-            return $"the server process {processId} does not run in the services session.";
+            return Evaluate(new PipeServerIdentity(processId, sessionId, pipeOwnerSid, false, false, null, null), _agentImagePath);
         }
 
         IntPtr process = NativeMethods.OpenProcess(ProcessQueryLimitedInformation, inheritHandle: false, processId);
+        int openError = process == IntPtr.Zero ? Marshal.GetLastPInvokeError() : 0;
         if (process == IntPtr.Zero)
         {
-            return $"the server process {processId} cannot be inspected.";
+            return Evaluate(
+                new PipeServerIdentity(
+                    processId,
+                    sessionId,
+                    pipeOwnerSid,
+                    ProcessOpened: false,
+                    ProcessOpenAccessDenied: openError == ErrorAccessDenied,
+                    ImagePath: null,
+                    TokenUserSid: null),
+                _agentImagePath);
         }
 
         try
         {
             string? image = QueryImagePath(process);
-            if (!ExecutablePaths.AreSame(image, _agentImagePath))
-            {
-                return $"the server process {processId} is not the agent (its image is '{image ?? "unknown"}').";
-            }
-
-            // The token of a SYSTEM process is not readable for a standard user; then session 0 and the installed image
-            // above are the proof. Where it can be read it must belong to SYSTEM.
             string? owner = QueryTokenUserSid(process);
-            if (owner is not null && !string.Equals(owner, LocalSystemSid, StringComparison.Ordinal))
-            {
-                return $"the server process {processId} does not run as SYSTEM.";
-            }
-
-            return null;
+            return Evaluate(
+                new PipeServerIdentity(
+                    processId,
+                    sessionId,
+                    pipeOwnerSid,
+                    ProcessOpened: true,
+                    ProcessOpenAccessDenied: false,
+                    ImagePath: image,
+                    TokenUserSid: owner),
+                _agentImagePath);
         }
         finally
         {
             NativeMethods.CloseHandle(process);
+        }
+    }
+
+    private static string? QueryPipeOwnerSid(SafePipeHandle pipeHandle)
+    {
+        uint status = NativeMethods.GetSecurityInfo(
+            pipeHandle,
+            SeKernelObject,
+            OwnerSecurityInformation,
+            out IntPtr ownerSid,
+            out _,
+            out _,
+            out _,
+            out IntPtr securityDescriptor);
+        if (status != 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            return ownerSid == IntPtr.Zero ? null : new SecurityIdentifier(ownerSid).Value;
+        }
+        finally
+        {
+            if (securityDescriptor != IntPtr.Zero)
+            {
+                _ = NativeMethods.LocalFree(securityDescriptor);
+            }
         }
     }
 
@@ -159,7 +273,23 @@ public sealed class NativePipeServerVerifier : IPipeServerVerifier
         [DllImport("kernel32.dll", SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool ProcessIdToSessionId(uint processId, out uint sessionId);
+        internal static extern bool GetNamedPipeServerSessionId(SafePipeHandle pipe, out uint serverSessionId);
+
+        [DllImport("advapi32.dll", SetLastError = false)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern uint GetSecurityInfo(
+            SafePipeHandle handle,
+            uint objectType,
+            uint securityInfo,
+            out IntPtr owner,
+            out IntPtr group,
+            out IntPtr dacl,
+            out IntPtr sacl,
+            out IntPtr securityDescriptor);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern IntPtr LocalFree(IntPtr handle);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
