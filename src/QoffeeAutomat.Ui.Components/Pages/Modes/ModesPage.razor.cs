@@ -259,7 +259,7 @@ public partial class ModesPage
 
     private async Task DeleteAsync(ModeGroupDocument group)
     {
-        bool? confirmed = await Dialogs.ShowMessageBox(
+        bool? confirmed = await Dialogs.ShowMessageBoxAsync(
             L["Modes.Delete.Title"],
             L.Format("Modes.Delete.Message", group.Name, group.Id),
             yesText: L["Modes.Delete"],
