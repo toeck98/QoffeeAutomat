@@ -293,13 +293,25 @@ internal static class SessionPipeSecurity
     public static PipeSecurity Create()
     {
         var security = new PipeSecurity();
+        var localSystem = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+
+        // Make SYSTEM the explicit owner of the pipe object when running as the Windows service so an unelevated
+        // SessionHost can verify the server's identity through GetSecurityInfo on the pipe handle without OpenProcess.
+        using (WindowsIdentity current = WindowsIdentity.GetCurrent())
+        {
+            if (current.IsSystem)
+            {
+                security.SetOwner(localSystem);
+            }
+        }
+
         security.AddAccessRule(new PipeAccessRule(
-            new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null),
+            localSystem,
             PipeAccessRights.FullControl,
             AccessControlType.Allow));
         security.AddAccessRule(new PipeAccessRule(
             new SecurityIdentifier(WellKnownSidType.InteractiveSid, null),
-            PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize,
+            PipeAccessRights.ReadWrite | PipeAccessRights.Synchronize | PipeAccessRights.ReadPermissions,
             AccessControlType.Allow));
         security.AddAccessRule(new PipeAccessRule(
             new SecurityIdentifier(WellKnownSidType.NetworkSid, null),
