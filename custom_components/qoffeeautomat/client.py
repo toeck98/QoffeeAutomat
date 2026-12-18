@@ -365,6 +365,22 @@ class _Listeners[T]:
                 _LOGGER.exception("Error in %s listener", self._name)
 
 
+async def _close_ws(ws: _Socket) -> None:
+    """Close a WebSocket and cancel any heartbeat timer re-armed during close.
+
+    In aiohttp 3.14, ``ClientWebSocketResponse._on_data_received`` can schedule
+    ``_flush_heartbeat_reset`` when the peer's CLOSE frame arrives during
+    ``ws.close()``, re-arming ``_heartbeat_cb`` on an already-closed socket on
+    the next event-loop tick.
+    """
+    with contextlib.suppress(aiohttp.ClientError, OSError):
+        await ws.close()
+    await asyncio.sleep(0)
+    cancel_heartbeat = getattr(ws, "_cancel_heartbeat", None)
+    if callable(cancel_heartbeat):
+        cancel_heartbeat()
+
+
 class LinkClient:
     """A QoffeeLink client of one agent, whoever opened the WebSocket.
 
@@ -504,9 +520,7 @@ class LinkClient:
         """Close the connection and fail the requests that wait for an answer."""
         ws = self._ws
         if ws is not None:
-            with contextlib.suppress(aiohttp.ClientError, OSError):
-                await ws.close()
-            await asyncio.sleep(0)
+            await _close_ws(ws)
         self._fail_pending(NotConnectedError("the client was stopped"))
 
     def trigger_connect(self) -> None:
@@ -715,10 +729,7 @@ class LinkClient:
             reader.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await reader
-            with contextlib.suppress(aiohttp.ClientError, OSError):
-                await ws.close()
-            # Let aiohttp cancel its heartbeat timer before the task ends.
-            await asyncio.sleep(0)
+            await _close_ws(ws)
             if current:
                 self._fail_pending(NotConnectedError("connection lost"))
                 if announced:
@@ -928,7 +939,7 @@ class QoffeeLinkClient(LinkClient):
             done = True
         finally:
             if not done:
-                await ws.close()
+                await _close_ws(ws)
         return ws, hello
 
     async def _supervise(self) -> None:
@@ -1265,9 +1276,7 @@ class FleetClient:
                 await task
         ws = self._ws
         if ws is not None:
-            with contextlib.suppress(aiohttp.ClientError, OSError):
-                await ws.close()
-            await asyncio.sleep(0)
+            await _close_ws(ws)
         self._fail_pending(NotConnectedError("the client was stopped"))
 
     def trigger_connect(self) -> None:
@@ -1374,7 +1383,7 @@ class FleetClient:
             done = True
         finally:
             if not done:
-                await ws.close()
+                await _close_ws(ws)
         return ws, hello
 
     async def _handshake(self, ws: aiohttp.ClientWebSocketResponse) -> FleetHello:
@@ -1460,10 +1469,7 @@ class FleetClient:
             reader.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await reader
-            with contextlib.suppress(aiohttp.ClientError, OSError):
-                await ws.close()
-            # Let aiohttp cancel its heartbeat timer before the task ends.
-            await asyncio.sleep(0)
+            await _close_ws(ws)
             self._fail_pending(NotConnectedError("connection lost"))
             for link in tuple(self._links.values()):
                 link.handle_fleet_down()
