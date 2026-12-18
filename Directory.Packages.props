@@ -29,7 +29,7 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.0" />
     <PackageVersion Include="System.ServiceProcess.ServiceController" Version="11.0.0" />
     <PackageVersion Include="System.Diagnostics.EventLog" Version="11.0.0" />
-    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.15" />
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
     <!-- Performance counters (GPU Engine, the perf_counter sensor) and WMI (the cim_query sensor) for the system metrics and
          the Windows custom sensor types (T304, T307); same release train as the packages above. -->
     <PackageVersion Include="System.Diagnostics.PerformanceCounter" Version="10.0.15" />
