@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.3](https://github.com/toeck98/QoffeeAutomat/compare/v0.2.2...v0.2.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* **ci:** avoid SIGPIPE in release tarball verification under pipefail ([#144](https://github.com/toeck98/QoffeeAutomat/issues/144)) ([68f8077](https://github.com/toeck98/QoffeeAutomat/commit/68f807739f0dccbd6d76e43aa6ff44c2bb30792c))
+* **integration:** cancel aiohttp heartbeat timer re-armed during websocket close ([#146](https://github.com/toeck98/QoffeeAutomat/issues/146)) ([f0f2912](https://github.com/toeck98/QoffeeAutomat/commit/f0f29127bb3214bc473d37cda69a244f3d5d232e))
+
 ## [0.2.2](https://github.com/toeck98/QoffeeAutomat/compare/v0.2.1...v0.2.2) (2026-12-10)
 
 
