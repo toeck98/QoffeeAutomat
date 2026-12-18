@@ -5,7 +5,13 @@
 @inject NavigationManager Navigation
 
 <MudText Typo="Typo.h5" GutterBottom="true">@L["Setup.Title"]</MudText>
-<MudText Class="mb-4">@L["Setup.Intro"]</MudText>
+<MudText Class="mb-3">@L["Setup.Intro"]</MudText>
+
+<MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4" data-testid="setup-token-hint">
+  <MudText Typo="Typo.body2" Class="mb-1"><strong>@L["Setup.TokenHintTitle"]</strong></MudText>
+  <MudText Typo="Typo.body2">@L["Setup.TokenHintWindows"]</MudText>
+  <MudText Typo="Typo.body2">@L["Setup.TokenHintLinux"]</MudText>
+</MudAlert>
 
 <ErrorDisplay Error="_error" Class="mb-4" />
 
