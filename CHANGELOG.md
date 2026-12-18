@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/toeck98/QoffeeAutomat/compare/v0.2.3...v0.3.0) (2026-12-18)
+
+
+### Features
+
+* **ui:** explain setup token purpose and show Windows and Linux file paths ([#147](https://github.com/toeck98/QoffeeAutomat/issues/147)) ([9d0b98a](https://github.com/toeck98/QoffeeAutomat/commit/9d0b98a966c2c96a06f2bf9f9de5a3558c47a36f))
+
+
+### Bug Fixes
+
+* **ui:** add missing metric group translations ([#149](https://github.com/toeck98/QoffeeAutomat/issues/149)) ([ea132cc](https://github.com/toeck98/QoffeeAutomat/commit/ea132ccc781043845b2f4ba41e70b6f585d2f670))
+
 ## [0.2.3](https://github.com/toeck98/QoffeeAutomat/compare/v0.2.2...v0.2.3) (2026-12-18)
 
 
