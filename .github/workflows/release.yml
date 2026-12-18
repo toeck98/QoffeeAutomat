@@ -416,7 +416,8 @@ jobs:
           for file in "$tarball" "$deb"; do
             [ -s "$file" ] || { echo "::error::$file was not built."; exit 1; }
           done
-          tar -tzf "$tarball" | grep -q "/app/qoffeeautomat$"
+          # Do not use grep -q under pipefail: closing stdin early makes tar exit 2 with SIGPIPE.
+          tar -tzf "$tarball" | grep -E "/app/qoffeeautomat$" > /dev/null
           [ "$(dpkg-deb --field "$deb" Version)" = "$deb_version" ]
           [ "$(dpkg-deb --field "$deb" Architecture)" = "$deb_arch" ]
       - name: Upload the Linux assets
