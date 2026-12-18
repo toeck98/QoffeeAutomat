@@ -319,7 +319,7 @@ public partial class CommandsPage
 
     private async Task DeleteAsync(CommandDocument command)
     {
-        bool? confirmed = await Dialogs.ShowMessageBox(
+        bool? confirmed = await Dialogs.ShowMessageBoxAsync(
             L["Commands.Delete.Title"],
             L.Format("Commands.Delete.Message", command.Name, command.Id),
             yesText: L["Commands.Delete"],

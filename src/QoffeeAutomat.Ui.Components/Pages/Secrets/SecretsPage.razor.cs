@@ -129,7 +129,7 @@ public partial class SecretsPage
         string message = secret.UsedBy is { Count: > 0 } users
             ? L.Format("Secrets.Delete.MessageUsed", secret.Name, string.Join(", ", users))
             : L.Format("Secrets.Delete.Message", secret.Name);
-        bool? confirmed = await Dialogs.ShowMessageBox(
+        bool? confirmed = await Dialogs.ShowMessageBoxAsync(
             L["Secrets.Delete.Title"],
             message,
             yesText: L["Secrets.Delete"],
