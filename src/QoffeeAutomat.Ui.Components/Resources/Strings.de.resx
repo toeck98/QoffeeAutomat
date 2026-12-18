@@ -412,16 +412,23 @@
   <data name="Metrics.Privacy.Hint" xml:space="preserve"><value>Dieser Messwert zeigt, was Sie tun oder wer Sie sind. Aktivieren Sie ihn und zeigen Sie ihn Home Assistant nur, wenn jeder mit Zugriff auf Home Assistant ihn sehen darf.</value></data>
   <data name="Metrics.Custom.Hint" xml:space="preserve"><value>Eigener Sensor. Ändern Sie ihn auf der Seite Sensoren.</value></data>
   <data name="Metrics.SaveFailed" xml:space="preserve"><value>Die Änderung an {0} wurde nicht gespeichert.</value></data>
+  <data name="Metrics.Group.agent" xml:space="preserve"><value>Agent</value></data>
   <data name="Metrics.Group.cpu" xml:space="preserve"><value>Prozessor</value></data>
   <data name="Metrics.Group.memory" xml:space="preserve"><value>Arbeitsspeicher</value></data>
   <data name="Metrics.Group.disk" xml:space="preserve"><value>Laufwerke</value></data>
+  <data name="Metrics.Group.net" xml:space="preserve"><value>Netzwerk</value></data>
   <data name="Metrics.Group.network" xml:space="preserve"><value>Netzwerk</value></data>
   <data name="Metrics.Group.gpu" xml:space="preserve"><value>Grafik</value></data>
+  <data name="Metrics.Group.hardware" xml:space="preserve"><value>Hardware</value></data>
   <data name="Metrics.Group.system" xml:space="preserve"><value>System</value></data>
+  <data name="Metrics.Group.power" xml:space="preserve"><value>Energie</value></data>
+  <data name="Metrics.Group.mode" xml:space="preserve"><value>Modi</value></data>
   <data name="Metrics.Group.session" xml:space="preserve"><value>Sitzung</value></data>
   <data name="Metrics.Group.audio" xml:space="preserve"><value>Audio</value></data>
+  <data name="Metrics.Group.media" xml:space="preserve"><value>Medien</value></data>
   <data name="Metrics.Group.display" xml:space="preserve"><value>Bildschirme</value></data>
   <data name="Metrics.Group.battery" xml:space="preserve"><value>Akku</value></data>
+  <data name="Metrics.Group.privacy" xml:space="preserve"><value>Datenschutz</value></data>
   <data name="Metrics.Group.window" xml:space="preserve"><value>Aktives Fenster</value></data>
   <data name="Metrics.Group.custom" xml:space="preserve"><value>Eigene Sensoren</value></data>
   <data name="Metrics.Group.other" xml:space="preserve"><value>Sonstige</value></data>
