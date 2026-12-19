@@ -124,6 +124,7 @@ EXPECTED_ENTITIES = (
     ("binary_sensor", "_connectivity"),
     ("sensor", "_power_state"),
     ("select", "set_display_profile"),
+    ("select", "_command_launcher"),
     ("number", "set_volume"),
     ("button", "lock_session"),
     ("text", "say_text"),

@@ -275,6 +275,15 @@ public sealed class CommandDraftTests
     }
 
     [Fact]
+    public void A_new_command_defaults_to_no_separate_entity()
+    {
+        CommandDraft draft = new() { Name = "Run backup" };
+
+        Assert.Equal(HaControlTypes.None, draft.HaType);
+        Assert.Null(draft.Build().Document.HaControl);
+    }
+
+    [Fact]
     public void Only_the_controls_that_the_parameters_allow_are_offered()
     {
         Assert.Equal([HaControlTypes.None, HaControlTypes.Button], HaControlRules.ValidTypes([]));
