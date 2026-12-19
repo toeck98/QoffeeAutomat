@@ -2501,6 +2501,184 @@ tasks:
       - "dotnet test tests/QoffeeAutomat.Ui.Tests --filter Category=Apps"
     status: done
 
+  - id: T722
+    title: Fix MudBlazor 9 dark mode and add System/Light/Dark theme switcher
+    milestone: M7
+    area: [ui]
+    size: S
+    actor: agent
+    platform: any
+    depends_on: [T401]
+    requirements: [R-11]
+    spec: [S11]
+    description: >-
+      Fix the MudBlazor 9 dark mode regression where the page background is dark while
+      MudBlazor surfaces and cards render white, in both QoffeeAutomat.Ui.Components and
+      QoffeeAutomat.Hub.Ui. Add a persistent theme switcher (System as default, Light, Dark)
+      in the app bar, stored in browser localStorage and synced with MudThemeProvider and
+      the root color-scheme.
+    deliverables:
+      - src/QoffeeAutomat.Ui.Components/Services/UiTheme.cs
+      - src/QoffeeAutomat.Ui.Components/App.razor
+      - src/QoffeeAutomat.Ui.Components/Layout/MainLayout.razor
+      - src/QoffeeAutomat.Hub.Ui/App.razor
+      - tests/QoffeeAutomat.Ui.Tests/
+      - tests/QoffeeAutomat.Hub.Ui.Tests/
+    acceptance:
+      - "Dark mode renders dark MudBlazor surfaces, cards, drawers and dialogs (no white boxes on dark background) in both the Agent UI and Hub UI."
+      - "The app bar provides a theme switcher with System (default), Light and Dark modes, persisted in localStorage."
+      - "Changing the OS prefers-color-scheme updates the UI live while System mode is active."
+    verify:
+      - "dotnet test tests/QoffeeAutomat.Ui.Tests"
+      - "dotnet test tests/QoffeeAutomat.Hub.Ui.Tests"
+    status: todo
+
+  - id: T723
+    title: Harden managed app process matching and add running-process picker
+    milestone: M7
+    area: [contracts, core, api, ui]
+    size: M
+    actor: agent
+    platform: any
+    depends_on: [T721]
+    requirements: [R-03, R-11]
+    spec: [S06, S08, S11]
+    description: >-
+      Strip surrounding quotes (e.g. from Windows Copy-as-path), directory prefixes and
+      trailing .exe (case-insensitively) when normalizing executable paths and process
+      names for managed apps. Show a live preview of the effective process name in
+      AppEditorDialog, expose a management API endpoint listing currently running process
+      names for a running-process picker in the UI, and support optional executable-path
+      matching for apps sharing generic host processes.
+    deliverables:
+      - src/QoffeeAutomat.Contracts/Config/AppDocument.cs
+      - src/QoffeeAutomat.Core/Apps/
+      - src/QoffeeAutomat.Agent/Api/AppEndpoints.cs
+      - src/QoffeeAutomat.Ui.Components/Pages/Apps/
+      - tests/QoffeeAutomat.Contracts.Tests/
+      - tests/QoffeeAutomat.Core.Tests/Apps/
+      - tests/QoffeeAutomat.Ui.Tests/Apps/
+    acceptance:
+      - "Executable paths wrapped in quotes (such as \"C:\\Program Files\\App\\App.exe\") normalize cleanly and strip .exe for both running detection and process.stop."
+      - "AppEditorDialog displays the derived effective process name live and offers a picker of currently running processes."
+      - "Manual process names ending in .exe are normalized consistently on Windows."
+    verify:
+      - "dotnet test tests/QoffeeAutomat.Contracts.Tests"
+      - "dotnet test tests/QoffeeAutomat.Core.Tests --filter Category=Apps"
+      - "dotnet test tests/QoffeeAutomat.Ui.Tests --filter Category=Apps"
+    status: todo
+
+  - id: T724
+    title: Add searchable offline MDI icon picker with smart app suggestions
+    milestone: M7
+    area: [ui, integration]
+    size: M
+    actor: agent
+    platform: any
+    depends_on: [T404, T721]
+    requirements: [R-11]
+    spec: [S03, S11]
+    description: >-
+      Replace the small static icon bar and bare text inputs with a reusable searchable
+      IconPicker component across Command Editor, Sensor Editor, Mode Group Editor and App
+      Editor. Bundle a local offline-only (D-015) categorized MDI icon catalog (150-300+
+      common icons with German and English search keywords and inline SVG previews), keep
+      free-text mdi:/custom-prefix entry as fallback, suggest icons automatically for
+      well-known apps, and investigate/support optional icon list sync from Home Assistant
+      where feasible without outbound agent requests.
+    deliverables:
+      - src/QoffeeAutomat.Ui.Components/Shared/IconPicker.razor
+      - src/QoffeeAutomat.Ui.Components/Pages/Apps/AppEditorDialog.razor
+      - src/QoffeeAutomat.Ui.Components/Pages/CommandEditor/GeneralSection.razor
+      - src/QoffeeAutomat.Ui.Components/Pages/Sensors/SensorEditorPage.razor
+      - src/QoffeeAutomat.Ui.Components/Pages/Modes/ModeGroupEditorPage.razor
+      - tests/QoffeeAutomat.Ui.Tests/
+    acceptance:
+      - "Users can search and pick icons visually by German or English keyword or category without memorizing mdi: names, with zero external network requests (D-015)."
+      - "Custom mdi: or Home Assistant icon names can still be entered manually as fallback."
+      - "Managed apps suggest an appropriate default icon for common applications."
+    verify:
+      - "dotnet test tests/QoffeeAutomat.Ui.Tests"
+    status: todo
+
+  - id: T725
+    title: Scale managed apps in Home Assistant with central launcher, services, running sensor and opt-in sub-device
+    milestone: M7
+    area: [contracts, core, integration, ui, docs]
+    size: L
+    actor: agent
+    platform: any
+    depends_on: [T720, T721]
+    requirements: [R-03, R-10, R-11]
+    spec: [S06, S07, S10, S11]
+    description: >-
+      Keep Home Assistant tidy when 20-30+ managed apps are configured: make dedicated
+      per-app switch entities opt-in, expose central Home Assistant services
+      (qoffeeautomat.start_app, stop_app, toggle_app) for all enabled apps, add a central
+      app launcher select entity plus start/stop control and a single running-apps count
+      sensor (with running app list attribute). Add an opt-in integration option (disabled
+      by default) to group dedicated app switches under a separate sub-device linked via
+      via_device.
+    deliverables:
+      - custom_components/qoffeeautomat/services.py
+      - custom_components/qoffeeautomat/services.yaml
+      - custom_components/qoffeeautomat/select.py
+      - custom_components/qoffeeautomat/sensor.py
+      - custom_components/qoffeeautomat/switch.py
+      - custom_components/qoffeeautomat/config_flow.py
+      - src/QoffeeAutomat.Ui.Components/Pages/Apps/
+      - tests_integration/
+      - tests/QoffeeAutomat.Ui.Tests/Apps/
+    acceptance:
+      - "All enabled apps can be started, stopped and toggled via central HA services and the central app launcher select entity without creating individual switch entities."
+      - "A single running-apps sensor reports the count of running managed apps and lists them in attributes."
+      - "Dedicated per-app switches are opt-in and can optionally be grouped under a sub-device when the opt-in integration option is enabled."
+    verify:
+      - "pytest tests_integration"
+      - "mypy custom_components/qoffeeautomat"
+      - "dotnet test tests/QoffeeAutomat.Ui.Tests --filter Category=Apps"
+    status: todo
+
+  - id: T726
+    title: Add dashboard self-update UX, configurable auto-update and tray update menu/badge
+    milestone: M7
+    area: [contracts, core, agent, windows, ui, integration, docs]
+    size: L
+    actor: agent
+    platform: any
+    depends_on: [T310, T704]
+    requirements: [R-09, R-10, R-11]
+    spec: [S08, S09, S11, S13]
+    description: >-
+      Surface the existing AgentUpdater self-update flow across the Dashboard, Settings,
+      Windows Tray and Home Assistant: add a prominent Dashboard update card/banner with a
+      direct Install button when a newer release is available, add a configurable
+      auto-update setting (off / check_only / auto_install with an idle/no-active-command
+      guard), extend SessionHost tray IPC and context menu with Check for updates,
+      Install update vX.Y.Z, tooltip hint and a visual update badge on the tray icon, and
+      verify Home Assistant update entity install triggers AgentUpdater cleanly.
+    deliverables:
+      - src/QoffeeAutomat.Contracts/Config/AgentSettingsDocument.cs
+      - src/QoffeeAutomat.Contracts/Session/SessionMessages.cs
+      - src/QoffeeAutomat.Agent/Updates/
+      - src/QoffeeAutomat.Agent/Api/SettingsAndStatusEndpoints.cs
+      - src/QoffeeAutomat.SessionHost/Tray/
+      - src/QoffeeAutomat.Ui.Components/Pages/Dashboard/
+      - src/QoffeeAutomat.Ui.Components/Pages/Settings/
+      - tests/QoffeeAutomat.Agent.Tests/
+      - tests/QoffeeAutomat.SessionHost.Tests/
+      - tests/QoffeeAutomat.Ui.Tests/
+    acceptance:
+      - "When an update is available, the WebUI Dashboard shows an update card with release link and working Install action."
+      - "Settings allow choosing off, check-only, or automatic self-update (deferring while a command is running)."
+      - "The Windows tray icon displays an update badge and tooltip when an update is available, and its context menu offers Check for updates and Install update."
+      - "Home Assistant update entity install triggers the agent self-update flow."
+    verify:
+      - "dotnet test tests/QoffeeAutomat.Agent.Tests"
+      - "dotnet test tests/QoffeeAutomat.Ui.Tests"
+      - "pytest tests_integration/test_update.py"
+    status: todo
+
   # ───────────────────────────── M8 Linux support ─────────────────────────────
   - id: T801
     title: Implement Linux metric providers
