@@ -11,6 +11,7 @@ namespace QoffeeAutomat.Contracts.Session;
 /// message type; the members use snake_case like the QoffeeLink frames. The messages are:
 /// <c>hello</c>, <c>run</c>, <c>run_output</c>, <c>run_result</c>, <c>cancel</c>, <c>metrics_subscribe</c>,
 /// <c>metrics_state</c>, <c>metric_options</c> (T713), <c>notify</c>, <c>event</c>, <c>shutdown</c>, <c>tray_state</c>, <c>set_pause</c>,
+/// <c>tray_update_action</c> (T726),
 /// <c>login_token_request</c>, <c>login_token</c> (T711), <c>hotkeys</c> and <c>hotkey_state</c> (T708), and
 /// <c>query_displays_request</c>, <c>query_displays_response</c>, <c>apply_display_config_request</c> and
 /// <c>apply_display_config_response</c> (T727, D-054). A notification from
@@ -31,6 +32,7 @@ namespace QoffeeAutomat.Contracts.Session;
 [JsonDerivedType(typeof(SessionShutdownMessage), "shutdown")]
 [JsonDerivedType(typeof(SessionTrayStateMessage), "tray_state")]
 [JsonDerivedType(typeof(SessionSetPauseMessage), "set_pause")]
+[JsonDerivedType(typeof(SessionTrayUpdateActionMessage), "tray_update_action")]
 [JsonDerivedType(typeof(SessionLoginTokenRequestMessage), "login_token_request")]
 [JsonDerivedType(typeof(SessionLoginTokenMessage), "login_token")]
 [JsonDerivedType(typeof(SessionHotkeysMessage), "hotkeys")]
@@ -276,13 +278,38 @@ public sealed record SessionShutdownMessage(string Reason) : SessionMessage;
 /// <param name="ConnectedClients">The number of open QoffeeLink connections.</param>
 /// <param name="ShowTrayIcon">False hides the icon (the setting <c>trayIcon</c>).</param>
 /// <param name="UiUrl">The loopback address of the UI, for the menu entry Open UI; absent when the agent knows none.</param>
+/// <param name="UpdateAvailable">True when the last update check found a release that is newer than the running agent (T726); absent means false.</param>
+/// <param name="LatestVersion">The version of that release, for the tooltip and the menu entry Install update; absent when none is known.</param>
+/// <param name="CanInstallUpdate">Whether this agent can install the update itself (the self-update is supported); absent means false.</param>
 public sealed record SessionTrayStateMessage(
     string AgentName,
     bool Paused,
     int PairedClients,
     int ConnectedClients,
     bool ShowTrayIcon,
-    string? UiUrl = null) : SessionMessage;
+    string? UiUrl = null,
+    bool UpdateAvailable = false,
+    string? LatestVersion = null,
+    bool CanInstallUpdate = false) : SessionMessage;
+
+/// <summary>
+/// SessionHost to agent: the user chose Check for updates or Install update in the tray menu (T726). The agent applies
+/// <see cref="SessionTrayUpdateActions.Install"/> only when it comes from the SessionHost of the active console session whose
+/// user is an administrator, and <see cref="SessionTrayUpdateActions.Check"/> only for the active console session. The result is
+/// visible as a new <c>tray_state</c>; no answer is sent.
+/// </summary>
+/// <param name="Action">One of <see cref="SessionTrayUpdateActions"/>.</param>
+public sealed record SessionTrayUpdateActionMessage(string Action) : SessionMessage;
+
+/// <summary>The values of <see cref="SessionTrayUpdateActionMessage.Action"/> (T726).</summary>
+public static class SessionTrayUpdateActions
+{
+    /// <summary>Ask GitHub for the newest release now.</summary>
+    public const string Check = "check";
+
+    /// <summary>Download, verify and start the installer of the newest release.</summary>
+    public const string Install = "install";
+}
 
 /// <summary>
 /// SessionHost to agent: the user chose Pause commands or Resume commands in the tray menu. The agent applies it only when

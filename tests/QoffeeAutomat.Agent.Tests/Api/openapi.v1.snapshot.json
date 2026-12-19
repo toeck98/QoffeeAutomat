@@ -4656,6 +4656,47 @@
         ]
       }
     },
+    "/api/v1/updates/install": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Downloads, verifies and installs the newest release; the agent restarts when the installer replaces its files. Refused when the agent cannot update itself or the release fails a check.",
+        "operationId": "installUpdate",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/csrfHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateInstallResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/openapi/v1.json": {
       "get": {
         "tags": [
@@ -4905,6 +4946,13 @@
                 "default": null
               },
               "checkOnStart": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "default": null
+              },
+              "autoInstall": {
                 "type": [
                   "boolean",
                   "null"
@@ -9310,6 +9358,21 @@
         },
         "required": [
           "templates"
+        ]
+      },
+      "UpdateInstallResult": {
+        "type": "object",
+        "properties": {
+          "succeeded": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "succeeded",
+          "message"
         ]
       },
       "UpdateStatusResponse": {

@@ -50,13 +50,18 @@ In the web interface open **Settings** → **Updates**:
 
 * **Check for a new release once a day** switches the automatic check on or off.
 * **Also check on startup** (available while the automatic check is on) runs an additional check shortly after the agent starts.
+* **Install updates automatically** (available while the automatic check is on, off by default) installs a newer release as soon
+  as the check finds one, without a click. The agent never interrupts a running command for this: while a command is running
+  the installation waits and is tried again a minute later. The installation is the same one as **Install** below, with the same
+  checksum and signature checks. The agent restarts briefly while the installer replaces its files.
 * **Check for updates** checks GitHub immediately on demand, even when automatic checks are switched off.
+* **Install now** appears next to it while a newer release is known and installs it right away.
 
 You can also configure this in `settings.json` (or through `PUT /api/v1/settings`):
 
 ```json
 {
-  "updates": { "check": false, "checkOnStart": true, "intervalHours": 24 }
+  "updates": { "check": false, "checkOnStart": true, "intervalHours": 24, "autoInstall": false }
 }
 ```
 
@@ -65,8 +70,23 @@ You can also configure this in `settings.json` (or through `PUT /api/v1/settings
 | `check` | `false` switches automatic checks off. Absent or `true`: on. |
 | `checkOnStart` | `false` skips the check on startup (waits one full interval instead). Only applies while `check` is on. Absent or `true`: on. |
 | `intervalHours` | Hours between two checks, 1 to 720. Absent: 24. |
+| `autoInstall` | `true` installs a newer release automatically once no command is running. Only applies while `check` is on. Absent or `false`: off. |
 
 With automatic checks off the agent makes **no request on its own** and reports no newest version until you click **Check for updates** or run **Install**. The setting takes effect within a few minutes without a restart.
+
+## Where you can install an update
+
+When a newer release is known, you can start the installation from several places; all of them run the same steps described
+below:
+
+* **Dashboard**: a card at the top shows the installed and the new version, a link to the release notes and the button
+  **Download & install now**.
+* **Settings** → **Updates**: the button **Install now**.
+* **Windows tray icon**: the icon gets a small blue dot, the tooltip adds *update vX.Y.Z available*, and the menu offers
+  **Check for updates** and **Install update vX.Y.Z**. Only an administrator in the console session can install from the tray;
+  the agent checks this itself and refuses anybody else. **Check for updates** is open to every user of the console session.
+* **Home Assistant**: the update entity of the PC.
+* The API: `POST /api/v1/updates/install`.
 
 ## What happens on Install
 

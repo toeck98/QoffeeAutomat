@@ -1,0 +1,61 @@
+@inherits LocalizedComponentBase
+
+@if (Status is { Supported: true, UpdateAvailable: true, LatestVersion: not null })
+{
+  <MudAlert Severity="Severity.Info" Variant="Variant.Filled" Class="mb-4 qa-update-card" data-testid="update-card">
+    <div class="d-flex flex-wrap align-center gap-3">
+      <div class="flex-grow-1">
+        <MudText Typo="Typo.h6" data-testid="update-title">@L["Dashboard.Update.Title"]</MudText>
+        <MudText Typo="Typo.body1" data-testid="update-versions">
+          @L.Format("Dashboard.Update.Versions", Status.InstalledVersion, Status.LatestVersion)
+        </MudText>
+        @if (!string.IsNullOrEmpty(Status.ReleaseUrl))
+        {
+          <MudLink Href="@Status.ReleaseUrl" Target="_blank" rel="noopener noreferrer" Color="Color.Inherit" Underline="Underline.Always" data-testid="update-release-link">@L["Dashboard.Update.ReleaseNotes"]</MudLink>
+        }
+      </div>
+      <MudButton Variant="Variant.Filled"
+                 Color="Color.Surface"
+                 Disabled="@(Installing || Started)"
+                 OnClick="OnInstall"
+                 data-testid="update-install">
+        @(Installing ? L["Dashboard.Update.Installing"] : L["Dashboard.Update.Install"])
+      </MudButton>
+    </div>
+    @if (Notice is not null)
+    {
+      <MudText Typo="Typo.body2" Class="mt-2" data-testid="update-started">@Notice</MudText>
+    }
+  </MudAlert>
+}
+@if (Error is not null)
+{
+  <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-2" data-testid="update-failed">@L["Dashboard.Update.Failed"]</MudAlert>
+  <ErrorDisplay Error="Error" Class="mb-4" />
+}
+
+@code {
+  /// <summary>The result of the last update check; the card is shown only while it says that a newer release can be installed.</summary>
+  [Parameter]
+  public UpdateStatusResponse? Status { get; set; }
+
+  /// <summary>True while the installation request is running.</summary>
+  [Parameter]
+  public bool Installing { get; set; }
+
+  /// <summary>True once the agent accepted the installation; the agent restarts when the installer replaces its files.</summary>
+  [Parameter]
+  public bool Started { get; set; }
+
+  /// <summary>What the agent said about the started installation.</summary>
+  [Parameter]
+  public string? Notice { get; set; }
+
+  /// <summary>Why the agent refused or could not start the installation.</summary>
+  [Parameter]
+  public ApiException? Error { get; set; }
+
+  /// <summary>Raised when the user chooses to download and install the release.</summary>
+  [Parameter]
+  public EventCallback OnInstall { get; set; }
+}

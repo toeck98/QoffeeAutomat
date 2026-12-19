@@ -18,6 +18,26 @@ public interface IUpdateSettingsSource
 
     /// <summary>The time between two checks.</summary>
     TimeSpan Interval { get; }
+
+    /// <summary>Whether the agent installs a newer release by itself (<see cref="AutoUpdateService"/>); it applies only while <see cref="CheckEnabled"/> is true.</summary>
+    bool AutoInstall => false;
+}
+
+/// <summary>Tells whether an <see cref="UpdateStatus"/> describes a release that is newer than the running agent.</summary>
+public static class UpdateAvailability
+{
+    /// <summary>Compares the installed and the latest version of a status as semantic versions.</summary>
+    /// <param name="status">The status.</param>
+    /// <returns>True when a latest version is known and it is newer than the installed one; false when either is no semantic version.</returns>
+    public static bool IsNewer(UpdateStatus status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+
+        return status.LatestVersion is not null
+            && SemanticVersion.TryParse(status.InstalledVersion, out SemanticVersion? installed)
+            && SemanticVersion.TryParse(status.LatestVersion, out SemanticVersion? latest)
+            && latest.IsNewerThan(installed);
+    }
 }
 
 /// <summary>Reads the update settings from the effective configuration, so that a change takes effect without a restart.</summary>
@@ -42,6 +62,9 @@ public sealed class ConfigUpdateSettingsSource : IUpdateSettingsSource
 
     /// <inheritdoc />
     public TimeSpan Interval => TimeSpan.FromHours(Settings?.EffectiveUpdateIntervalHours ?? AgentSettingsDefaults.UpdateIntervalHours);
+
+    /// <inheritdoc />
+    public bool AutoInstall => Settings?.EffectiveAutoInstallUpdates ?? false;
 
     private AgentSettingsDocument? Settings => _config.Effective.GetDocument<AgentSettingsDocument>(ConfigIds.Settings);
 }

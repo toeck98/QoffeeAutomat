@@ -42,6 +42,12 @@ public sealed class UpdateOptions
     /// <summary>How often the checker looks at its settings while it waits (a change of the settings takes effect after this time at the latest). Looking costs nothing; it is no network request.</summary>
     public TimeSpan SettingsPollInterval { get; init; } = TimeSpan.FromMinutes(5);
 
+    /// <summary>How often <see cref="AutoUpdateService"/> looks again for an idle agent while an update waits, and at the settings (T726). It is no network request.</summary>
+    public TimeSpan AutoInstallPollInterval { get; init; } = TimeSpan.FromMinutes(1);
+
+    /// <summary>How long <see cref="AutoUpdateService"/> leaves a version alone after an attempt to install it, so that a failing download is not repeated every minute (T726).</summary>
+    public TimeSpan AutoInstallRetryBackoff { get; init; } = TimeSpan.FromHours(1);
+
     /// <summary>The time limit of a request to the releases API.</summary>
     public TimeSpan RequestTimeout { get; init; } = TimeSpan.FromSeconds(30);
 

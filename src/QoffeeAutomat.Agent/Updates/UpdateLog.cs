@@ -31,4 +31,19 @@ internal static partial class UpdateLog
 
     [LoggerMessage(EventId = 514, Level = LogLevel.Information, Message = "Update: this agent ({Installed}) is already at the newest release ({Latest}).")]
     public static partial void AlreadyCurrent(ILogger logger, string installed, string latest);
+
+    [LoggerMessage(EventId = 515, Level = LogLevel.Information, Message = "Automatic update: version {Version} is available, but {Count} command run(s) are active; the installation waits until none is.")]
+    public static partial void AutoUpdateDeferred(ILogger logger, string version, int count);
+
+    [LoggerMessage(EventId = 516, Level = LogLevel.Information, Message = "Automatic update: no command is running; installing version {Version}.")]
+    public static partial void AutoUpdateStarting(ILogger logger, string version);
+
+    [LoggerMessage(EventId = 517, Level = LogLevel.Information, Message = "Automatic update to {Version}: {Message}")]
+    public static partial void AutoUpdateStarted(ILogger logger, string version, string message);
+
+    [LoggerMessage(EventId = 518, Level = LogLevel.Warning, Message = "Automatic update to {Version} failed: {Reason}. The next attempt for this version is made after {Backoff}.")]
+    public static partial void AutoUpdateFailed(ILogger logger, string version, string reason, TimeSpan backoff);
+
+    [LoggerMessage(EventId = 519, Level = LogLevel.Information, Message = "Update request from the tray icon ({Action}): {Message}")]
+    public static partial void TrayUpdateAction(ILogger logger, string action, string message);
 }

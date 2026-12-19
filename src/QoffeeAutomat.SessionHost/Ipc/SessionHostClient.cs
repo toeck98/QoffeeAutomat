@@ -270,6 +270,33 @@ public sealed class SessionHostClient
     }
 
     /// <summary>
+    /// Asks the agent to check for a newer release or to install it (the tray entries Check for updates and Install update, T726).
+    /// The agent decides who may do what and answers with a <c>tray_state</c> when the status changes.
+    /// </summary>
+    /// <param name="action">One of <see cref="SessionTrayUpdateActions"/>.</param>
+    /// <returns>False when there is no connection to the agent, so nothing was sent.</returns>
+    public async Task<bool> RequestUpdateActionAsync(string action)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(action);
+
+        Func<SessionMessage, Task>? send = _send;
+        if (send is null)
+        {
+            return false;
+        }
+
+        try
+        {
+            await send(new SessionTrayUpdateActionMessage(action)).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException or SessionProtocolException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Asks the agent for a single-use login token for the UI (the tray entry Open UI, T711). The agent decides who gets one: a
     /// standard user never does, whatever this client sends.
     /// </summary>

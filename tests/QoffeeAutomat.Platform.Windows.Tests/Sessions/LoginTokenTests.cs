@@ -237,6 +237,12 @@ public sealed class LoginTokenTests
             remove { }
         }
 
+        public event EventHandler<TrayUpdateActionRequestedEventArgs>? UpdateActionRequested
+        {
+            add { }
+            remove { }
+        }
+
         public event EventHandler? OpenUiRequested;
 
         public TrayView? Last => Volatile.Read(ref _last);

@@ -83,6 +83,10 @@ public static class SettingsAndStatusEndpoints
         api.MapPost("/updates/check", CheckForUpdatesAsync)
             .Describe("Settings", "checkForUpdates", "Asks GitHub for the newest release right away, even when automatic checks are switched off.")
             .Returns<UpdateStatusResponse>();
+        api.MapPost("/updates/install", InstallUpdateAsync)
+            .Describe("Settings", "installUpdate", "Downloads, verifies and installs the newest release; the agent restarts when the installer replaces its files. Refused when the agent cannot update itself or the release fails a check.")
+            .Returns<UpdateInstallResult>()
+            .Fails(StatusCodes.Status409Conflict);
         api.MapGet("/settings", GetSettings)
             .Describe("Settings", "getSettings", "Reads the agent settings; the ETag is their revision.")
             .Returns<AgentSettingsDocument>();
@@ -160,12 +164,24 @@ public static class SettingsAndStatusEndpoints
         return ApiResults.Json(ToUpdateStatusResponse(checker.Current, supported: true, error), ApiJsonContext.Default.UpdateStatusResponse);
     }
 
+    private static async Task<IResult> InstallUpdateAsync(IAgentUpdater updater, UpdateOptions options, CancellationToken cancellationToken)
+    {
+        if (!options.Supported)
+        {
+            return ApiResults.Problem(StatusCodes.Status409Conflict, "update_not_supported", "This agent cannot update itself on this platform.");
+        }
+
+        // The same updater as the action agent.update, the tray menu and Home Assistant: checksum and signature are checked before the installer starts.
+        ExecutionResult result = await updater.UpdateAsync(cancellationToken).ConfigureAwait(false);
+        string message = UpdateOutcomeText.Of(result);
+        return result.Succeeded
+            ? ApiResults.Json(new UpdateInstallResult(true, message), ApiJsonContext.Default.UpdateInstallResult)
+            : ApiResults.Problem(StatusCodes.Status409Conflict, "update_refused", message);
+    }
+
     private static UpdateStatusResponse ToUpdateStatusResponse(UpdateStatus status, bool supported, string? error = null)
     {
-        bool available = status.LatestVersion is not null
-            && SemanticVersion.TryParse(status.InstalledVersion, out SemanticVersion? installed)
-            && SemanticVersion.TryParse(status.LatestVersion, out SemanticVersion? latest)
-            && latest.IsNewerThan(installed);
+        bool available = UpdateAvailability.IsNewer(status);
         return new UpdateStatusResponse(
             supported,
             status.InstalledVersion,

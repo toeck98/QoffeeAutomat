@@ -67,6 +67,20 @@ public sealed class SessionPauseRequestedEventArgs : EventArgs
     public bool Paused { get; }
 }
 
+/// <summary>Raised when the user chose Check for updates or Install update in the tray menu (T726).</summary>
+public sealed class SessionTrayUpdateActionEventArgs : EventArgs
+{
+    /// <summary>Creates the arguments.</summary>
+    /// <param name="action">One of <see cref="SessionTrayUpdateActions"/>.</param>
+    public SessionTrayUpdateActionEventArgs(string action)
+    {
+        Action = action;
+    }
+
+    /// <summary>One of <see cref="SessionTrayUpdateActions"/>.</summary>
+    public string Action { get; }
+}
+
 /// <summary>Raised when the SessionHost asks for a single-use login token (T711).</summary>
 public sealed class SessionLoginTokenRequestedEventArgs : EventArgs
 {
@@ -162,6 +176,9 @@ public sealed class SessionConnection : IDisposable
 
     /// <summary>Raised when the user chose Pause commands or Resume commands in the tray menu (T310). Handlers must return quickly.</summary>
     public event EventHandler<SessionPauseRequestedEventArgs>? PauseRequested;
+
+    /// <summary>Raised when the user chose Check for updates or Install update in the tray menu (T726). Handlers must return quickly.</summary>
+    public event EventHandler<SessionTrayUpdateActionEventArgs>? TrayUpdateActionRequested;
 
     /// <summary>Raised when the user chose Open UI in the tray menu and the SessionHost asks for a login token (T711). Handlers must return quickly.</summary>
     public event EventHandler<SessionLoginTokenRequestedEventArgs>? LoginTokenRequested;
@@ -615,6 +632,9 @@ public sealed class SessionConnection : IDisposable
                 return true;
             case SessionSetPauseMessage setPause:
                 PauseRequested?.Invoke(this, new SessionPauseRequestedEventArgs(setPause.Paused));
+                return true;
+            case SessionTrayUpdateActionMessage updateAction:
+                TrayUpdateActionRequested?.Invoke(this, new SessionTrayUpdateActionEventArgs(updateAction.Action));
                 return true;
             case SessionLoginTokenRequestMessage tokenRequest:
                 LoginTokenRequested?.Invoke(this, new SessionLoginTokenRequestedEventArgs(tokenRequest.RequestId));

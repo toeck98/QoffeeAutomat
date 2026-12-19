@@ -514,6 +514,21 @@ internal sealed class FakeAgentApi : IAgentApi
         return Task.FromResult(UpdateStatus);
     }
 
+    /// <summary>What <see cref="InstallUpdateAsync"/> returns; it throws <see cref="InstallUpdateFailure"/> instead when that is set.</summary>
+    public UpdateInstallResult InstallUpdateResult { get; set; } = new(true, "Updating to 2.0.0; the agent restarts when the installer replaces its files.");
+
+    /// <summary>Makes <see cref="InstallUpdateAsync"/> fail like an agent that refused the update.</summary>
+    public ApiException? InstallUpdateFailure { get; set; }
+
+    /// <summary>How many times <see cref="InstallUpdateAsync"/> was called.</summary>
+    public int InstallUpdateCalls { get; private set; }
+
+    public Task<UpdateInstallResult> InstallUpdateAsync(CancellationToken cancellationToken = default)
+    {
+        InstallUpdateCalls++;
+        return InstallUpdateFailure is null ? Task.FromResult(InstallUpdateResult) : Task.FromException<UpdateInstallResult>(InstallUpdateFailure);
+    }
+
     public Task<LinkClientList> GetLinkClientsAsync(CancellationToken cancellationToken = default)
     {
         ClientCalls++;

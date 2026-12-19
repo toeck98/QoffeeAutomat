@@ -206,6 +206,11 @@ public sealed record UpdateStatusResponse(
     DateTimeOffset? CheckedAt = null,
     string? Error = null);
 
+/// <summary>Response of <c>POST /api/v1/updates/install</c> (T726).</summary>
+/// <param name="Succeeded">True when the installer was started or the agent is current already.</param>
+/// <param name="Message">What happened, for display; for example that the agent restarts when the installer replaces its files.</param>
+public sealed record UpdateInstallResult(bool Succeeded, string Message);
+
 /// <summary>Response of <c>GET /api/v1/status</c>.</summary>
 /// <param name="Version">The agent version.</param>
 /// <param name="AgentId">The persistent agent id.</param>

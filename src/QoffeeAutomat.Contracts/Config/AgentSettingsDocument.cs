@@ -74,6 +74,13 @@ public sealed record AgentSettingsDocument(
     [JsonIgnore]
     public bool EffectiveUpdateCheckOnStart => Updates?.CheckOnStart ?? true;
 
+    /// <summary>
+    /// Whether the agent installs a newer release by itself once it knows one (T726); off by default. It only applies while
+    /// <see cref="EffectiveUpdateCheck"/> is on, and the agent waits until no command is running.
+    /// </summary>
+    [JsonIgnore]
+    public bool EffectiveAutoInstallUpdates => Updates?.AutoInstall ?? false;
+
     /// <summary>The hours between two checks for a newer release, or the default of one day (T704).</summary>
     [JsonIgnore]
     public int EffectiveUpdateIntervalHours => Updates?.IntervalHours ?? AgentSettingsDefaults.UpdateIntervalHours;
@@ -141,7 +148,11 @@ public sealed record HotkeySettings(string Name, string Keys, bool? Enabled = nu
 /// <param name="Check">Whether the agent checks; absent means on.</param>
 /// <param name="IntervalHours">The hours between two checks, <see cref="AgentSettingsDefaults.MinUpdateIntervalHours"/> to <see cref="AgentSettingsDefaults.MaxUpdateIntervalHours"/>; absent means 24.</param>
 /// <param name="CheckOnStart">Whether the agent also checks once after startup while <see cref="Check"/> is on; absent means on.</param>
-public sealed record UpdateSettings(bool? Check = null, int? IntervalHours = null, bool? CheckOnStart = null);
+/// <param name="AutoInstall">
+/// Whether the agent installs a newer release as soon as its check finds one (T726); absent means off. It has an effect only while
+/// <see cref="Check"/> is on. The agent defers the installation while a command is running and tries again later.
+/// </param>
+public sealed record UpdateSettings(bool? Check = null, int? IntervalHours = null, bool? CheckOnStart = null, bool? AutoInstall = null);
 
 /// <summary>Default values of the agent settings (D-018, O-03).</summary>
 public static class AgentSettingsDefaults

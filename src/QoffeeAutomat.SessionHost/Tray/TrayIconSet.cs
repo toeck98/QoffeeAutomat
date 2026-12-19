@@ -9,13 +9,15 @@ namespace QoffeeAutomat.SessionHost.Tray;
 /// The four tray icons, all derived from <c>assets/brand/app.ico</c> (PLAN.md S05, T310): the brand icon with a small status
 /// badge in the lower right corner, green for connected, amber for not paired, red with a pause bar for paused and grey for
 /// the agent being away. The icons are made once when the set is created; the handles are released with the set.
+/// Every icon also exists with the update badge (T726): a blue dot in the upper right corner, away from the status badge, shown while the
+/// agent knows a newer release.
 /// </summary>
 public sealed class TrayIconSet : IDisposable
 {
     /// <summary>The name of the embedded resource that holds <c>app.ico</c>.</summary>
     public const string ResourceName = "QoffeeAutomat.SessionHost.app.ico";
 
-    private readonly Dictionary<TrayIconState, Icon> _icons = [];
+    private readonly Dictionary<(TrayIconState State, bool UpdateBadge), Icon> _icons = [];
     private readonly List<nint> _handles = [];
 
     /// <summary>Creates the icons for the size of the notification area on this computer.</summary>
@@ -29,16 +31,21 @@ public sealed class TrayIconSet : IDisposable
 
         foreach (TrayIconState state in Enum.GetValues<TrayIconState>())
         {
-            _icons[state] = Render(baseImage, state);
+            _icons[(state, false)] = Render(baseImage, state, updateBadge: false);
+            _icons[(state, true)] = Render(baseImage, state, updateBadge: true);
         }
     }
 
+    /// <summary>The colour of the update badge, a blue that no status badge uses.</summary>
+    public static Color UpdateBadgeColor { get; } = Color.FromArgb(0x1E, 0x88, 0xE5);
+
     /// <summary>Returns the icon of a state.</summary>
     /// <param name="state">The state.</param>
+    /// <param name="updateBadge">Whether the icon carries the update badge (a newer release is available).</param>
     /// <returns>The icon; it belongs to the set.</returns>
-    public Icon Get(TrayIconState state)
+    public Icon Get(TrayIconState state, bool updateBadge = false)
     {
-        return _icons[state];
+        return _icons[(state, updateBadge)];
     }
 
     /// <inheritdoc />
@@ -69,7 +76,7 @@ public sealed class TrayIconSet : IDisposable
         };
     }
 
-    private Icon Render(Bitmap baseImage, TrayIconState state)
+    private Icon Render(Bitmap baseImage, TrayIconState state, bool updateBadge)
     {
         using var image = new Bitmap(baseImage.Width, baseImage.Height);
         using (Graphics graphics = Graphics.FromImage(image))
@@ -93,6 +100,17 @@ public sealed class TrayIconSet : IDisposable
                 int left = badge.Left + (diameter / 2) - (bar * 3 / 2) - 1;
                 graphics.FillRectangle(Brushes.White, left, top, bar, height);
                 graphics.FillRectangle(Brushes.White, left + (bar * 2), top, bar, height);
+            }
+
+            if (updateBadge)
+            {
+                // A smaller dot in the opposite corner, so that it never covers the status badge.
+                int dot = Math.Max(5, image.Width * 4 / 11);
+                var corner = new Rectangle(image.Width - dot, 0, dot - 1, dot - 1);
+                using var accent = new SolidBrush(UpdateBadgeColor);
+                using var ring = new Pen(Color.White, Math.Max(1f, image.Width / 16f));
+                graphics.FillEllipse(accent, corner);
+                graphics.DrawEllipse(ring, corner);
             }
         }
 

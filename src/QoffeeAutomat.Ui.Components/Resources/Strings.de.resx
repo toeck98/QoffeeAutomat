@@ -648,6 +648,19 @@
   <data name="Settings.Updates.ReleasePage" xml:space="preserve"><value>Versionshinweise</value></data>
   <data name="Settings.Updates.CheckFailed" xml:space="preserve"><value>Updatesuche fehlgeschlagen: {0}</value></data>
   <data name="Settings.Updates.Unsupported" xml:space="preserve"><value>Automatische Updates sind nur beim Windows-Agenten verfügbar.</value></data>
+  <data name="Settings.Updates.AutoInstall" xml:space="preserve"><value>Updates automatisch installieren</value></data>
+  <data name="Settings.Updates.AutoInstall.Help" xml:space="preserve"><value>Sobald eine neuere Version gefunden wird, lädt der Agent sie selbst herunter und installiert sie. Er wartet, bis kein Befehl mehr läuft, damit ein laufender Befehl nie unterbrochen wird. Während der Installation startet der Agent kurz neu. Setzt voraus, dass die Updatesuche eingeschaltet ist.</value></data>
+  <data name="Settings.Updates.InstallNow" xml:space="preserve"><value>Jetzt installieren</value></data>
+  <data name="Settings.Updates.Installing" xml:space="preserve"><value>Installiere…</value></data>
+  <data name="Settings.Updates.InstallStarted" xml:space="preserve"><value>Das Update wurde gestartet. Der Agent startet neu, sobald das Installationsprogramm seine Dateien ersetzt.</value></data>
+  <data name="Settings.Updates.InstallFailed" xml:space="preserve"><value>Das Update konnte nicht installiert werden.</value></data>
+  <data name="Dashboard.Update.Title" xml:space="preserve"><value>Eine neue Version von QoffeeAutomat ist verfügbar</value></data>
+  <data name="Dashboard.Update.Versions" xml:space="preserve"><value>Installiert: {0} → verfügbar: {1}</value></data>
+  <data name="Dashboard.Update.ReleaseNotes" xml:space="preserve"><value>Versionshinweise</value></data>
+  <data name="Dashboard.Update.Install" xml:space="preserve"><value>Herunterladen &amp; jetzt installieren</value></data>
+  <data name="Dashboard.Update.Installing" xml:space="preserve"><value>Installiere…</value></data>
+  <data name="Dashboard.Update.Started" xml:space="preserve"><value>Das Update wurde gestartet. Der Agent startet neu, sobald das Installationsprogramm seine Dateien ersetzt; diese Seite verbindet sich danach neu.</value></data>
+  <data name="Dashboard.Update.Failed" xml:space="preserve"><value>Das Update konnte nicht installiert werden.</value></data>
   <data name="Settings.Updates.Help" xml:space="preserve"><value>Der Agent fragt einmal am Tag die GitHub-Releases-Seite des Projekts nach der neuesten Version und meldet sie Home Assistant, das dann das Update anbietet. Das ist die einzige Anfrage, die der Agent von sich aus ins Internet stellt; sie enthält keine Kennung dieses PCs. Bei ausgeschaltetem Schalter wird keine automatische Anfrage gestellt; eine manuelle Suche bleibt weiterhin möglich.</value></data>
   <data name="Settings.Hardware.Count" xml:space="preserve"><value>Sensoren gefunden.</value></data>
   <data name="Settings.Hardware.State.off" xml:space="preserve"><value>Aus: Es ist nichts geladen.</value></data>
