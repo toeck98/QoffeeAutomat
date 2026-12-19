@@ -636,7 +636,15 @@
   <data name="Settings.Hardware.Refresh" xml:space="preserve"><value>Status aktualisieren</value></data>
   <data name="Settings.Updates.Title" xml:space="preserve"><value>Updates</value></data>
   <data name="Settings.Updates.Switch" xml:space="preserve"><value>Einmal am Tag nach einer neuen Version suchen</value></data>
-  <data name="Settings.Updates.Help" xml:space="preserve"><value>Der Agent fragt einmal am Tag die GitHub-Releases-Seite des Projekts nach der neuesten Version und meldet sie Home Assistant, das dann das Update anbietet. Das ist die einzige Anfrage, die der Agent von sich aus ins Internet stellt; sie enthält keine Kennung dieses PCs. Bei ausgeschaltetem Schalter wird keine Anfrage gestellt, und Home Assistant kann nicht erkennen, ob ein Update existiert.</value></data>
+  <data name="Settings.Updates.CheckOnStart" xml:space="preserve"><value>Zusätzlich beim Start nach Updates suchen</value></data>
+  <data name="Settings.Updates.CheckNow" xml:space="preserve"><value>Jetzt nach Updates suchen</value></data>
+  <data name="Settings.Updates.Checking" xml:space="preserve"><value>Suche nach Updates…</value></data>
+  <data name="Settings.Updates.UpToDate" xml:space="preserve"><value>Aktuell (Version {0}).</value></data>
+  <data name="Settings.Updates.Available" xml:space="preserve"><value>Version {0} ist verfügbar (installiert: {1}).</value></data>
+  <data name="Settings.Updates.ReleasePage" xml:space="preserve"><value>Versionshinweise</value></data>
+  <data name="Settings.Updates.CheckFailed" xml:space="preserve"><value>Updatesuche fehlgeschlagen: {0}</value></data>
+  <data name="Settings.Updates.Unsupported" xml:space="preserve"><value>Automatische Updates sind nur beim Windows-Agenten verfügbar.</value></data>
+  <data name="Settings.Updates.Help" xml:space="preserve"><value>Der Agent fragt einmal am Tag die GitHub-Releases-Seite des Projekts nach der neuesten Version und meldet sie Home Assistant, das dann das Update anbietet. Das ist die einzige Anfrage, die der Agent von sich aus ins Internet stellt; sie enthält keine Kennung dieses PCs. Bei ausgeschaltetem Schalter wird keine automatische Anfrage gestellt; eine manuelle Suche bleibt weiterhin möglich.</value></data>
   <data name="Settings.Hardware.Count" xml:space="preserve"><value>Sensoren gefunden.</value></data>
   <data name="Settings.Hardware.State.off" xml:space="preserve"><value>Aus: Es ist nichts geladen.</value></data>
   <data name="Settings.Hardware.State.starting" xml:space="preserve"><value>Startet: Die Hardware-Bibliothek wird geöffnet.</value></data>

@@ -392,7 +392,25 @@ internal sealed class FakeAgentApi : IAgentApi
     /// <summary>What <see cref="GetHardwareSensorStatusAsync"/> returns.</summary>
     public HardwareSensorStatus HardwareSensors { get; set; } = new(true, false, HardwareSensorStates.Off, "PawnIO", null, 0);
 
+    /// <summary>What <see cref="GetUpdateStatusAsync"/> returns.</summary>
+    public UpdateStatusResponse UpdateStatus { get; set; } = new(true, "1.0.0");
+
+    /// <summary>What <see cref="CheckForUpdatesAsync"/> returns; falls back to <see cref="UpdateStatus"/> when null.</summary>
+    public Func<UpdateStatusResponse>? OnCheckForUpdates { get; set; }
+
+    /// <summary>How many times <see cref="CheckForUpdatesAsync"/> was called.</summary>
+    public int UpdateCheckCalls { get; private set; }
+
     public Task<HardwareSensorStatus> GetHardwareSensorStatusAsync(CancellationToken cancellationToken = default) => Task.FromResult(HardwareSensors);
+
+    public Task<UpdateStatusResponse> GetUpdateStatusAsync(CancellationToken cancellationToken = default) => Task.FromResult(UpdateStatus);
+
+    public Task<UpdateStatusResponse> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
+    {
+        UpdateCheckCalls++;
+        UpdateStatus = OnCheckForUpdates?.Invoke() ?? UpdateStatus;
+        return Task.FromResult(UpdateStatus);
+    }
 
     public Task<LinkClientList> GetLinkClientsAsync(CancellationToken cancellationToken = default)
     {

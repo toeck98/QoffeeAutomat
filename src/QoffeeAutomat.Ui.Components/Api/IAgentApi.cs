@@ -61,6 +61,16 @@ public interface IAgentApi
     /// <returns>The status of the hardware sensors.</returns>
     Task<HardwareSensorStatus> GetHardwareSensorStatusAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Reads the installed version and the result of the last update check (<c>GET /updates</c>).</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The update status.</returns>
+    Task<UpdateStatusResponse> GetUpdateStatusAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Asks GitHub for the newest release right away (<c>POST /updates/check</c>), even when automatic checks are off.</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The updated status, including any failure message.</returns>
+    Task<UpdateStatusResponse> CheckForUpdatesAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Lists the paired QoffeeLink clients (<c>GET /link/clients</c>).</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The clients.</returns>

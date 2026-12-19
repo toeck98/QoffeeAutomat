@@ -127,9 +127,55 @@ else if (_settings is not null)
         <div data-testid="updates">
           <MudText Typo="Typo.h6" Class="mb-1">@L["Settings.Updates.Title"]</MudText>
           <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">@L["Settings.Updates.Help"]</MudText>
-          <span data-testid="setting-updates" data-checked="@(_updateCheck ? "true" : "false")">
-            <MudSwitch T="bool" @bind-Value="_updateCheck" Color="Color.Primary" Label="@L["Settings.Updates.Switch"]" />
-          </span>
+          <div class="d-flex flex-column gap-1">
+            <span data-testid="setting-updates" data-checked="@(_updateCheck ? "true" : "false")">
+              <MudSwitch T="bool" @bind-Value="_updateCheck" Color="Color.Primary" Label="@L["Settings.Updates.Switch"]" />
+            </span>
+            <span data-testid="setting-updates-on-start" data-checked="@(_updateCheckOnStart ? "true" : "false")" data-disabled="@(!_updateCheck ? "true" : "false")">
+              <MudSwitch T="bool" @bind-Value="_updateCheckOnStart" Disabled="@(!_updateCheck)" Color="Color.Primary" Label="@L["Settings.Updates.CheckOnStart"]" />
+            </span>
+          </div>
+          @if (_updateStatus is not null)
+          {
+            @if (!_updateStatus.Supported)
+            {
+              <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mt-2 mb-2" data-testid="updates-unsupported">
+                @L["Settings.Updates.Unsupported"]
+              </MudAlert>
+            }
+            else if (!string.IsNullOrEmpty(_updateStatus.Error))
+            {
+              <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Class="mt-2 mb-2" data-testid="updates-error">
+                @L.Format("Settings.Updates.CheckFailed", _updateStatus.Error)
+              </MudAlert>
+            }
+            else if (_updateStatus.UpdateAvailable && _updateStatus.LatestVersion is not null)
+            {
+              <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mt-2 mb-2" data-testid="updates-available">
+                @L.Format("Settings.Updates.Available", _updateStatus.LatestVersion, _updateStatus.InstalledVersion)
+                @if (!string.IsNullOrEmpty(_updateStatus.ReleaseUrl))
+                {
+                  <span> </span>
+                  <MudLink Href="@_updateStatus.ReleaseUrl" Target="_blank" rel="noopener noreferrer">@L["Settings.Updates.ReleasePage"]</MudLink>
+                }
+              </MudAlert>
+            }
+            else if (_updateStatus.CheckedAt is not null)
+            {
+              <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true" Class="mt-2 mb-2" data-testid="updates-up-to-date">
+                @L.Format("Settings.Updates.UpToDate", _updateStatus.InstalledVersion)
+              </MudAlert>
+            }
+          }
+          <div class="mt-2">
+            <MudButton Variant="Variant.Outlined"
+                       Size="Size.Small"
+                       Disabled="@(_checkingUpdates || _updateStatus is { Supported: false })"
+                       OnClick="CheckForUpdatesNowAsync"
+                       data-testid="updates-check">
+              @(_checkingUpdates ? L["Settings.Updates.Checking"] : L["Settings.Updates.CheckNow"])
+            </MudButton>
+          </div>
         </div>
       </MudItem>
       <MudItem xs="12">

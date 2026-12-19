@@ -38,6 +38,9 @@ public partial class SettingsPage
     private HotkeyStatusResponse? _hotkeyStatus;
     private bool _hardwareSensors;
     private bool _updateCheck = true;
+    private bool _updateCheckOnStart = true;
+    private UpdateStatusResponse? _updateStatus;
+    private bool _checkingUpdates;
     private HardwareSensorStatus? _hardwareStatus;
 
     private string? _currentPassword;
@@ -70,6 +73,7 @@ public partial class SettingsPage
         await LoadAsync();
         await LoadHotkeyStatusAsync();
         await LoadHardwareStatusAsync();
+        await LoadUpdateStatusAsync();
         _loading = false;
     }
 
@@ -79,7 +83,51 @@ public partial class SettingsPage
         await LoadAsync();
         await LoadHotkeyStatusAsync();
         await LoadHardwareStatusAsync();
+        await LoadUpdateStatusAsync();
         _loading = false;
+    }
+
+    private async Task LoadUpdateStatusAsync()
+    {
+        try
+        {
+            _updateStatus = await Api.GetUpdateStatusAsync();
+        }
+        catch (ApiException exception) when (exception.IsUnauthorized)
+        {
+            Session.MarkSignedOut();
+        }
+        catch (ApiException)
+        {
+            _updateStatus = null;
+        }
+    }
+
+    private async Task CheckForUpdatesNowAsync()
+    {
+        if (_checkingUpdates)
+        {
+            return;
+        }
+
+        _checkingUpdates = true;
+        try
+        {
+            _updateStatus = await Api.CheckForUpdatesAsync();
+        }
+        catch (ApiException exception) when (exception.IsUnauthorized)
+        {
+            Session.MarkSignedOut();
+        }
+        catch (ApiException exception)
+        {
+            string installed = _updateStatus?.InstalledVersion ?? string.Empty;
+            _updateStatus = new UpdateStatusResponse(true, installed, Error: exception.Message);
+        }
+        finally
+        {
+            _checkingUpdates = false;
+        }
     }
 
     private async Task ReloadHardwareStatusAsync()
@@ -199,6 +247,7 @@ public partial class SettingsPage
         _auditLogDays = settings.Retention?.AuditLogDays;
         _hardwareSensors = settings.EffectiveHardwareSensorsEnabled;
         _updateCheck = settings.EffectiveUpdateCheck;
+        _updateCheckOnStart = settings.EffectiveUpdateCheckOnStart;
         _hotkeys = [.. (settings.Hotkeys ?? []).Select(hotkey => new HotkeyRow { Name = hotkey.Name, Keys = hotkey.Keys, Enabled = hotkey.EffectiveEnabled })];
     }
 
@@ -217,8 +266,11 @@ public partial class SettingsPage
             ? null
             : _hotkeys.Select(row => new HotkeySettings(row.Name.Trim(), row.Keys.Trim(), row.Enabled ? null : false)).ToList();
 
-        // The interval is not edited here; it stays as it is. Absent members mean "on, every 24 hours".
-        var updates = new UpdateSettings(_updateCheck ? null : false, previous.Updates?.IntervalHours);
+        // The interval is not edited here; it stays as it is. Absent members mean "on, every 24 hours, also on startup".
+        var updates = new UpdateSettings(
+            _updateCheck ? null : false,
+            previous.Updates?.IntervalHours,
+            _updateCheckOnStart ? null : false);
         AgentSettingsDocument draft = previous with
         {
             Name = _name.Trim(),
@@ -230,7 +282,7 @@ public partial class SettingsPage
             Retention = new RetentionSettings(_runHistoryDays, _auditLogDays),
             Hotkeys = hotkeys,
             HardwareSensors = _hardwareSensors ? new HardwareSensorSettings(true) : null,
-            Updates = updates.Check is null && updates.IntervalHours is null ? null : updates,
+            Updates = updates.Check is null && updates.IntervalHours is null && updates.CheckOnStart is null ? null : updates,
         };
 
         try

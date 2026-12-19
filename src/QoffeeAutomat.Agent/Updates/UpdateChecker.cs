@@ -13,6 +13,9 @@ public interface IUpdateSettingsSource
     /// <summary>Whether the agent may ask GitHub for a newer release.</summary>
     bool CheckEnabled { get; }
 
+    /// <summary>Whether the agent also checks once after startup while <see cref="CheckEnabled"/> is true.</summary>
+    bool CheckOnStart => true;
+
     /// <summary>The time between two checks.</summary>
     TimeSpan Interval { get; }
 }
@@ -33,6 +36,9 @@ public sealed class ConfigUpdateSettingsSource : IUpdateSettingsSource
 
     /// <inheritdoc />
     public bool CheckEnabled => Settings?.EffectiveUpdateCheck ?? true;
+
+    /// <inheritdoc />
+    public bool CheckOnStart => Settings?.EffectiveUpdateCheckOnStart ?? true;
 
     /// <inheritdoc />
     public TimeSpan Interval => TimeSpan.FromHours(Settings?.EffectiveUpdateIntervalHours ?? AgentSettingsDefaults.UpdateIntervalHours);
@@ -159,14 +165,28 @@ public sealed class UpdateChecker : BackgroundService, IUpdateStatusSource
     /// <returns>A task that completes when the answer is processed or the failure is logged.</returns>
     public async Task CheckNowAsync(CancellationToken cancellationToken)
     {
+        _ = await CheckManuallyAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Asks GitHub now on behalf of a person (regardless of <see cref="IUpdateSettingsSource.CheckEnabled"/> or the interval)
+    /// and returns any expected failure message so the UI can display it.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns><c>null</c> when the request succeeded, or the failure message when GitHub could not be reached or parsed.</returns>
+    public async Task<string?> CheckManuallyAsync(CancellationToken cancellationToken)
+    {
+        _lastAttempt = _time.GetUtcNow();
         try
         {
             ReleaseInfo? release = await _releases.GetLatestAsync(cancellationToken).ConfigureAwait(false);
             Apply(release);
+            return null;
         }
         catch (Exception exception) when (IsExpectedFailure(exception, cancellationToken))
         {
             UpdateLog.CheckFailed(_logger, exception.Message);
+            return exception.Message;
         }
     }
 
@@ -214,6 +234,12 @@ public sealed class UpdateChecker : BackgroundService, IUpdateStatusSource
         try
         {
             await Task.Delay(_options.InitialDelay, _time, stoppingToken).ConfigureAwait(false);
+            if (!_settings.CheckOnStart && _lastAttempt is null)
+            {
+                // Startup check is switched off: wait one full interval before the first automatic check.
+                _lastAttempt = _time.GetUtcNow();
+            }
+
             while (!stoppingToken.IsCancellationRequested)
             {
                 await CheckIfDueAsync(stoppingToken).ConfigureAwait(false);

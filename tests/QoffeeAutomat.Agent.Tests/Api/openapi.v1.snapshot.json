@@ -3823,6 +3823,63 @@
         ]
       }
     },
+    "/api/v1/updates": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Reports the installed version and the result of the last check for a newer release.",
+        "operationId": "getUpdateStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatusResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/updates/check": {
+      "post": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Asks GitHub for the newest release right away, even when automatic checks are switched off.",
+        "operationId": "checkForUpdates",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/csrfHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatusResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/openapi/v1.json": {
       "get": {
         "tags": [
@@ -4067,6 +4124,13 @@
               "intervalHours": {
                 "type": [
                   "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "checkOnStart": {
+                "type": [
+                  "boolean",
                   "null"
                 ],
                 "default": null
@@ -7580,6 +7644,54 @@
         },
         "required": [
           "templates"
+        ]
+      },
+      "UpdateStatusResponse": {
+        "type": "object",
+        "properties": {
+          "supported": {
+            "type": "boolean"
+          },
+          "installedVersion": {
+            "type": "string"
+          },
+          "latestVersion": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "updateAvailable": {
+            "type": "boolean",
+            "default": false
+          },
+          "releaseUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "checkedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "default": null
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "supported",
+          "installedVersion"
         ]
       },
       "ValidationReport": {

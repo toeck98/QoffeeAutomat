@@ -189,6 +189,23 @@ public sealed record HardwareSensorStatus(
     int SensorCount,
     string? Message = null);
 
+/// <summary>Response of <c>GET /api/v1/updates</c> and <c>POST /api/v1/updates/check</c>.</summary>
+/// <param name="Supported">Whether this agent supports update checks and self-updates (Windows platform).</param>
+/// <param name="InstalledVersion">The version of the running agent.</param>
+/// <param name="LatestVersion">The newest published release found by the last check, or null when unknown.</param>
+/// <param name="UpdateAvailable">True when <paramref name="LatestVersion"/> is newer than <paramref name="InstalledVersion"/>.</param>
+/// <param name="ReleaseUrl">The release page URL of <paramref name="LatestVersion"/>, if known.</param>
+/// <param name="CheckedAt">When the last successful check completed, if any.</param>
+/// <param name="Error">Why a manual check failed; absent on success or for <c>GET /api/v1/updates</c>.</param>
+public sealed record UpdateStatusResponse(
+    bool Supported,
+    string InstalledVersion,
+    string? LatestVersion = null,
+    bool UpdateAvailable = false,
+    string? ReleaseUrl = null,
+    DateTimeOffset? CheckedAt = null,
+    string? Error = null);
+
 /// <summary>Response of <c>GET /api/v1/status</c>.</summary>
 /// <param name="Version">The agent version.</param>
 /// <param name="AgentId">The persistent agent id.</param>

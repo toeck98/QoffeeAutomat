@@ -264,6 +264,10 @@ public sealed class SetupAndLoginTests : BunitContext, IAsyncLifetime
 
         public Task<HardwareSensorStatus> GetHardwareSensorStatusAsync(CancellationToken cancellationToken = default) => _inner.GetHardwareSensorStatusAsync(cancellationToken);
 
+        public Task<UpdateStatusResponse> GetUpdateStatusAsync(CancellationToken cancellationToken = default) => _inner.GetUpdateStatusAsync(cancellationToken);
+
+        public Task<UpdateStatusResponse> CheckForUpdatesAsync(CancellationToken cancellationToken = default) => _inner.CheckForUpdatesAsync(cancellationToken);
+
         public Task<LinkClientList> GetLinkClientsAsync(CancellationToken cancellationToken = default) => _inner.GetLinkClientsAsync(cancellationToken);
 
         public Task<MetricList> GetMetricsAsync(CancellationToken cancellationToken = default) => _inner.GetMetricsAsync(cancellationToken);
