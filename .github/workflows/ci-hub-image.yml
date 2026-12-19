@@ -8,7 +8,8 @@ name: ci-hub-image
 on:
   pull_request:
     paths:
-      - "src/**"
+      - "src/QoffeeAutomat.Hub/**"
+      - "src/QoffeeAutomat.Hub.Ui/**"
       - "packaging/hub/**"
       - "global.json"
       - "Directory.Build.props"
