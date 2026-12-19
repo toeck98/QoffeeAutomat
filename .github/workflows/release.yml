@@ -376,7 +376,7 @@ jobs:
   linux:
     name: linux (${{ matrix.arch }})
     needs: prepare
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, proxmox]
     timeout-minutes: 30
     permissions:
       contents: read
@@ -488,7 +488,7 @@ jobs:
       matrix:
         include:
           - arch: amd64
-            runner: ubuntu-latest
+            runner: [self-hosted, linux, x64, proxmox]
           - arch: arm64
             runner: ubuntu-24.04-arm
     env:
@@ -506,8 +506,19 @@ jobs:
           persist-credentials: false
       - name: Log in to the GitHub container registry
         run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Ensure jq is installed
+        run: |
+          set -euo pipefail
+          if ! command -v jq > /dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends jq
+          fi
       - name: Create the BuildKit builder
-        run: docker buildx create --name hub --driver docker-container --use
+        run: |
+          set -euo pipefail
+          docker buildx rm hub 2> /dev/null || true
+          docker rm -f buildx_buildkit_hub0 2> /dev/null || true
+          docker buildx create --name hub --driver docker-container --use
       - name: Build the hub image for the test
         run: >-
           docker buildx build --builder hub --platform "linux/$ARCH"
@@ -561,6 +572,9 @@ jobs:
           path: digests/
           if-no-files-found: error
           retention-days: 7
+      - name: Remove the BuildKit builder
+        if: always()
+        run: docker buildx rm hub 2> /dev/null || true
 
   hub-manifests:
     name: hub images (manifests and attestations)

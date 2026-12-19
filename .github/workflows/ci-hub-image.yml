@@ -36,7 +36,9 @@ concurrency:
 jobs:
   image:
     name: hub image (${{ matrix.arch }})
-    runs-on: ${{ matrix.runner }}
+    # amd64 builds use the local Proxmox runner (warm Docker cache) for pushes, manual runs and same-repo PRs;
+    # fork PRs and arm64 builds stay on GitHub-hosted runners.
+    runs-on: ${{ matrix.arch == 'amd64' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "linux", "x64", "proxmox"]') || matrix.runner }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
