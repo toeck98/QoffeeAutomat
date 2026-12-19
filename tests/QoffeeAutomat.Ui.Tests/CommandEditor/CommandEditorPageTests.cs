@@ -294,6 +294,18 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public void A_new_command_defaults_to_none_with_command_launcher_label_and_help()
+    {
+        IRenderedComponent<CommandEditorPage> cut = RenderEditor(out _);
+
+        Assert.Equal(HaControlTypes.None, cut.Find("[data-testid=ha-type]").GetAttribute("value"));
+        string noneLabel = cut.Find("[data-testid=ha-type] option[value=none]").TextContent;
+        Assert.Contains("Command list", noneLabel, StringComparison.Ordinal);
+        Assert.Contains("Run command", cut.Find("[data-testid=ha-type-help]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("Run command", cut.Find("[data-testid=ha-no-entity]").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_button_offers_itself_only_when_no_required_parameter_lacks_a_default()
     {
         IRenderedComponent<CommandEditorPage> cut = RenderEditor(out _);

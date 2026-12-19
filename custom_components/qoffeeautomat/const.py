@@ -93,6 +93,10 @@ FEATURE_UPDATE: Final = "update"
 NOTIFY_KEY: Final = "_notify"
 MEDIA_PLAYER_KEY: Final = "_media_player"
 UPDATE_KEY: Final = "_update"
+# Central command launcher select entity (PLAN.md S10, T720, D-051).
+COMMAND_LAUNCHER_KEY: Final = "_command_launcher"
+# Prefix of reserved system commands (not listed in the central command launcher).
+SYSTEM_COMMAND_PREFIX: Final = "agent_"
 
 # Notifications on the desktop of the PC (PLAN.md S10, S16, T702). The agent provides
 # the command ``agent_notify`` together with the feature ``notify``; a press of a button
