@@ -580,6 +580,16 @@ internal sealed class FakeAgentApi : IAgentApi
         return Task.FromResult(new AppList(items));
     }
 
+    public List<string> RunningProcesses { get; } = [];
+
+    public int RunningProcessRequests { get; private set; }
+
+    public Task<RunningProcessList> GetRunningProcessesAsync(CancellationToken cancellationToken = default)
+    {
+        RunningProcessRequests++;
+        return Task.FromResult(new RunningProcessList([.. RunningProcesses]));
+    }
+
     public Task<AppItem> GetAppAsync(string id, CancellationToken cancellationToken = default)
     {
         AppDocument? app = Apps.Find(candidate => string.Equals(candidate.Id, id, StringComparison.Ordinal));

@@ -45,6 +45,7 @@ namespace QoffeeAutomat.Contracts.Api;
 [JsonSerializable(typeof(AppState))]
 [JsonSerializable(typeof(AppControlRequest))]
 [JsonSerializable(typeof(AppControlStarted))]
+[JsonSerializable(typeof(RunningProcessList))]
 [JsonSerializable(typeof(PrometheusStatus))]
 [JsonSerializable(typeof(PrometheusToken))]
 [JsonSerializable(typeof(AgentStatus))]

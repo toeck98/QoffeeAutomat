@@ -437,6 +437,12 @@ public class AgentApiClient : IAgentApi
     }
 
     /// <inheritdoc />
+    public Task<RunningProcessList> GetRunningProcessesAsync(CancellationToken cancellationToken = default)
+    {
+        return GetAsync("apps/processes", ApiJsonContext.Default.RunningProcessList, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<AppItem> GetAppAsync(string id, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(id);

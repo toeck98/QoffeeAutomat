@@ -2557,6 +2557,7 @@ tasks:
       - src/QoffeeAutomat.Ui.Components/Pages/Apps/
       - tests/QoffeeAutomat.Contracts.Tests/
       - tests/QoffeeAutomat.Core.Tests/Apps/
+      - tests/QoffeeAutomat.Agent.Tests/Api/AppApiTests.cs
       - tests/QoffeeAutomat.Ui.Tests/Apps/
     acceptance:
       - "Executable paths wrapped in quotes (such as \"C:\\Program Files\\App\\App.exe\") normalize cleanly and strip .exe for both running detection and process.stop."
@@ -2566,7 +2567,7 @@ tasks:
       - "dotnet test tests/QoffeeAutomat.Contracts.Tests"
       - "dotnet test tests/QoffeeAutomat.Core.Tests --filter Category=Apps"
       - "dotnet test tests/QoffeeAutomat.Ui.Tests --filter Category=Apps"
-    status: todo
+    status: done
 
   - id: T724
     title: Add searchable offline MDI icon picker with smart app suggestions

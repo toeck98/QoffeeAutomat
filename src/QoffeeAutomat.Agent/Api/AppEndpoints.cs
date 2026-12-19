@@ -31,6 +31,9 @@ public static class AppEndpoints
         api.MapGet("/apps", ListApps)
             .Describe(Tag, "listApps", "Lists all managed applications with their live running state.")
             .Returns<AppList>();
+        api.MapGet("/apps/processes", ListRunningProcesses)
+            .Describe(Tag, "listRunningProcesses", "Lists the names of the currently running processes (without .exe) for the running-process picker.")
+            .Returns<RunningProcessList>();
         api.MapGet("/apps/{id}", GetApp)
             .Describe(Tag, "getApp", "Reads a managed application with its live running state; the ETag is its revision.")
             .Returns<AppItem>()
@@ -58,6 +61,11 @@ public static class AppEndpoints
     private static IResult ListApps(AppEngine apps)
     {
         return ApiResults.Json(new AppList(apps.ListItems()), ApiDocumentJsonContext.Default.AppList);
+    }
+
+    private static IResult ListRunningProcesses(AppEngine apps)
+    {
+        return ApiResults.Json(new RunningProcessList(apps.ListRunningProcessNames()), ApiJsonContext.Default.RunningProcessList);
     }
 
     private static IResult GetApp(string id, AppEngine apps, HttpContext context)
@@ -95,6 +103,14 @@ public static class AppEndpoints
         {
             return ApiResults.ValidationFailed([new ValidationError("/id", "mismatch", "The id of the document must be the id in the URL.")]);
         }
+
+        // Store the clean form: no Copy-as-path quotes around the executable, a bare process name without .exe (T723).
+        string? processName = AppNames.NormalizeProcessName(app.ProcessName);
+        app = app with
+        {
+            Executable = AppNames.NormalizeExecutablePath(app.Executable),
+            ProcessName = processName.Length == 0 ? null : processName,
+        };
 
         bool existed = config.Local.GetDocument<AppDocument>(id) is not null;
         SaveResult<AppDocument> saved = await config.Local.SaveAsync(app, expected, cancellationToken).ConfigureAwait(false);

@@ -999,6 +999,10 @@
   <data name="Apps.Field.ProcessName" xml:space="preserve"><value>Prozessname (optional)</value></data>
   <data name="Apps.Field.ProcessName.Help" xml:space="preserve"><value>Optional. Wird sonst automatisch aus dem Dateinamen abgeleitet.</value></data>
   <data name="Apps.Field.ProcessName.Effective" xml:space="preserve"><value>Effektiver Prozessname: {0}</value></data>
+  <data name="Apps.Field.ProcessName.None" xml:space="preserve"><value>Effektiver Prozessname: noch keiner</value></data>
+  <data name="Apps.Field.PickProcess" xml:space="preserve"><value>Laufenden Prozess auswählen</value></data>
+  <data name="Apps.Field.PickProcess.Help" xml:space="preserve"><value>Tippen, um die gerade laufenden Prozesse zu durchsuchen; die Auswahl füllt den Prozessnamen.</value></data>
+  <data name="Apps.Field.PickProcess.Refresh" xml:space="preserve"><value>Prozessliste aktualisieren</value></data>
   <data name="Apps.Field.Args" xml:space="preserve"><value>Argumente</value></data>
   <data name="Apps.Field.Args.Help" xml:space="preserve"><value>Optional. Ein Argument pro Zeile (ohne Shell übergeben).</value></data>
   <data name="Apps.Field.WorkingDirectory" xml:space="preserve"><value>Arbeitsverzeichnis</value></data>

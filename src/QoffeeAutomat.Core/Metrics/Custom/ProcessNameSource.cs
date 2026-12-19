@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using QoffeeAutomat.Contracts.Config;
 
 namespace QoffeeAutomat.Core.Metrics.Custom;
 
@@ -52,7 +53,7 @@ public static class ProcessNames
         ArgumentNullException.ThrowIfNull(running);
         ArgumentNullException.ThrowIfNull(requested);
 
-        string name = requested.Trim();
+        string name = AppNames.TrimQuotes(requested);
         if (name.Length == 0)
         {
             return false;

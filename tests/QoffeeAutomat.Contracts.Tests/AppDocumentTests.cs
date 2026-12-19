@@ -56,6 +56,63 @@ public sealed class AppDocumentTests
         Assert.Equal(expected, AppNames.EffectiveProcessName(executable, overrideName));
     }
 
+    [Theory]
+    [InlineData("\"C:\\Program Files\\Spotify\\Spotify.exe\"", null, "Spotify")]
+    [InlineData("'C:\\Program Files\\Spotify\\Spotify.exe'", null, "Spotify")]
+    [InlineData("  \"C:\\Tools\\App.EXE\"  ", null, "App")]
+    [InlineData("C:\\Program Files\\Spotify\\Spotify.exe\"", null, "Spotify")]
+    [InlineData("\"C:\\Program Files\\App\\Real.exe", null, "Real")]
+    [InlineData("\"/opt/my app/run.sh\"", null, "run.sh")]
+    [InlineData("C:\\Tools\\launcher.exe", "\"Worker.exe\"", "Worker")]
+    [InlineData("C:\\Tools\\launcher.exe", "'worker.EXE'", "worker")]
+    [InlineData("C:\\Tools\\launcher.exe", "C:\\Other\\Worker.exe", "Worker")]
+    [InlineData("C:\\Tools\\launcher.exe", "folder/worker.exe", "worker")]
+    [InlineData("C:\\Tools\\launcher.exe", "  ", "launcher")]
+    [InlineData("C:\\Tools\\launcher.exe", "\"\"", "launcher")]
+    [InlineData("notepad", "notepad.exe", "notepad")]
+    [InlineData(".exe", null, ".exe")]
+    public void Effective_process_name_handles_quotes_directories_and_exe(string executable, string? processName, string expected)
+    {
+        Assert.Equal(expected, AppNames.EffectiveProcessName(executable, processName));
+    }
+
+    [Theory]
+    [InlineData("\"C:\\Program Files\\App\\App.exe\"", "C:\\Program Files\\App\\App.exe")]
+    [InlineData("'C:\\Program Files\\App\\App.exe'", "C:\\Program Files\\App\\App.exe")]
+    [InlineData("  \"C:\\App\\App.exe\"  ", "C:\\App\\App.exe")]
+    [InlineData("C:\\App\\App.exe\"", "C:\\App\\App.exe")]
+    [InlineData("C:\\Program Files\\App\\App.exe", "C:\\Program Files\\App\\App.exe")]
+    [InlineData("", "")]
+    [InlineData(null, "")]
+    public void Normalize_executable_path_strips_surrounding_quotes_but_keeps_inner_spaces(string? raw, string expected)
+    {
+        Assert.Equal(expected, AppNames.NormalizeExecutablePath(raw));
+    }
+
+    [Theory]
+    [InlineData("Spotify.exe", "Spotify")]
+    [InlineData("Spotify.EXE", "Spotify")]
+    [InlineData("\"Spotify.exe\"", "Spotify")]
+    [InlineData("C:\\Apps\\Spotify.exe", "Spotify")]
+    [InlineData("'/usr/bin/firefox'", "firefox")]
+    [InlineData("firefox", "firefox")]
+    [InlineData("  ", "")]
+    [InlineData(null, "")]
+    public void Normalize_process_name_strips_quotes_directory_and_exe(string? raw, string expected)
+    {
+        Assert.Equal(expected, AppNames.NormalizeProcessName(raw));
+    }
+
+    [Theory]
+    [InlineData("foo.exe", "foo")]
+    [InlineData("\"foo.EXE\"", "foo")]
+    [InlineData("  foo  ", "foo")]
+    [InlineData("foo", "foo")]
+    public void Strip_exe_extension_also_removes_quotes(string raw, string expected)
+    {
+        Assert.Equal(expected, AppNames.StripExeExtension(raw));
+    }
+
     [Fact]
     public void Generated_command_and_metric_names_round_trip()
     {

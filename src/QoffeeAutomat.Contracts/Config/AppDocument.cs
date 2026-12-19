@@ -150,30 +150,48 @@ public static class AppNames
     /// <returns>The normalized process name, or an empty string if neither provides a name.</returns>
     public static string EffectiveProcessName(string? executable, string? processName)
     {
-        if (!string.IsNullOrWhiteSpace(processName))
-        {
-            return StripExeExtension(processName.Trim());
-        }
+        string explicitName = NormalizeProcessName(processName);
+        return explicitName.Length > 0 ? explicitName : NormalizeProcessName(executable);
+    }
 
-        if (string.IsNullOrWhiteSpace(executable))
-        {
-            return string.Empty;
-        }
+    /// <summary>
+    /// Removes surrounding whitespace and matching or stray surrounding double and single quotes, as produced by the
+    /// Windows Explorer command "Copy as path" (<c>"C:\Program Files\App\App.exe"</c>).
+    /// </summary>
+    /// <param name="value">The raw value.</param>
+    /// <returns>The value without surrounding quotes and whitespace; empty for null.</returns>
+    public static string TrimQuotes(string? value)
+    {
+        return string.IsNullOrEmpty(value) ? string.Empty : value.Trim().Trim('"', '\'').Trim();
+    }
 
-        string trimmed = executable.Trim();
+    /// <summary>Normalizes an executable path: trims whitespace and surrounding quotes. Inner spaces are kept.</summary>
+    /// <param name="executable">The raw executable path.</param>
+    /// <returns>The clean path to launch; empty for null or blank input.</returns>
+    public static string NormalizeExecutablePath(string? executable) => TrimQuotes(executable);
+
+    /// <summary>
+    /// Normalizes a process name: trims whitespace and quotes, drops an accidental directory prefix (<c>/</c> or <c>\</c>)
+    /// and a trailing <c>.exe</c> (case-insensitively).
+    /// </summary>
+    /// <param name="processName">The raw process name or path.</param>
+    /// <returns>The bare process name; empty for null or blank input.</returns>
+    public static string NormalizeProcessName(string? processName)
+    {
+        string trimmed = TrimQuotes(processName);
         int slash = trimmed.LastIndexOfAny(['/', '\\']);
         string fileName = slash >= 0 ? trimmed[(slash + 1)..] : trimmed;
         return StripExeExtension(fileName);
     }
 
-    /// <summary>Removes a trailing <c>.exe</c> extension (case-insensitive) from a process name.</summary>
+    /// <summary>Removes surrounding whitespace and quotes and a trailing <c>.exe</c> extension (case-insensitive) from a process name.</summary>
     /// <param name="name">The process name.</param>
-    /// <returns>The name without a trailing <c>.exe</c>.</returns>
+    /// <returns>The name without quotes and a trailing <c>.exe</c>.</returns>
     public static string StripExeExtension(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        string trimmed = name.Trim();
+        string trimmed = TrimQuotes(name);
         return trimmed.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && trimmed.Length > 4
             ? trimmed[..^4]
             : trimmed;
