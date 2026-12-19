@@ -155,15 +155,32 @@ class QoffeeAutomatMetricEntity(QoffeeAutomatEntity):
         runtime: QoffeeAutomatRuntimeData,
         descriptor: MetricDescriptor,
         platform: str,
+        *,
+        controlled: bool = False,
     ) -> None:
-        """Create the entity from the metric descriptor."""
+        """Create the entity from the metric descriptor.
+
+        When ``controlled`` is true, a stateful command entity (``switch``, ``number``,
+        ``select`` or ``text``) already shows and changes this metric via
+        ``state_metric``; the read-only metric entity is therefore disabled by default
+        and marked diagnostic (D-050).
+        """
         super().__init__(runtime, descriptor.id)
         self.descriptor = descriptor
         self._has_value = True
         self._attr_icon = descriptor.icon
-        self._attr_entity_registry_enabled_default = descriptor.enabled_default
-        category = parse_known(
-            EntityCategory, descriptor.entity_category, "entity category", descriptor.id
+        self._attr_entity_registry_enabled_default = (
+            False if controlled else descriptor.enabled_default
+        )
+        category = (
+            EntityCategory.DIAGNOSTIC
+            if controlled
+            else parse_known(
+                EntityCategory,
+                descriptor.entity_category,
+                "entity category",
+                descriptor.id,
+            )
         )
         if category is EntityCategory.CONFIG:
             _LOGGER.debug(
@@ -187,6 +204,17 @@ class QoffeeAutomatMetricEntity(QoffeeAutomatEntity):
     async def async_added_to_hass(self) -> None:
         """Start receiving values and include the metric in the subscription."""
         await super().async_added_to_hass()
+        # Home Assistant ignores entity_category=None when re-adding an existing
+        # registry entry, so clear/sync it explicitly when a control binding changes.
+        registry = er.async_get(self.hass)
+        if (
+            self.entity_id
+            and (registered := registry.async_get(self.entity_id)) is not None
+            and registered.entity_category != self._attr_entity_category
+        ):
+            registry.async_update_entity(
+                self.entity_id, entity_category=self._attr_entity_category
+            )
         self.async_on_remove(
             self._runtime.subscriptions.register(self.descriptor.id, self)
         )

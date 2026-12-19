@@ -4,6 +4,7 @@ using QoffeeAutomat.Core.Commands;
 using QoffeeAutomat.Core.Config;
 using QoffeeAutomat.Core.Events;
 using QoffeeAutomat.Core.Metrics;
+using QoffeeAutomat.Core.Platform;
 using LinkManifest = QoffeeAutomat.Contracts.Link.Manifest;
 
 namespace QoffeeAutomat.Core.Manifest;
@@ -66,6 +67,7 @@ public sealed class ManifestService : IManifestSource, IDisposable
     private readonly IConfigStore? _config;
     private readonly bool _includeSystemCommands;
     private readonly CommandPlatformSupport? _platformSupport;
+    private readonly Func<IBuiltinActionProvider>? _builtinActions;
     private readonly CancellationTokenSource _stop = new();
     private Snapshot _snapshot;
     private ConfigSubscription? _subscription;
@@ -92,6 +94,10 @@ public sealed class ManifestService : IManifestSource, IDisposable
     /// What the platform can run (T803); a stored command that it cannot run is flagged as unsupported and is not announced, because Home
     /// Assistant would offer an entity that can only fail. Null announces every enabled and exposed command.
     /// </param>
+    /// <param name="builtinActions">
+    /// The built-in actions of the platform; used to announce action-gated system commands such as keep-awake and audio device selectors
+    /// (T719) only when the platform provides the underlying action.
+    /// </param>
     public ManifestService(
         CommandRegistry commands,
         MetricEngine metrics,
@@ -99,7 +105,8 @@ public sealed class ManifestService : IManifestSource, IDisposable
         Func<IReadOnlyList<string>?>? features = null,
         IConfigStore? config = null,
         bool includeSystemCommands = false,
-        CommandPlatformSupport? platformSupport = null)
+        CommandPlatformSupport? platformSupport = null,
+        Func<IBuiltinActionProvider>? builtinActions = null)
     {
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(metrics);
@@ -112,6 +119,7 @@ public sealed class ManifestService : IManifestSource, IDisposable
         _config = config;
         _includeSystemCommands = includeSystemCommands;
         _platformSupport = platformSupport;
+        _builtinActions = builtinActions;
         _snapshot = BuildSnapshot();
     }
 
@@ -133,6 +141,8 @@ public sealed class ManifestService : IManifestSource, IDisposable
     {
         AgentInfo agent = _agent();
         IReadOnlyList<string>? features = _features?.Invoke();
+        IBuiltinActionProvider? builtinActions = _builtinActions?.Invoke();
+        IReadOnlyList<string>? systemActions = MatchingSystemActions(builtinActions);
         IReadOnlyList<CommandDocument> commands = _commands.Commands;
         IReadOnlyList<MetricCatalogEntry> catalog = _metrics.Catalog;
 
@@ -144,12 +154,13 @@ public sealed class ManifestService : IManifestSource, IDisposable
             if (ReferenceEquals(cached.Commands, commands)
                 && ReferenceEquals(cached.Catalog, catalog)
                 && SameAgent(cached.Agent, agent)
-                && SameList(cached.Features, features))
+                && SameList(cached.Features, features)
+                && SameList(cached.SystemActions, systemActions))
             {
                 return cached.Manifest;
             }
 
-            Snapshot rebuilt = BuildSnapshot(agent, features, commands, catalog);
+            Snapshot rebuilt = BuildSnapshot(agent, features, builtinActions, systemActions, commands, catalog);
             _snapshot = rebuilt;
             result = rebuilt.Manifest;
             if (!string.Equals(cached.Manifest.Rev, rebuilt.Manifest.Rev, StringComparison.Ordinal))
@@ -251,23 +262,48 @@ public sealed class ManifestService : IManifestSource, IDisposable
         return left.SequenceEqual(right, StringComparer.Ordinal);
     }
 
+    private static string[]? MatchingSystemActions(IBuiltinActionProvider? builtinActions)
+    {
+        if (builtinActions is null)
+        {
+            return null;
+        }
+
+        string[] matched =
+        [
+            .. SystemCommands.All
+                .Select(SystemCommands.RequiredAction)
+                .OfType<string>()
+                .Distinct(StringComparer.Ordinal)
+                .Where(action => builtinActions.Actions.Any(descriptor => string.Equals(descriptor.Name, action, StringComparison.Ordinal)))
+                .Order(StringComparer.Ordinal),
+        ];
+        return matched.Length == 0 ? null : matched;
+    }
+
     private Snapshot BuildSnapshot()
     {
-        return BuildSnapshot(_agent(), _features?.Invoke(), _commands.Commands, _metrics.Catalog);
+        IBuiltinActionProvider? builtinActions = _builtinActions?.Invoke();
+        return BuildSnapshot(_agent(), _features?.Invoke(), builtinActions, MatchingSystemActions(builtinActions), _commands.Commands, _metrics.Catalog);
     }
 
     private Snapshot BuildSnapshot(
         AgentInfo agent,
         IReadOnlyList<string>? features,
+        IBuiltinActionProvider? builtinActions,
+        IReadOnlyList<string>? systemActions,
         IReadOnlyList<CommandDocument> commands,
         IReadOnlyList<MetricCatalogEntry> catalog)
     {
         // The system commands (the maintenance mode switch, T705; the commands behind the features notify and media, T702 and
-        // T716) are announced like stored commands; those of a feature only when the agent announces the feature.
+        // T716; keep-awake and audio device selectors, T719) are announced like stored commands; those of a feature or optional
+        // built-in action only when the agent announces the feature or provides the action.
         IEnumerable<CommandDocument> supported = _platformSupport is { } support ? commands.Where(support.IsSupported) : commands;
-        IEnumerable<CommandDocument> announced = _includeSystemCommands ? [.. supported, .. SystemCommands.Announced(features)] : supported;
+        IEnumerable<CommandDocument> announced = _includeSystemCommands
+            ? [.. supported, .. SystemCommands.Announced(features, builtinActions)]
+            : supported;
         LinkManifest manifest = ManifestBuilder.Build(agent, catalog, announced, EventCatalog.Types, features);
-        return new Snapshot(agent, features, commands, catalog, manifest);
+        return new Snapshot(agent, features, systemActions, commands, catalog, manifest);
     }
 
     private void OnSourceChanged(object? sender, EventArgs e)
@@ -323,6 +359,7 @@ public sealed class ManifestService : IManifestSource, IDisposable
     private sealed record Snapshot(
         AgentInfo Agent,
         IReadOnlyList<string>? Features,
+        IReadOnlyList<string>? SystemActions,
         IReadOnlyList<CommandDocument> Commands,
         IReadOnlyList<MetricCatalogEntry> Catalog,
         LinkManifest Manifest);

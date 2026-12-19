@@ -388,7 +388,8 @@ public static class AgentHost
             features: () => AgentFeatures.FromActions(provider.GetRequiredService<IBuiltinActionProvider>()),
             config: provider.GetRequiredService<IConfigStore>(),
             includeSystemCommands: true,
-            platformSupport: provider.GetRequiredService<CommandPlatformSupport>()));
+            platformSupport: provider.GetRequiredService<CommandPlatformSupport>(),
+            builtinActions: () => provider.GetRequiredService<IBuiltinActionProvider>()));
         services.AddSingleton<IManifestSource>(provider => provider.GetRequiredService<ManifestService>());
     }
 

@@ -1,6 +1,8 @@
 using QoffeeAutomat.Contracts.Config;
+using QoffeeAutomat.Contracts.Session;
 using QoffeeAutomat.Core.Manifest;
 using QoffeeAutomat.Core.Metrics;
+using QoffeeAutomat.Core.Platform;
 
 namespace QoffeeAutomat.Core.Commands;
 
@@ -121,7 +123,16 @@ public static class SystemCommands
         CaptureOutput: false,
         Origin: DocumentOrigins.Local);
 
-    /// <summary>The master volume for the media player (<c>audio.set_volume</c>); announced together with the feature <see cref="AgentFeatures.Media"/>.</summary>
+    /// <summary>The id of the command that keeps the computer awake (T715, T719).</summary>
+    public const string KeepAwakeId = "agent_keep_awake";
+
+    /// <summary>The id of the command that switches the default audio playback device (T713, T719).</summary>
+    public const string AudioOutputDeviceId = "agent_audio_output_device";
+
+    /// <summary>The id of the command that switches the default audio recording device (T713, T719).</summary>
+    public const string AudioInputDeviceId = "agent_audio_input_device";
+
+    /// <summary>The master volume for the media player (<c>audio.set_volume</c>) and a Home Assistant <c>number</c> slider; announced together with the feature <see cref="AgentFeatures.Media"/>.</summary>
     public static CommandDocument MediaVolume { get; } = new(
         DocumentSchema.CommandVersion,
         MediaVolumeId,
@@ -144,14 +155,14 @@ public static class SystemCommands
                 Unit: "%",
                 Description: "The master volume of the default playback device."),
         ],
-        HaControl: null,
+        HaControl: new HaControl(HaControlTypes.Number, MediaAudioActions.LevelParameter, SessionMetricIds.Volume),
         TimeoutSeconds: 10,
         Concurrency: ConcurrencyModes.Restart,
         CooldownSeconds: 0,
         CaptureOutput: false,
         Origin: DocumentOrigins.Local);
 
-    /// <summary>The mute switch for the media player (<c>audio.set_mute</c>); announced together with the feature <see cref="AgentFeatures.Media"/>.</summary>
+    /// <summary>The mute switch for the media player (<c>audio.set_mute</c>) and a Home Assistant <c>switch</c>; announced together with the feature <see cref="AgentFeatures.Media"/>.</summary>
     public static CommandDocument MediaMute { get; } = new(
         DocumentSchema.CommandVersion,
         MediaMuteId,
@@ -170,9 +181,93 @@ public static class SystemCommands
                 Required: true,
                 Description: "True mutes, false unmutes."),
         ],
-        HaControl: null,
+        HaControl: new HaControl(HaControlTypes.Switch, MediaAudioActions.MutedParameter, SessionMetricIds.Muted),
         TimeoutSeconds: 10,
         Concurrency: ConcurrencyModes.Restart,
+        CooldownSeconds: 0,
+        CaptureOutput: false,
+        Origin: DocumentOrigins.Local);
+
+    /// <summary>
+    /// The keep-awake switch (<c>power.keep_awake</c>, T715, T719): a Home Assistant <c>switch</c> on <c>On</c> whose state is the real
+    /// metric <see cref="PowerActionSpec.KeepAwakeMetric"/>. Announced only when the platform provides <c>power.keep_awake</c>.
+    /// </summary>
+    public static CommandDocument KeepAwake { get; } = new(
+        DocumentSchema.CommandVersion,
+        KeepAwakeId,
+        "Keep awake",
+        Enabled: true,
+        ExposeToHa: true,
+        RunAsValues.System,
+        new BuiltinAction(PowerActionSpec.KeepAwake),
+        Description: "Keeps the computer from going to sleep while the switch is on. The request ends with the agent and is not restored after a restart.",
+        Icon: "mdi:coffee",
+        Parameters: PowerActionSpec.KeepAwakeParameters,
+        HaControl: new HaControl(HaControlTypes.Switch, PowerActionSpec.On, PowerActionSpec.KeepAwakeMetric),
+        TimeoutSeconds: 30,
+        Concurrency: ConcurrencyModes.Exclusive,
+        CooldownSeconds: 0,
+        CaptureOutput: false,
+        Origin: DocumentOrigins.Local);
+
+    /// <summary>
+    /// The audio output device selector (<c>audio.set_default_output</c>, T713, T719): a Home Assistant <c>select</c> whose options come
+    /// from and whose state is <see cref="SessionMetricIds.AudioOutputDevice"/>. Announced only when the platform provides
+    /// <c>audio.set_default_output</c>.
+    /// </summary>
+    public static CommandDocument AudioOutputDevice { get; } = new(
+        DocumentSchema.CommandVersion,
+        AudioOutputDeviceId,
+        "Audio output device",
+        Enabled: true,
+        ExposeToHa: true,
+        RunAsValues.User,
+        new BuiltinAction(AudioDeviceSpec.SetDefaultOutput),
+        Description: "Switches the default audio playback device. The options are the active playback devices.",
+        Icon: "mdi:speaker",
+        Parameters:
+        [
+            new ParameterDefinition(
+                AudioDeviceSpec.Device,
+                ParameterTypes.Choice,
+                Required: true,
+                OptionsFrom: SessionMetricIds.AudioOutputDevice,
+                Description: "The playback device that becomes the default."),
+        ],
+        HaControl: new HaControl(HaControlTypes.Select, AudioDeviceSpec.Device, SessionMetricIds.AudioOutputDevice),
+        TimeoutSeconds: 30,
+        Concurrency: ConcurrencyModes.Exclusive,
+        CooldownSeconds: 0,
+        CaptureOutput: false,
+        Origin: DocumentOrigins.Local);
+
+    /// <summary>
+    /// The audio input device selector (<c>audio.set_default_input</c>, T713, T719): a Home Assistant <c>select</c> whose options come
+    /// from and whose state is <see cref="SessionMetricIds.AudioInputDevice"/>. Announced only when the platform provides
+    /// <c>audio.set_default_input</c>.
+    /// </summary>
+    public static CommandDocument AudioInputDevice { get; } = new(
+        DocumentSchema.CommandVersion,
+        AudioInputDeviceId,
+        "Audio input device",
+        Enabled: true,
+        ExposeToHa: true,
+        RunAsValues.User,
+        new BuiltinAction(AudioDeviceSpec.SetDefaultInput),
+        Description: "Switches the default audio recording device. The options are the active recording devices.",
+        Icon: "mdi:microphone-settings",
+        Parameters:
+        [
+            new ParameterDefinition(
+                AudioDeviceSpec.Device,
+                ParameterTypes.Choice,
+                Required: true,
+                OptionsFrom: SessionMetricIds.AudioInputDevice,
+                Description: "The recording device that becomes the default."),
+        ],
+        HaControl: new HaControl(HaControlTypes.Select, AudioDeviceSpec.Device, SessionMetricIds.AudioInputDevice),
+        TimeoutSeconds: 30,
+        Concurrency: ConcurrencyModes.Exclusive,
         CooldownSeconds: 0,
         CaptureOutput: false,
         Origin: DocumentOrigins.Local);
@@ -205,7 +300,18 @@ public static class SystemCommands
         Origin: DocumentOrigins.Local);
 
     /// <summary>All system commands.</summary>
-    public static IReadOnlyList<CommandDocument> All { get; } = [Maintenance, Notify, MediaControl, MediaVolume, MediaMute, AgentUpdate];
+    public static IReadOnlyList<CommandDocument> All { get; } =
+    [
+        Maintenance,
+        Notify,
+        MediaControl,
+        MediaVolume,
+        MediaMute,
+        KeepAwake,
+        AudioOutputDevice,
+        AudioInputDevice,
+        AgentUpdate,
+    ];
 
     /// <summary>Finds a system command.</summary>
     /// <param name="id">The command id.</param>
@@ -221,15 +327,35 @@ public static class SystemCommands
     }
 
     /// <summary>
-    /// The system commands that an agent with these features announces: the maintenance mode always, and the commands that a
-    /// feature needs only when the agent announces that feature (a platform without <c>notify.toast</c> must not offer the
-    /// notify command).
+    /// The system commands that an agent with these features and built-in actions announces: the maintenance mode always, the commands
+    /// that a feature needs only when the agent announces that feature, and the commands that depend on an optional built-in action
+    /// (<see cref="RequiredAction"/>) only when the platform provides that action.
     /// </summary>
     /// <param name="features">The features of the agent; null or empty means none.</param>
+    /// <param name="builtinActions">The built-in actions of the platform; null omits commands that require an action directly.</param>
     /// <returns>The commands, in the order of <see cref="All"/>.</returns>
-    public static IReadOnlyList<CommandDocument> Announced(IReadOnlyList<string>? features)
+    public static IReadOnlyList<CommandDocument> Announced(
+        IReadOnlyList<string>? features,
+        IBuiltinActionProvider? builtinActions = null)
     {
-        return [.. All.Where(command => RequiredFeature(command) is not { } required || features?.Contains(required, StringComparer.Ordinal) == true)];
+        return
+        [
+            .. All.Where(command =>
+            {
+                if (RequiredFeature(command) is { } requiredFeature)
+                {
+                    return features?.Contains(requiredFeature, StringComparer.Ordinal) == true;
+                }
+
+                if (RequiredAction(command) is { } requiredAction)
+                {
+                    return builtinActions?.Actions.Any(descriptor =>
+                        string.Equals(descriptor.Name, requiredAction, StringComparison.Ordinal)) == true;
+                }
+
+                return true;
+            }),
+        ];
     }
 
     /// <summary>The feature a system command needs.</summary>
@@ -244,6 +370,22 @@ public static class SystemCommands
             NotifyId => AgentFeatures.Notify,
             MediaControlId or MediaVolumeId or MediaMuteId => AgentFeatures.Media,
             AgentUpdateId => AgentFeatures.Update,
+            _ => null,
+        };
+    }
+
+    /// <summary>The built-in action a system command needs directly (when it is not gated by a feature).</summary>
+    /// <param name="command">A system command.</param>
+    /// <returns>The action name; null when the command needs none.</returns>
+    public static string? RequiredAction(CommandDocument command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+
+        return command.Id switch
+        {
+            KeepAwakeId => PowerActionSpec.KeepAwake,
+            AudioOutputDeviceId => AudioDeviceSpec.SetDefaultOutput,
+            AudioInputDeviceId => AudioDeviceSpec.SetDefaultInput,
             _ => null,
         };
     }

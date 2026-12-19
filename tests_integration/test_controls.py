@@ -569,3 +569,247 @@ def test_client_errors_are_translated() -> None:
     other = translate_error("lock_session", UnexpectedResponseError("bad result"))
     assert type(other) is HomeAssistantError
     assert other.translation_key == "command_failed"
+
+
+# -- duplicate read-only sensor suppression & system controls (T719, D-050) ------
+
+
+async def test_metrics_bound_to_controls_are_disabled_and_diagnostic(
+    hass: HomeAssistant, agent: FakeAgent, entry: MockConfigEntry
+) -> None:
+    """No active read-only sensor duplicates a stateful control's state_metric."""
+    registry = er.async_get(hass)
+    for domain, metric_id in (
+        ("sensor", "audio.volume"),
+        ("binary_sensor", "night.light"),
+        ("sensor", "audio.output"),
+    ):
+        sensor_id = entity_id_of(hass, domain, agent.agent_id, metric_id)
+        registered = registry.async_get(sensor_id)
+        assert registered is not None, metric_id
+        assert registered.disabled_by is RegistryEntryDisabler.INTEGRATION, metric_id
+        assert registered.entity_category == "diagnostic", metric_id
+        assert hass.states.get(sensor_id) is None, metric_id
+
+    # An unbound metric stays active as usual.
+    cpu_id = entity_id_of(hass, "sensor", agent.agent_id, "cpu.usage")
+    assert hass.states.get(cpu_id) is not None
+
+
+async def test_dynamic_control_binding_updates_metric_entity_category(
+    hass: HomeAssistant, agent: FakeAgent, entry: MockConfigEntry
+) -> None:
+    """Binding/unbinding a metric updates its entity category without reload."""
+    registry = er.async_get(hass)
+    locked_id = entity_id_of(hass, "binary_sensor", agent.agent_id, "session.locked")
+    assert registry.async_get(locked_id) is not None
+    assert registry.async_get(locked_id).entity_category is None  # type: ignore[union-attr]
+
+    control_cmd: dict[str, Any] = {
+        "id": "lock_toggle",
+        "name": "Lock toggle",
+        "vars": [{"name": "Locked", "type": "bool", "required": True}],
+        "control": {
+            "type": "switch",
+            "var": "Locked",
+            "state_metric": "session.locked",
+        },
+    }
+    agent.set_manifest(
+        changed_manifest(agent, rev=SECOND_REV, add_commands=[control_cmd])
+    )
+    await agent.send_manifest_changed()
+    await agent.wait_for(
+        lambda: (
+            (entry_reg := registry.async_get(locked_id)) is not None
+            and entry_reg.entity_category == "diagnostic"
+        )
+    )
+
+    agent.set_manifest(
+        changed_manifest(agent, rev="cccccccccccc", remove_commands=["lock_toggle"])
+    )
+    await agent.send_manifest_changed()
+    await agent.wait_for(
+        lambda: (
+            (entry_reg := registry.async_get(locked_id)) is not None
+            and entry_reg.entity_category is None
+        )
+    )
+
+
+async def test_audio_and_keep_awake_system_controls_without_duplicate_sensors(
+    hass: HomeAssistant, fake_agent: FakeAgent, entry_factory: EntryFactory
+) -> None:
+    """Volume, mute, keep-awake and audio device controls expose one control each."""
+    metrics: list[dict[str, Any]] = [
+        {
+            "id": "audio.muted",
+            "name": "Muted",
+            "kind": "binary_sensor",
+            "value_type": "bool",
+            "enabled_default": True,
+        },
+        {
+            "id": "power.keep_awake",
+            "name": "Keep awake",
+            "kind": "binary_sensor",
+            "value_type": "bool",
+            "enabled_default": True,
+        },
+        {
+            "id": "audio.output_device",
+            "name": "Audio output device",
+            "kind": "sensor",
+            "value_type": "enum",
+            "options": ["Speakers", "Headphones"],
+            "enabled_default": True,
+        },
+        {
+            "id": "audio.input_device",
+            "name": "Audio input device",
+            "kind": "sensor",
+            "value_type": "enum",
+            "options": ["USB Mic", "Webcam Mic"],
+            "enabled_default": True,
+        },
+    ]
+    commands: list[dict[str, Any]] = [
+        {
+            "id": "agent_media_volume",
+            "name": "Set volume",
+            "vars": [
+                {
+                    "name": "Level",
+                    "type": "int",
+                    "required": True,
+                    "min": 0,
+                    "max": 100,
+                    "step": 1,
+                    "unit": "%",
+                }
+            ],
+            "control": {
+                "type": "number",
+                "var": "Level",
+                "state_metric": "audio.volume",
+            },
+        },
+        {
+            "id": "agent_media_mute",
+            "name": "Mute or unmute",
+            "vars": [{"name": "Muted", "type": "bool", "required": True}],
+            "control": {
+                "type": "switch",
+                "var": "Muted",
+                "state_metric": "audio.muted",
+            },
+        },
+        {
+            "id": "agent_keep_awake",
+            "name": "Keep awake",
+            "vars": [{"name": "On", "type": "bool", "default": True}],
+            "control": {
+                "type": "switch",
+                "var": "On",
+                "state_metric": "power.keep_awake",
+            },
+        },
+        {
+            "id": "agent_audio_output_device",
+            "name": "Audio output device",
+            "vars": [
+                {
+                    "name": "Device",
+                    "type": "enum",
+                    "options": ["Speakers", "Headphones"],
+                    "required": True,
+                }
+            ],
+            "control": {
+                "type": "select",
+                "var": "Device",
+                "state_metric": "audio.output_device",
+            },
+        },
+        {
+            "id": "agent_audio_input_device",
+            "name": "Audio input device",
+            "vars": [
+                {
+                    "name": "Device",
+                    "type": "enum",
+                    "options": ["USB Mic", "Webcam Mic"],
+                    "required": True,
+                }
+            ],
+            "control": {
+                "type": "select",
+                "var": "Device",
+                "state_metric": "audio.input_device",
+            },
+        },
+    ]
+    fake_agent.set_manifest(
+        changed_manifest(
+            fake_agent,
+            rev=SECOND_REV,
+            add_metrics=metrics,
+            add_commands=commands,
+            remove_commands=["set_volume"],
+        )
+    )
+    fake_agent.snapshot = {
+        "audio.volume": 50,
+        "audio.muted": False,
+        "power.keep_awake": False,
+        "audio.output_device": "Speakers",
+        "audio.input_device": "USB Mic",
+    }
+    await entry_factory()
+
+    volume = eid(hass, fake_agent, "number", "agent_media_volume")
+    mute = eid(hass, fake_agent, "switch", "agent_media_mute")
+    keep_awake = eid(hass, fake_agent, "switch", "agent_keep_awake")
+    output_sel = eid(hass, fake_agent, "select", "agent_audio_output_device")
+    input_sel = eid(hass, fake_agent, "select", "agent_audio_input_device")
+
+    await fake_agent.wait_for(lambda: state_of(hass, volume) == "50.0")
+    assert attribute_of(hass, volume, "min") == 0
+    assert attribute_of(hass, volume, "max") == 100
+    assert attribute_of(hass, volume, "step") == 1
+    assert state_of(hass, mute) == "off"
+    assert state_of(hass, keep_awake) == "off"
+    assert state_of(hass, output_sel) == "Speakers"
+    assert state_of(hass, input_sel) == "USB Mic"
+
+    registry = er.async_get(hass)
+    for domain, metric_id in (
+        ("sensor", "audio.volume"),
+        ("binary_sensor", "audio.muted"),
+        ("binary_sensor", "power.keep_awake"),
+        ("sensor", "audio.output_device"),
+        ("sensor", "audio.input_device"),
+    ):
+        sensor_id = entity_id_of(hass, domain, fake_agent.agent_id, metric_id)
+        registered = registry.async_get(sensor_id)
+        assert registered is not None, metric_id
+        assert registered.disabled_by is RegistryEntryDisabler.INTEGRATION, metric_id
+        assert registered.entity_category == "diagnostic", metric_id
+        assert hass.states.get(sensor_id) is None, metric_id
+
+    await call(hass, "number", "set_value", volume, value=75)
+    assert fake_agent.runs[-1]["command"] == "agent_media_volume"
+    assert fake_agent.runs[-1]["vars"] == {"Level": 75}
+    await call(hass, "switch", "turn_on", mute)
+    assert fake_agent.runs[-1]["command"] == "agent_media_mute"
+    assert fake_agent.runs[-1]["vars"] == {"Muted": True}
+    await call(hass, "switch", "turn_on", keep_awake)
+    assert fake_agent.runs[-1]["command"] == "agent_keep_awake"
+    assert fake_agent.runs[-1]["vars"] == {"On": True}
+    await call(hass, "select", "select_option", output_sel, option="Headphones")
+    assert fake_agent.runs[-1]["command"] == "agent_audio_output_device"
+    assert fake_agent.runs[-1]["vars"] == {"Device": "Headphones"}
+    await call(hass, "select", "select_option", input_sel, option="Webcam Mic")
+    assert fake_agent.runs[-1]["command"] == "agent_audio_input_device"
+    assert fake_agent.runs[-1]["vars"] == {"Device": "Webcam Mic"}

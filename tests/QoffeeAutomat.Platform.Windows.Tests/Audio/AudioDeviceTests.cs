@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Contracts.Link;
 using QoffeeAutomat.Contracts.Session;
+using QoffeeAutomat.Core.Commands;
 using QoffeeAutomat.Core.Platform;
 using QoffeeAutomat.Core.Validation;
 using QoffeeAutomat.Platform.Windows.Actions;
@@ -917,20 +918,20 @@ public sealed class AudioDeviceTests
     }
 
     // ------------------------------------------------------------------
-    // The default commands
+    // The system commands
     // ------------------------------------------------------------------
 
     [Theory]
-    [InlineData("audio_output_device", WindowsActionNames.SetDefaultOutput, SessionMetricIds.AudioOutputDevice)]
-    [InlineData("audio_input_device", WindowsActionNames.SetDefaultInput, SessionMetricIds.AudioInputDevice)]
-    public void The_default_commands_are_selects_with_the_device_metric_as_options_and_as_state(string id, string action, string metric)
+    [InlineData(SystemCommands.AudioOutputDeviceId, WindowsActionNames.SetDefaultOutput, SessionMetricIds.AudioOutputDevice)]
+    [InlineData(SystemCommands.AudioInputDeviceId, WindowsActionNames.SetDefaultInput, SessionMetricIds.AudioInputDevice)]
+    public void The_system_commands_are_selects_with_the_device_metric_as_options_and_as_state(string id, string action, string metric)
     {
-        CommandDocument command = DefaultCommandSeeder.DefaultCommands.Single(candidate => candidate.Id == id);
+        CommandDocument command = SystemCommands.TryGet(id)!;
 
         Assert.Equal(action, Assert.IsType<BuiltinAction>(command.Action).Name);
         Assert.Equal(RunAsValues.User, command.RunAs);
-        Assert.False(command.Enabled);
-        Assert.False(command.ExposeToHa);
+        Assert.True(command.Enabled);
+        Assert.True(command.ExposeToHa);
         ParameterDefinition device = Assert.Single(command.Parameters!);
         Assert.Equal(AudioDeviceSpec.Device, device.Name);
         Assert.Equal(ParameterTypes.Choice, device.Type);

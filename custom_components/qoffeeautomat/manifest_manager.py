@@ -37,6 +37,8 @@ _LOGGER = logging.getLogger(__name__)
 # domains (the event entity, T506) are never touched by the stale cleanup.
 METRIC_DOMAINS = frozenset({"sensor", "binary_sensor"})
 COMMAND_DOMAINS = frozenset({"button", "switch", "select", "number", "text"})
+# Command control types whose entity can bind a metric as its ``state_metric`` (D-050).
+STATEFUL_CONTROL_TYPES = frozenset({"switch", "select", "number", "text"})
 
 # Unique ids of the entities that the integration creates itself (connectivity, power
 # state) have a key that starts with this character. Metric and command ids start with
@@ -96,10 +98,49 @@ def _diff[T: (MetricDescriptor, CommandDescriptor)](
     return added, removed
 
 
+def controlled_metrics(manifest: Manifest) -> frozenset[str]:
+    """Return the metric ids bound as ``state_metric`` by a stateful command control.
+
+    When a command exposes a ``switch``, ``number``, ``select`` or ``text`` backed by a
+    metric, that metric's read-only sensor is disabled by default and categorized as
+    diagnostic so Home Assistant shows one live control instead of a duplicate sensor.
+    """
+    return frozenset(
+        command.control.state_metric
+        for command in manifest.commands
+        if command.control is not None
+        and command.control.type in STATEFUL_CONTROL_TYPES
+        and command.control.state_metric is not None
+    )
+
+
 def compute_diff(old: Manifest | None, new: Manifest) -> ManifestDiff:
     """Compare two manifests (``old`` ``None`` means everything is new)."""
     added_metrics, removed_metrics = _diff(old.metrics if old else (), new.metrics)
     added_commands, removed_commands = _diff(old.commands if old else (), new.commands)
+    if old is not None:
+        changed_control_binding = controlled_metrics(old) ^ controlled_metrics(new)
+        if changed_control_binding:
+            added_ids = {metric.id for metric in added_metrics}
+            removed_ids = {metric.id for metric in removed_metrics}
+            old_by_id = {metric.id: metric for metric in old.metrics}
+            new_by_id = {metric.id: metric for metric in new.metrics}
+            added_metrics = (
+                *added_metrics,
+                *(
+                    new_by_id[metric_id]
+                    for metric_id in changed_control_binding
+                    if metric_id in new_by_id and metric_id not in added_ids
+                ),
+            )
+            removed_metrics = (
+                *removed_metrics,
+                *(
+                    old_by_id[metric_id]
+                    for metric_id in changed_control_binding
+                    if metric_id in old_by_id and metric_id not in removed_ids
+                ),
+            )
     return ManifestDiff(
         added_metrics,
         removed_metrics,
