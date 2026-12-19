@@ -21,6 +21,7 @@
 
     <MudTextField T="string"
                   @bind-Value="_name"
+                  Immediate="true"
                   Label="@L["Apps.Field.Name"]"
                   Disabled="@_saving"
                   Required="true"
@@ -29,6 +30,7 @@
 
     <MudTextField T="string"
                   @bind-Value="_executable"
+                  Immediate="true"
                   Label="@L["Apps.Field.Executable"]"
                   HelperText="@L["Apps.Field.Executable.Help"]"
                   Immediate="true"
@@ -85,13 +87,14 @@
                   Class="mb-3"
                   data-testid="app-field-workdir" />
 
-    <MudTextField T="string"
-                  @bind-Value="_icon"
+    <div class="mb-3">
+      <IconPicker @bind-Value="_icon"
                   Label="@L["Apps.Field.Icon"]"
                   HelperText="@L["Apps.Field.Icon.Help"]"
                   Disabled="@_saving"
-                  Class="mb-3"
-                  data-testid="app-field-icon" />
+                  SuggestedIcon="@MdiIconCatalog.SuggestForApp(_name, _executable)"
+                  TestIdPrefix="app" />
+    </div>
 
     <MudTextField T="string"
                   @bind-Value="_description"
