@@ -9,8 +9,14 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from .apps import async_toggle_app, find_app
 from .commands import async_run_command
-from .const import COMMAND_LAUNCHER_KEY, DOMAIN, SYSTEM_COMMAND_PREFIX
+from .const import (
+    APP_LAUNCHER_KEY,
+    COMMAND_LAUNCHER_KEY,
+    DOMAIN,
+    SYSTEM_COMMAND_PREFIX,
+)
 from .entity import (
     QoffeeAutomatCommandEntity,
     QoffeeAutomatEntity,
@@ -18,6 +24,7 @@ from .entity import (
     async_setup_command_platform,
     find_variable,
 )
+from .managed_apps import app_of_command, build_app_launcher_options, managed_apps
 from .manifest_manager import ManifestDiff, unique_id
 from .protocol import (
     CommandDescriptor,
@@ -37,6 +44,9 @@ _LAUNCHER_CONTROL_TYPES = frozenset({"none", "button"})
 def _is_launcher_eligible(command: CommandDescriptor) -> bool:
     """Return whether ``command`` can be run from the central command launcher."""
     if command.id.startswith(SYSTEM_COMMAND_PREFIX):
+        return False
+    # Managed apps have their own launcher (T725).
+    if app_of_command(command) is not None:
         return False
     if command.control is not None and (
         command.control.type not in _LAUNCHER_CONTROL_TYPES
@@ -115,6 +125,37 @@ async def async_setup_entry(
 
     await async_setup_agents(entry, setup_launcher)
 
+    async def setup_app_launcher(
+        runtime: QoffeeAutomatRuntimeData, on_unload: OnUnload
+    ) -> None:
+        app_launcher: QoffeeAutomatAppLauncherSelect | None = None
+
+        async def apply(diff: ManifestDiff) -> None:
+            nonlocal app_launcher
+            options_map = build_app_launcher_options(
+                managed_apps(runtime.manifest_manager.manifest.commands)
+            )
+            if options_map:
+                if app_launcher is None:
+                    app_launcher = QoffeeAutomatAppLauncherSelect(runtime, options_map)
+                    async_add_entities([app_launcher])
+                else:
+                    app_launcher.update_options(options_map)
+            else:
+                if app_launcher is not None:
+                    await app_launcher.async_discard()
+                    app_launcher = None
+                # Remove any leftover registry entry when no apps remain.
+                registry = er.async_get(hass)
+                if entity_id := registry.async_get_entity_id(
+                    "select", DOMAIN, unique_id(runtime.agent_id, APP_LAUNCHER_KEY)
+                ):
+                    registry.async_remove(entity_id)
+
+        on_unload(await runtime.manifest_manager.async_add_listener(apply))
+
+    await async_setup_agents(entry, setup_app_launcher)
+
 
 class QoffeeAutomatCommandLauncherSelect(QoffeeAutomatEntity, SelectEntity):
     """Central stateless dropdown to run any eligible user command (T720, D-051)."""
@@ -158,6 +199,53 @@ class QoffeeAutomatCommandLauncherSelect(QoffeeAutomatEntity, SelectEntity):
                 },
             )
         await async_run_command(self._runtime, command_id, None, wait=False)
+        self._attr_current_option = None
+        self.async_write_ha_state()
+
+
+class QoffeeAutomatAppLauncherSelect(QoffeeAutomatEntity, SelectEntity):
+    """Central stateless dropdown to start or stop any managed app (T725).
+
+    Choosing an app starts it if it is stopped and stops it if it runs. The entity keeps
+    no state, so the same app can be chosen again right away.
+    """
+
+    _attr_translation_key = "app_launcher"
+
+    def __init__(
+        self,
+        runtime: QoffeeAutomatRuntimeData,
+        options_map: dict[str, str],
+    ) -> None:
+        """Create the central app launcher entity."""
+        super().__init__(runtime, APP_LAUNCHER_KEY)
+        self._options_map: dict[str, str] = dict(options_map)
+        self._attr_options = list(self._options_map)
+        self._attr_current_option = None
+
+    @property
+    def current_option(self) -> str | None:
+        """Always ``None`` so the same app can be toggled repeatedly."""
+        return None
+
+    def update_options(self, options_map: dict[str, str]) -> None:
+        """Update the available apps and write state if added."""
+        if options_map == self._options_map:
+            return
+        self._options_map = dict(options_map)
+        self._attr_options = list(self._options_map)
+        self.async_refresh()
+
+    async def async_select_option(self, option: str) -> None:
+        """Toggle the selected app and keep ``current_option`` as ``None``."""
+        app_id = self._options_map.get(option)
+        if app_id is None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="app_not_found",
+                translation_placeholders={"app_id": option, "name": self._runtime.name},
+            )
+        await async_toggle_app(self._runtime, find_app(self._runtime, app_id))
         self._attr_current_option = None
         self.async_write_ha_state()
 

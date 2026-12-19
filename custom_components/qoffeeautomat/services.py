@@ -64,6 +64,20 @@ button; see ``notifications.py``.
               title: Open the door
             - action: ignore
               title: Ignore
+
+The actions ``qoffeeautomat.start_app``, ``stop_app`` and ``toggle_app`` (T725) control
+the managed apps of a PC, whether or not an app has a switch of its own. ``app_id`` is
+the id of the app, as shown in the agent's web interface; ``app_<id>`` is accepted too.
+An app that is not enabled on the PC raises ``ServiceValidationError``. The actions do
+not wait for the app; ``toggle_app`` starts an app that is stopped and stops one that
+runs.
+
+    actions:
+      - action: qoffeeautomat.toggle_app
+        target:
+          device_id: "{{ device_id('sensor.gaming_pc_power_state') }}"
+        data:
+          app_id: spotify
 """
 
 import asyncio
@@ -85,8 +99,10 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 
+from .apps import async_set_app_running, async_toggle_app, find_app
 from .commands import async_run_command
 from .const import (
+    APPS_DEVICE_SUFFIX,
     COMMAND_NOTIFY,
     DEFAULT_READY_TIMEOUT,
     DEFAULT_RUN_TIMEOUT,
@@ -98,6 +114,7 @@ from .const import (
     WAIT_FOR_OPTIONS,
     WAIT_FOR_SESSION_READY,
 )
+from .managed_apps import ManagedApp
 from .notifications import async_send_notification
 from .protocol import MetricValue, RunResultData
 from .routes import fleet_of
@@ -108,6 +125,10 @@ _LOGGER = logging.getLogger(__name__)
 
 SERVICE_RUN_COMMAND = "run_command"
 SERVICE_SEND_NOTIFICATION = "send_notification"
+SERVICE_START_APP = "start_app"
+SERVICE_STOP_APP = "stop_app"
+SERVICE_TOGGLE_APP = "toggle_app"
+ATTR_APP_ID = "app_id"
 ATTR_MESSAGE = "message"
 ATTR_TITLE = "title"
 ATTR_IMAGE_URL = "image_url"
@@ -160,6 +181,14 @@ SEND_NOTIFICATION_SCHEMA = vol.Schema(
                 )
             ],
         ),
+    }
+)
+
+
+APP_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_DEVICE_ID): vol.All(cv.ensure_list, [cv.string]),
+        vol.Required(ATTR_APP_ID): cv.string,
     }
 )
 
@@ -224,7 +253,12 @@ def _runtime_of_device(
     fleet = fleet_of(entry)
     if fleet is None:
         return agent_runtime_of(entry)
-    agent_ids = [key for domain, key in device.identifiers if domain == DOMAIN]
+    # The sub-device of the app switches (T725) stands for its PC.
+    agent_ids = [
+        key.removesuffix(APPS_DEVICE_SUFFIX)
+        for domain, key in device.identifiers
+        if domain == DOMAIN
+    ]
     runtime = next(
         (found for key in agent_ids if (found := fleet.runtime_of(key)) is not None),
         None,
@@ -437,6 +471,35 @@ async def _async_run_command(call: ServiceCall) -> ServiceResponse:
     return build_response(result, wait=wait)
 
 
+def _app_of_call(call: ServiceCall) -> tuple[QoffeeAutomatRuntimeData, ManagedApp]:
+    """Return the PC of the target device and the app that the call names."""
+    reference: str = call.data[ATTR_APP_ID]
+    runtime = _runtime_of_device(call.hass, call.data[ATTR_DEVICE_ID], reference)
+    return runtime, find_app(runtime, reference)
+
+
+async def _async_start_app(call: ServiceCall) -> None:
+    """Handle ``qoffeeautomat.start_app``."""
+    runtime, app = _app_of_call(call)
+    await async_set_app_running(
+        runtime, app, running=True, user_id=call.context.user_id
+    )
+
+
+async def _async_stop_app(call: ServiceCall) -> None:
+    """Handle ``qoffeeautomat.stop_app``."""
+    runtime, app = _app_of_call(call)
+    await async_set_app_running(
+        runtime, app, running=False, user_id=call.context.user_id
+    )
+
+
+async def _async_toggle_app(call: ServiceCall) -> None:
+    """Handle ``qoffeeautomat.toggle_app``."""
+    runtime, app = _app_of_call(call)
+    await async_toggle_app(runtime, app, user_id=call.context.user_id)
+
+
 async def _async_send_notification(call: ServiceCall) -> None:
     """Handle ``qoffeeautomat.send_notification``."""
     runtime = _runtime_of_device(call.hass, call.data[ATTR_DEVICE_ID], COMMAND_NOTIFY)
@@ -471,3 +534,14 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_send_notification,
         schema=SEND_NOTIFICATION_SCHEMA,  # type: ignore[arg-type]
     )
+    for service, handler in (
+        (SERVICE_START_APP, _async_start_app),
+        (SERVICE_STOP_APP, _async_stop_app),
+        (SERVICE_TOGGLE_APP, _async_toggle_app),
+    ):
+        hass.services.async_register(
+            DOMAIN,
+            service,
+            handler,
+            schema=APP_SCHEMA,  # type: ignore[arg-type]
+        )

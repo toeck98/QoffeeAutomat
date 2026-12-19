@@ -14,6 +14,7 @@ from .entity import (
     async_setup_agents,
     parse_known,
 )
+from .managed_apps import is_app_metric
 from .manifest_manager import ManifestDiff, controlled_metrics
 from .protocol import MetricDescriptor, MetricValue
 from .runtime import OnUnload, QoffeeAutomatConfigEntry, QoffeeAutomatRuntimeData
@@ -57,6 +58,11 @@ async def async_setup_entry(
             controlled = controlled_metrics(runtime.manifest_manager.manifest)
             for added in diff.added_metrics:
                 if added.kind != "binary_sensor" or added.id in entities:
+                    continue
+                if is_app_metric(added.id):
+                    # The running state of the apps is shown by the running-apps
+                    # sensor and the optional switch of an app, never by a binary
+                    # sensor per app (T725).
                     continue
                 entities[added.id] = sensor = QoffeeAutomatBinarySensor(
                     runtime, added, controlled=added.id in controlled

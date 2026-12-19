@@ -23,6 +23,7 @@ from .client import (
     UnsupportedProtocolError,
 )
 from .const import (
+    CONF_APPS_SUB_DEVICE,
     CONF_FINGERPRINT,
     CONF_HUB,
     CONF_LAST_BOOT_ID,
@@ -111,10 +112,31 @@ def _on_direct_link_denied(
         async_delete_direct_link_denied_issue(hass, entry.entry_id)
 
 
+async def _async_apps_option_updated(
+    applied: bool, hass: HomeAssistant, entry: QoffeeAutomatConfigEntry
+) -> None:
+    """Reload the entry when the option for the app sub-device changed (T725).
+
+    The device of the dedicated app switches is chosen when the switches are created,
+    so a change needs a reload; any other update of the entry (the options of
+    Wake-on-LAN, the boot id, the MAC addresses) leaves the entry as it is.
+    """
+    if bool(entry.options.get(CONF_APPS_SUB_DEVICE, False)) != applied:
+        hass.config_entries.async_schedule_reload(entry.entry_id)
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: QoffeeAutomatConfigEntry
 ) -> bool:
     """Set up QoffeeAutomat from a config entry."""
+    entry.async_on_unload(
+        entry.add_update_listener(
+            partial(
+                _async_apps_option_updated,
+                bool(entry.options.get(CONF_APPS_SUB_DEVICE, False)),
+            )
+        )
+    )
     if entry.data.get(CONF_HUB):
         return await async_setup_hub_entry(hass, entry, PLATFORMS)
     if entry.data.get(CONF_REVERSE):

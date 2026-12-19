@@ -6,8 +6,9 @@ using QoffeeAutomat.Core.Platform;
 namespace QoffeeAutomat.Core.Apps;
 
 /// <summary>
-/// Reports the live running state of every enabled and exposed managed application as the binary metric
-/// <c>app.&lt;id&gt;.running</c> (PLAN.md S06, D-052, T721). It polls every few seconds to notice external starts and
+/// Reports the live running state of every enabled managed application as the binary metric
+/// <c>app.&lt;id&gt;.running</c> (PLAN.md S06, D-052, T721, T725). Home Assistant reads it for the running-apps sensor, the
+/// central app launcher and the optional dedicated switch of an app. It polls every few seconds to notice external starts and
 /// exits, and the host also connects <see cref="AppEngine.StateChanged"/> to <c>MetricEngine.RequestSample</c> so
 /// Home Assistant sees start/stop transitions triggered by QoffeeAutomat immediately.
 /// </summary>
@@ -41,7 +42,7 @@ public sealed class AppMetricProvider : IDynamicMetricProvider, IDisposable
         return
         [
             .. _apps.Apps
-                .Where(app => app.Enabled && app.ExposeToHa)
+                .Where(app => app.Enabled)
                 .Select(app => new MetricDescriptor(
                     AppNames.MetricId(app.Id),
                     app.Name,

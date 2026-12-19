@@ -30,7 +30,6 @@
 
     <MudTextField T="string"
                   @bind-Value="_executable"
-                  Immediate="true"
                   Label="@L["Apps.Field.Executable"]"
                   HelperText="@L["Apps.Field.Executable.Help"]"
                   Disabled="@_saving"
@@ -136,6 +135,7 @@
       <MudSwitch T="bool" @bind-Value="_enabled" Color="Color.Primary" Disabled="@_saving" Label="@L["Apps.Enabled"]" data-testid="app-field-enabled" />
       <MudSwitch T="bool" @bind-Value="_exposeToHa" Color="Color.Info" Disabled="@_saving" Label="@L["Apps.ExposeToHa"]" data-testid="app-field-expose" />
     </div>
+    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1" data-testid="app-expose-help">@L["Apps.ExposeToHa.Help"]</MudText>
   </DialogContent>
   <DialogActions>
     <MudButton OnClick="Cancel" Disabled="@_saving">@L["Common.Cancel"]</MudButton>

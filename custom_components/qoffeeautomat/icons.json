@@ -45,12 +45,14 @@
       "media_player": { "default": "mdi:play-box-outline" }
     },
     "select": {
-      "command_launcher": { "default": "mdi:console-line" }
+      "command_launcher": { "default": "mdi:console-line" },
+      "app_launcher": { "default": "mdi:application-cog-outline" }
     },
     "update": {
       "agent": { "default": "mdi:update" }
     },
     "sensor": {
+      "running_apps": { "default": "mdi:application-outline" },
       "agent_version": { "default": "mdi:tag-outline" },
       "agent_latest_version": { "default": "mdi:tag-plus-outline" },
       "agent_release_url": { "default": "mdi:link-variant" },
@@ -116,6 +118,15 @@
     },
     "send_notification": {
       "service": "mdi:message-badge"
+    },
+    "start_app": {
+      "service": "mdi:play-circle-outline"
+    },
+    "stop_app": {
+      "service": "mdi:stop-circle-outline"
+    },
+    "toggle_app": {
+      "service": "mdi:swap-horizontal-circle-outline"
     }
   }
 }

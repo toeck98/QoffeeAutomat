@@ -2644,7 +2644,7 @@ tasks:
       - "pytest tests_integration"
       - "mypy custom_components/qoffeeautomat"
       - "dotnet test tests/QoffeeAutomat.Ui.Tests --filter Category=Apps"
-    status: todo
+    status: done
 
   - id: T726
     title: Add dashboard self-update UX, configurable auto-update and tray update menu/badge

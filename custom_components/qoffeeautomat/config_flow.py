@@ -54,6 +54,7 @@ from .client import (
     normalize_fingerprint,
 )
 from .const import (
+    CONF_APPS_SUB_DEVICE,
     CONF_BROADCAST,
     CONF_CODE,
     CONF_FINGERPRINT,
@@ -103,7 +104,10 @@ REVERSE_SCHEMA = vol.Schema(
     {vol.Required(CONF_REVERSE_URL): str, vol.Optional(CONF_FINGERPRINT): str}
 )
 OPTIONS_SCHEMA = vol.Schema(
-    {vol.Required(CONF_BROADCAST, default=DEFAULT_BROADCAST): str}
+    {
+        vol.Required(CONF_BROADCAST, default=DEFAULT_BROADCAST): str,
+        vol.Required(CONF_APPS_SUB_DEVICE, default=False): bool,
+    }
 )
 
 
@@ -810,15 +814,18 @@ class QoffeeAutomatConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class QoffeeAutomatOptionsFlow(OptionsFlow):
-    """The options of an entry: the broadcast address of Wake-on-LAN (T703).
+    """The options of an entry (T703, T725).
 
-    The button reads the option when it is pressed, so a change needs no reload.
+    The broadcast address of Wake-on-LAN: the button reads it when it is pressed, so a
+    change needs no reload. The option ``apps_sub_device`` groups the dedicated app
+    switches under a device of their own; the integration reloads the entry when it
+    changes (see ``__init__.py``).
     """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Ask for the broadcast address the magic packets are sent to."""
+        """Ask for the broadcast address and whether the app switches get a device."""
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
@@ -826,7 +833,14 @@ class QoffeeAutomatOptionsFlow(OptionsFlow):
             except ValueError:
                 errors[CONF_BROADCAST] = "invalid_broadcast"
             else:
-                return self.async_create_entry(data={CONF_BROADCAST: broadcast})
+                return self.async_create_entry(
+                    data={
+                        CONF_BROADCAST: broadcast,
+                        CONF_APPS_SUB_DEVICE: bool(
+                            user_input.get(CONF_APPS_SUB_DEVICE, False)
+                        ),
+                    }
+                )
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(

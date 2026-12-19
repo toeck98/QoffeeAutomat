@@ -987,7 +987,8 @@
   <data name="Apps.Switch.Start" xml:space="preserve"><value>Start</value></data>
   <data name="Apps.Switch.Stop" xml:space="preserve"><value>Stop</value></data>
   <data name="Apps.Enabled" xml:space="preserve"><value>Enabled</value></data>
-  <data name="Apps.ExposeToHa" xml:space="preserve"><value>Expose to Home Assistant</value></data>
+  <data name="Apps.ExposeToHa" xml:space="preserve"><value>Own switch in Home Assistant</value></data>
+  <data name="Apps.ExposeToHa.Help" xml:space="preserve"><value>On: Home Assistant creates a dedicated switch entity for this app. Off: no extra entity; the app can still be started and stopped through the central app launcher, the running apps sensor and the start_app, stop_app and toggle_app actions.</value></data>
   <data name="Apps.RunAs.User" xml:space="preserve"><value>User session</value></data>
   <data name="Apps.RunAs.UserElevated" xml:space="preserve"><value>User session (elevated)</value></data>
   <data name="Apps.StopMode.GracefulThenKill" xml:space="preserve"><value>Close gracefully, then kill</value></data>

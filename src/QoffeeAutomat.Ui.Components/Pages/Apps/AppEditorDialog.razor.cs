@@ -26,7 +26,9 @@ public partial class AppEditorDialog
     private string _stopMode = AppStopModes.GracefulThenKill;
     private int _stopTimeoutSeconds = AppNames.DefaultStopTimeoutSeconds;
     private bool _enabled = true;
-    private bool _exposeToHa = true;
+    // A new app gets no dedicated Home Assistant switch (T725): with many apps one switch each clutters Home Assistant, and
+    // the central app launcher and the start/stop/toggle actions already cover every enabled app. An existing app keeps its value.
+    private bool _exposeToHa;
     private bool _saving;
     private bool _loadingProcesses;
     private string? _pickedProcess;

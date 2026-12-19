@@ -987,7 +987,8 @@
   <data name="Apps.Switch.Start" xml:space="preserve"><value>Starten</value></data>
   <data name="Apps.Switch.Stop" xml:space="preserve"><value>Beenden</value></data>
   <data name="Apps.Enabled" xml:space="preserve"><value>Aktiv</value></data>
-  <data name="Apps.ExposeToHa" xml:space="preserve"><value>An Home Assistant melden</value></data>
+  <data name="Apps.ExposeToHa" xml:space="preserve"><value>Eigener Schalter in Home Assistant</value></data>
+  <data name="Apps.ExposeToHa.Help" xml:space="preserve"><value>An: Home Assistant legt für dieses Programm eine eigene Schalter-Entität an. Aus: keine zusätzliche Entität; das Programm lässt sich trotzdem über den zentralen Programmstarter, den Sensor für laufende Programme und die Aktionen start_app, stop_app und toggle_app starten und beenden.</value></data>
   <data name="Apps.RunAs.User" xml:space="preserve"><value>Benutzersitzung</value></data>
   <data name="Apps.RunAs.UserElevated" xml:space="preserve"><value>Benutzersitzung (erhöht)</value></data>
   <data name="Apps.StopMode.GracefulThenKill" xml:space="preserve"><value>Sanft schließen, dann erzwingen</value></data>

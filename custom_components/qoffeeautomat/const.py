@@ -98,6 +98,26 @@ COMMAND_LAUNCHER_KEY: Final = "_command_launcher"
 # Prefix of reserved system commands (not listed in the central command launcher).
 SYSTEM_COMMAND_PREFIX: Final = "agent_"
 
+# Managed apps (PLAN.md S06, S10, D-052, T721, T725). The agent announces every enabled
+# app as the command ``app_<id>`` (variable ``Running``) with the state metric
+# ``app.<id>.running``; only an app with its own switch has the control type ``switch``,
+# all others have ``none``. Home Assistant lists them in one launcher select and one
+# running-apps sensor per PC and offers the actions start_app, stop_app and toggle_app.
+APP_COMMAND_PREFIX: Final = "app_"
+APP_METRIC_PREFIX: Final = "app."
+APP_METRIC_SUFFIX: Final = ".running"
+APP_VARIABLE: Final = "Running"
+# Keys of the app launcher and the running-apps sensor in the unique id.
+APP_LAUNCHER_KEY: Final = "_app_launcher"
+RUNNING_APPS_KEY: Final = "_running_apps"
+# Option of the config entry: group the dedicated app switches under a device of their
+# own, linked to the PC through ``via_device`` (off by default).
+CONF_APPS_SUB_DEVICE: Final = "apps_sub_device"
+# Suffix of the identifier of that device: ``<agent id>_apps``.
+APPS_DEVICE_SUFFIX: Final = "_apps"
+# How long the toggle of an app waits for the running state if no entity subscribes it.
+APP_STATE_TIMEOUT: Final = 5.0
+
 # Notifications on the desktop of the PC (PLAN.md S10, S16, T702). The agent provides
 # the command ``agent_notify`` together with the feature ``notify``; a press of a button
 # comes back as the agent event ``notification_action`` (``action`` and ``tag``).

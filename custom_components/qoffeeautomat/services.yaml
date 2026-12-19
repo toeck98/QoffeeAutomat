@@ -77,6 +77,17 @@
 #           tag: door
 #           action: open_door
 #
+# Start, stop or toggle a managed app of the PC. The app needs no switch of its own; every
+# enabled app works. `app_id` is the id of the app in the agent's web interface (app_<id>
+# is accepted too). The actions do not wait for the app:
+#
+#   actions:
+#     - action: qoffeeautomat.toggle_app
+#       target:
+#         device_id: "{{ device_id('sensor.gaming_pc_power_state') }}"
+#       data:
+#         app_id: spotify
+#
 # React when the PC was started (event entity or bus event):
 #
 #   triggers:
@@ -175,3 +186,42 @@ send_notification:
       example: '[{"action": "open_door", "title": "Open the door"}]'
       selector:
         object:
+
+start_app:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: qoffeeautomat
+    app_id:
+      required: true
+      example: spotify
+      selector:
+        text:
+
+stop_app:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: qoffeeautomat
+    app_id:
+      required: true
+      example: spotify
+      selector:
+        text:
+
+toggle_app:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: qoffeeautomat
+    app_id:
+      required: true
+      example: spotify
+      selector:
+        text:

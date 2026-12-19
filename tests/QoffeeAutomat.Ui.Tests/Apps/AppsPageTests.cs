@@ -143,6 +143,84 @@ public sealed class AppsPageTests : BunitContext, IAsyncLifetime
         });
     }
 
+    [Fact]
+    public void New_app_dialog_defaults_to_no_dedicated_home_assistant_switch()
+    {
+        IRenderedComponent<AppsPage> cut = RenderPage(out IRenderedComponent<MudDialogProvider> dialogs);
+
+        cut.Find("[data-testid=app-new]").Click();
+
+        dialogs.WaitForElement("[data-testid=app-field-expose]");
+        Assert.False(IsOn(dialogs, "app-field-expose"));
+        Assert.True(IsOn(dialogs, "app-field-enabled"));
+    }
+
+    [Fact]
+    public void App_dialog_explains_what_the_dedicated_switch_does()
+    {
+        IRenderedComponent<AppsPage> cut = RenderPage(out IRenderedComponent<MudDialogProvider> dialogs);
+
+        cut.Find("[data-testid=app-new]").Click();
+
+        dialogs.WaitForElement("[data-testid=app-expose-help]");
+        string help = dialogs.Find("[data-testid=app-expose-help]").TextContent;
+        Assert.Contains("dedicated switch", help, StringComparison.Ordinal);
+        Assert.Contains("central app launcher", help, StringComparison.Ordinal);
+        Assert.Contains("toggle_app", help, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Editing_an_exposed_app_keeps_its_saved_switch_setting()
+    {
+        _api.Apps.Add(new AppDocument(1, "spotify", "Spotify", true, true, @"C:\Apps\Spotify\Spotify.exe", Revision: 1));
+        IRenderedComponent<AppsPage> cut = RenderPage(out IRenderedComponent<MudDialogProvider> dialogs);
+
+        cut.Find("[data-testid=edit-app-spotify]").Click();
+
+        dialogs.WaitForElement("[data-testid=app-field-expose]");
+        Assert.True(IsOn(dialogs, "app-field-expose"));
+    }
+
+    [Fact]
+    public void Editing_an_app_without_a_dedicated_switch_keeps_it_off()
+    {
+        _api.Apps.Add(new AppDocument(1, "obs", "OBS Studio", true, false, @"C:\OBS\obs64.exe", Revision: 1));
+        IRenderedComponent<AppsPage> cut = RenderPage(out IRenderedComponent<MudDialogProvider> dialogs);
+
+        cut.Find("[data-testid=edit-app-obs]").Click();
+
+        dialogs.WaitForElement("[data-testid=app-field-expose]");
+        Assert.False(IsOn(dialogs, "app-field-expose"));
+    }
+
+    [Fact]
+    public void Saving_a_new_app_with_the_default_does_not_expose_it_to_home_assistant()
+    {
+        IRenderedComponent<AppsPage> cut = RenderPage(out IRenderedComponent<MudDialogProvider> dialogs);
+        cut.Find("[data-testid=app-new]").Click();
+        dialogs.WaitForElement("[data-testid=app-field-id]");
+
+        dialogs.Find("[data-testid=app-field-id]").Change("notepad");
+        dialogs.Find("[data-testid=app-field-name]").Change("Notepad");
+        dialogs.Find("[data-testid=app-field-executable]").Input(@"C:\Windows\System32\notepad.exe");
+        dialogs.Find("[data-testid=app-dialog-save]").Click();
+
+        cut.WaitForAssertion(() =>
+        {
+            AppDocument saved = Assert.Single(_api.SavedApps);
+            Assert.Equal("notepad", saved.Id);
+            Assert.False(saved.ExposeToHa);
+            Assert.True(saved.Enabled);
+        });
+    }
+
+    /// <summary>Whether a switch of the dialog is on; the test id sits on the input or on its wrapper, so the innermost match wins.</summary>
+    private static bool IsOn(IRenderedComponent<MudDialogProvider> dialogs, string testId)
+    {
+        var matches = dialogs.FindAll($"[data-testid={testId}], [data-testid={testId}] input");
+        return matches[^1].HasAttribute("checked");
+    }
+
     private IRenderedComponent<MudDialogProvider> OpenNewAppDialog()
     {
         Render<MudPopoverProvider>();
@@ -153,10 +231,12 @@ public sealed class AppsPageTests : BunitContext, IAsyncLifetime
         return dialogs;
     }
 
-    private IRenderedComponent<AppsPage> RenderPage()
+    private IRenderedComponent<AppsPage> RenderPage() => RenderPage(out _);
+
+    private IRenderedComponent<AppsPage> RenderPage(out IRenderedComponent<MudDialogProvider> dialogs)
     {
         Render<MudPopoverProvider>();
-        Render<MudDialogProvider>();
+        dialogs = Render<MudDialogProvider>();
         return Render<AppsPage>();
     }
 }
