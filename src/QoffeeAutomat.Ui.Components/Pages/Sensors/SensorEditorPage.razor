@@ -112,6 +112,12 @@ else if (_loadError is null && !_notFound)
             </div>
             <FieldError Errors="_errors" Path="/description" />
           </MudItem>
+          <MudItem xs="12">
+            <IconPicker @bind-Value="_draft.Icon"
+                        Error="@_errors.Has("/icon")"
+                        TestIdPrefix="sensor" />
+            <FieldError Errors="_errors" Path="/icon" />
+          </MudItem>
           <MudItem xs="12" md="6">
             <MudSwitch T="bool" @bind-Value="_draft.Enabled" Label="@L["Sensors.Field.Enabled"]" Color="Color.Primary" data-testid="sensor-field-enabled" />
           </MudItem>

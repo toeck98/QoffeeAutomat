@@ -97,17 +97,9 @@ else if (_loadError is null && !_notFound)
         <FieldError Errors="_errors" Path="/description" />
       </MudItem>
       <MudItem xs="12" md="6">
-        <div data-testid="mode-field-icon">
-          <MudTextField T="string"
-                        @bind-Value="_draft.Icon"
-                        Immediate="true"
-                        Label="@L["Editor.Field.IconName"]"
-                        HelperText="@L["Editor.Field.IconName.Help"]"
-                        Variant="Variant.Outlined"
-                        Margin="Margin.Dense"
-                        Error="@_errors.Has("/icon")"
-                        spellcheck="false" />
-        </div>
+        <IconPicker @bind-Value="_draft.Icon"
+                    Error="@_errors.Has("/icon")"
+                    TestIdPrefix="mode" />
         <FieldError Errors="_errors" Path="/icon" />
       </MudItem>
       <MudItem xs="12" md="3">

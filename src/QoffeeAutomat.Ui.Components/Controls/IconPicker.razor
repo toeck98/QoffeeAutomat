@@ -1,0 +1,164 @@
+@inherits LocalizedComponentBase
+
+@* Picks a Home Assistant icon: a free-text field (any mdi:, phu:, si: ... name) plus a searchable, categorized panel of
+   common Material Design Icons. The catalog is bundled and nothing is loaded from the network (D-015, T724). *@
+<div class="qa-icon-field" role="group" aria-label="@EffectiveLabel" data-testid="@Tid("icon-picker")">
+  <div class="qa-icon-current">
+    <span class="qa-icon-preview" data-testid="@Tid("icon-preview")" data-icon="@Value">
+      <MudIcon Icon="@MdiIconCatalog.PreviewOf(Value)" Size="Size.Large" />
+    </span>
+    <div class="qa-icon-input" data-testid="@Tid("field-icon")">
+      <MudTextField T="string"
+                    Value="@Value"
+                    ValueChanged="OnTextChangedAsync"
+                    Immediate="true"
+                    Label="@EffectiveLabel"
+                    HelperText="@(HelperText ?? L["Editor.Field.IconName.Help"])"
+                    Variant="Variant.Outlined"
+                    Margin="Margin.Dense"
+                    Disabled="@Disabled"
+                    Error="@Error"
+                    spellcheck="false" />
+    </div>
+    <MudButton Variant="Variant.Outlined"
+               Size="Size.Small"
+               StartIcon="@Icons.Material.Filled.Search"
+               Disabled="@Disabled"
+               OnClick="Toggle"
+               aria-expanded="@(_open ? "true" : "false")"
+               data-testid="@Tid("icon-toggle")">@(_open ? L["IconPicker.Hide"] : L["IconPicker.Browse"])</MudButton>
+  </div>
+
+  @if (ShowSuggestion)
+  {
+    <div class="qa-chip-row">
+      <MudButton Variant="Variant.Outlined"
+                 Size="Size.Small"
+                 Color="Color.Secondary"
+                 StartIcon="@MdiIconCatalog.PreviewOf(SuggestedIcon)"
+                 Disabled="@Disabled"
+                 OnClick="@(() => PickAsync(SuggestedIcon!))"
+                 data-testid="@Tid("icon-suggest")">@L.Format("IconPicker.Suggest", SuggestedIcon!)</MudButton>
+    </div>
+  }
+
+  @if (_open)
+  {
+    IReadOnlyList<MdiIconEntry> results = MdiIconCatalog.Search(_query, _category);
+    <div class="qa-icon-panel" data-testid="@Tid("icon-panel")">
+      <div data-testid="@Tid("icon-search")">
+        <MudTextField T="string"
+                      @bind-Value="_query"
+                      Immediate="true"
+                      Label="@L["IconPicker.Search"]"
+                      HelperText="@L["IconPicker.Search.Help"]"
+                      Adornment="Adornment.Start"
+                      AdornmentIcon="@Icons.Material.Filled.Search"
+                      Variant="Variant.Outlined"
+                      Margin="Margin.Dense"
+                      spellcheck="false" />
+      </div>
+      <div class="qa-chip-row" role="group" aria-label="@L["IconPicker.Categories"]" data-testid="@Tid("icon-categories")">
+        <MudButton Size="Size.Small"
+                   Variant="@(_category is null ? Variant.Filled : Variant.Outlined)"
+                   Color="@(_category is null ? Color.Primary : Color.Default)"
+                   OnClick="@(() => SetCategory(null))"
+                   data-testid="@Tid("icon-category-all")">@L["IconPicker.Category.All"]</MudButton>
+        @foreach (string category in MdiIconCatalog.Categories)
+        {
+          bool active = string.Equals(_category, category, StringComparison.Ordinal);
+          <MudButton @key="category"
+                     Size="Size.Small"
+                     Variant="@(active ? Variant.Filled : Variant.Outlined)"
+                     Color="@(active ? Color.Primary : Color.Default)"
+                     OnClick="@(() => SetCategory(category))"
+                     data-testid="@Tid("icon-category-" + category)">@L["IconPicker.Category." + category]</MudButton>
+        }
+      </div>
+      <div class="qa-icon-grid" role="group" aria-label="@L["IconPicker.Grid"]" data-testid="@Tid("icon-grid")">
+        <MudIconButton Icon="@Icons.Material.Filled.Block"
+                       Size="Size.Medium"
+                       Color="@(string.IsNullOrEmpty(Value) ? Color.Primary : Color.Default)"
+                       Disabled="@Disabled"
+                       OnClick="@(() => PickAsync(string.Empty))"
+                       aria-label="@L["Editor.Icon.None"]"
+                       title="@L["Editor.Icon.None"]"
+                       data-testid="@Tid("icon-none")" />
+        @foreach (MdiIconEntry entry in results)
+        {
+          <MudIconButton @key="entry.MdiName"
+                         Icon="@entry.PreviewIcon"
+                         Size="Size.Medium"
+                         Color="@(string.Equals(Value, entry.MdiName, StringComparison.Ordinal) ? Color.Primary : Color.Default)"
+                         Disabled="@Disabled"
+                         OnClick="@(() => PickAsync(entry.MdiName))"
+                         aria-label="@entry.MdiName"
+                         title="@entry.MdiName"
+                         data-testid="@Tid("icon-" + entry.MdiName)" />
+        }
+      </div>
+      @if (results.Count == 0)
+      {
+        <MudText Typo="Typo.caption" Color="Color.Secondary" data-testid="@Tid("icon-empty")">@L["IconPicker.NoResults"]</MudText>
+      }
+    </div>
+  }
+</div>
+
+@code {
+  private bool _open;
+  private string _query = string.Empty;
+  private string? _category;
+
+  /// <summary>The icon name, for example <c>mdi:power</c>; empty or <c>null</c> for none.</summary>
+  [Parameter]
+  public string? Value { get; set; }
+
+  /// <summary>Raised with the new icon name; an empty string when the icon is cleared.</summary>
+  [Parameter]
+  public EventCallback<string> ValueChanged { get; set; }
+
+  /// <summary>The label of the text field; defaults to "Icon".</summary>
+  [Parameter]
+  public string? Label { get; set; }
+
+  /// <summary>The text under the field; defaults to a hint about Home Assistant icon names.</summary>
+  [Parameter]
+  public string? HelperText { get; set; }
+
+  /// <summary>Switches the whole picker off.</summary>
+  [Parameter]
+  public bool Disabled { get; set; }
+
+  /// <summary>Marks the text field as having a problem.</summary>
+  [Parameter]
+  public bool Error { get; set; }
+
+  /// <summary>An icon to offer as a one-click suggestion; shown while it differs from <see cref="Value"/>.</summary>
+  [Parameter]
+  public string? SuggestedIcon { get; set; }
+
+  /// <summary>Prepended (with a dash) to every <c>data-testid</c>, so several pickers on a page can be told apart.</summary>
+  [Parameter]
+  public string? TestIdPrefix { get; set; }
+
+  private string EffectiveLabel => Label ?? L["Editor.Field.Icon"];
+
+  private bool ShowSuggestion =>
+    !string.IsNullOrWhiteSpace(SuggestedIcon)
+    && !string.Equals(SuggestedIcon.Trim(), Value?.Trim(), StringComparison.Ordinal);
+
+  private string Tid(string id) => string.IsNullOrEmpty(TestIdPrefix) ? id : TestIdPrefix + "-" + id;
+
+  private void Toggle() => _open = !_open;
+
+  private void SetCategory(string? category) => _category = category;
+
+  private Task OnTextChangedAsync(string? text) => ValueChanged.InvokeAsync(text ?? string.Empty);
+
+  private async Task PickAsync(string name)
+  {
+    _open = false;
+    await ValueChanged.InvokeAsync(name);
+  }
+}

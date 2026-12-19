@@ -2587,7 +2587,8 @@ tasks:
       well-known apps, and investigate/support optional icon list sync from Home Assistant
       where feasible without outbound agent requests.
     deliverables:
-      - src/QoffeeAutomat.Ui.Components/Shared/IconPicker.razor
+      - src/QoffeeAutomat.Ui.Components/Controls/IconPicker.razor
+      - src/QoffeeAutomat.Ui.Components/Services/MdiIconCatalog.cs
       - src/QoffeeAutomat.Ui.Components/Pages/Apps/AppEditorDialog.razor
       - src/QoffeeAutomat.Ui.Components/Pages/CommandEditor/GeneralSection.razor
       - src/QoffeeAutomat.Ui.Components/Pages/Sensors/SensorEditorPage.razor
@@ -2599,7 +2600,7 @@ tasks:
       - "Managed apps suggest an appropriate default icon for common applications."
     verify:
       - "dotnet test tests/QoffeeAutomat.Ui.Tests"
-    status: todo
+    status: done
 
   - id: T725
     title: Scale managed apps in Home Assistant with central launcher, services, running sensor and opt-in sub-device

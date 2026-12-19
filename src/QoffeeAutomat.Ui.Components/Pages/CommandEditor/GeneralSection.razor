@@ -51,39 +51,9 @@
       <FieldError Errors="Errors" Path="/description" />
     </MudItem>
     <MudItem xs="12">
-      <MudText Typo="Typo.subtitle2">@L["Editor.Field.Icon"]</MudText>
-      <div class="qa-icon-picker" role="group" aria-label="@L["Editor.Field.Icon"]" data-testid="icon-picker">
-        <MudIconButton Icon="@Icons.Material.Filled.Block"
-                       Size="Size.Small"
-                       Color="@(string.IsNullOrEmpty(Draft.Icon) ? Color.Primary : Color.Default)"
-                       OnClick="@(() => PickIconAsync(string.Empty))"
-                       aria-label="@L["Editor.Icon.None"]"
-                       title="@L["Editor.Icon.None"]"
-                       data-testid="icon-none" />
-        @foreach ((string name, string icon) in IconChoices)
-        {
-          <MudIconButton @key="name"
-                         Icon="@icon"
-                         Size="Size.Small"
-                         Color="@(string.Equals(Draft.Icon, name, StringComparison.Ordinal) ? Color.Primary : Color.Default)"
-                         OnClick="@(() => PickIconAsync(name))"
-                         aria-label="@name"
-                         title="@name"
-                         data-testid="@($"icon-{name}")" />
-        }
-      </div>
-      <div data-testid="field-icon">
-        <MudTextField T="string"
-                      @bind-Value="Draft.Icon"
-                      @bind-Value:after="NotifyAsync"
-                      Immediate="true"
-                      Label="@L["Editor.Field.IconName"]"
-                      HelperText="@L["Editor.Field.IconName.Help"]"
-                      Variant="Variant.Outlined"
-                      Margin="Margin.Dense"
-                      Error="@Errors.Has("/icon")"
-                      spellcheck="false" />
-      </div>
+      <IconPicker @bind-Value="Draft.Icon"
+                  @bind-Value:after="NotifyAsync"
+                  Error="@Errors.Has("/icon")" />
       <FieldError Errors="Errors" Path="/icon" />
     </MudItem>
     <MudItem xs="12" md="6">
@@ -170,25 +140,6 @@
 </MudPaper>
 
 @code {
-  /// <summary>The icons that the picker offers: the Home Assistant name and the icon that stands for it here.</summary>
-  private static readonly (string Name, string Icon)[] IconChoices =
-  [
-    ("mdi:power", Icons.Material.Filled.PowerSettingsNew),
-    ("mdi:restart", Icons.Material.Filled.RestartAlt),
-    ("mdi:lock", Icons.Material.Filled.Lock),
-    ("mdi:volume-high", Icons.Material.Filled.VolumeUp),
-    ("mdi:monitor", Icons.Material.Filled.DesktopWindows),
-    ("mdi:television", Icons.Material.Filled.Tv),
-    ("mdi:laptop", Icons.Material.Filled.Laptop),
-    ("mdi:console", Icons.Material.Filled.Terminal),
-    ("mdi:cog", Icons.Material.Filled.Settings),
-    ("mdi:bell", Icons.Material.Filled.Notifications),
-    ("mdi:lightbulb", Icons.Material.Filled.Lightbulb),
-    ("mdi:play", Icons.Material.Filled.PlayArrow),
-    ("mdi:stop", Icons.Material.Filled.Stop),
-    ("mdi:folder-open", Icons.Material.Filled.FolderOpen),
-  ];
-
   /// <summary>The draft.</summary>
   [Parameter]
   [EditorRequired]
@@ -209,10 +160,4 @@
   private string Selected(string runAs) => Draft.RunAs == runAs ? "true" : "false";
 
   private Task NotifyAsync() => OnChanged.InvokeAsync();
-
-  private Task PickIconAsync(string name)
-  {
-    Draft.Icon = name;
-    return NotifyAsync();
-  }
 }

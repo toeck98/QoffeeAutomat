@@ -1020,4 +1020,23 @@
   <data name="Apps.Error.StopFailed" xml:space="preserve"><value>„{0}“ konnte nicht beendet werden.</value></data>
   <data name="Apps.Error.SaveFailed" xml:space="preserve"><value>„{0}“ konnte nicht gespeichert werden.</value></data>
   <data name="Apps.Error.DeleteFailed" xml:space="preserve"><value>„{0}“ konnte nicht gelöscht werden.</value></data>
+  <data name="IconPicker.Browse" xml:space="preserve"><value>Symbole durchsuchen</value></data>
+  <data name="IconPicker.Hide" xml:space="preserve"><value>Symbole ausblenden</value></data>
+  <data name="IconPicker.Search" xml:space="preserve"><value>Symbole suchen</value></data>
+  <data name="IconPicker.Search.Help" xml:space="preserve"><value>Auf Deutsch oder Englisch, zum Beispiel Lautstärke, volume oder Spiel.</value></data>
+  <data name="IconPicker.Categories" xml:space="preserve"><value>Symbolkategorien</value></data>
+  <data name="IconPicker.Grid" xml:space="preserve"><value>Symbole</value></data>
+  <data name="IconPicker.NoResults" xml:space="preserve"><value>Kein Symbol gefunden. Im Feld oben kann trotzdem jeder Symbolname eingegeben werden.</value></data>
+  <data name="IconPicker.Suggest" xml:space="preserve"><value>Vorschlag: {0}</value></data>
+  <data name="IconPicker.Category.All" xml:space="preserve"><value>Alle</value></data>
+  <data name="IconPicker.Category.Apps" xml:space="preserve"><value>Apps</value></data>
+  <data name="IconPicker.Category.Media" xml:space="preserve"><value>Medien</value></data>
+  <data name="IconPicker.Category.Audio" xml:space="preserve"><value>Audio</value></data>
+  <data name="IconPicker.Category.Gaming" xml:space="preserve"><value>Spiele</value></data>
+  <data name="IconPicker.Category.System" xml:space="preserve"><value>System</value></data>
+  <data name="IconPicker.Category.Power" xml:space="preserve"><value>Energie</value></data>
+  <data name="IconPicker.Category.Network" xml:space="preserve"><value>Netzwerk</value></data>
+  <data name="IconPicker.Category.Light" xml:space="preserve"><value>Licht</value></data>
+  <data name="IconPicker.Category.Files" xml:space="preserve"><value>Dateien</value></data>
+  <data name="IconPicker.Category.Actions" xml:space="preserve"><value>Aktionen</value></data>
 </root>

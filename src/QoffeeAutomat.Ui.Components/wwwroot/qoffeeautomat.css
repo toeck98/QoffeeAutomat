@@ -180,6 +180,41 @@
   border-color: var(--mud-palette-error);
 }
 
+.qa-icon-current {
+  align-items: flex-start;
+  display: flex;
+  gap: 0.75rem;
+}
+
+.qa-icon-preview {
+  align-items: center;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 40px;
+  justify-content: center;
+  width: 40px;
+}
+
+.qa-icon-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.qa-icon-panel {
+  border: 1px solid var(--mud-palette-lines-default);
+  border-radius: var(--mud-default-borderradius);
+  margin: 0.25rem 0 0.5rem;
+  padding: 0.75rem;
+}
+
+.qa-icon-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+
 .qa-icon-picker,
 .qa-chip-row {
   align-items: center;
