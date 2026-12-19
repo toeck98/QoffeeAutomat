@@ -151,6 +151,20 @@ public sealed class AppEngine : IAppController, IDisposable
         return [.. apps.Select(app => new AppItem(app, GetState(app, running)))];
     }
 
+    /// <summary>Lists the currently running process names for the running-process picker (T723).</summary>
+    /// <returns>Distinct normalized names (no directory, no <c>.exe</c>), sorted ignoring case.</returns>
+    public IReadOnlyList<string> ListRunningProcessNames()
+    {
+        return
+        [
+            .. _processes.GetRunningProcessNames()
+                .Select(AppNames.NormalizeProcessName)
+                .Where(name => name.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.OrdinalIgnoreCase),
+        ];
+    }
+
     /// <inheritdoc />
     public async Task<ExecutionResult> SetRunningAsync(string appId, bool running, ActionContext context, CancellationToken cancellationToken)
     {
@@ -222,7 +236,7 @@ public sealed class AppEngine : IAppController, IDisposable
         }
 
         var request = new ProcessLaunchRequest(
-            app.Executable,
+            AppNames.NormalizeExecutablePath(app.Executable),
             app.Args ?? [],
             string.IsNullOrWhiteSpace(app.WorkingDirectory) ? null : app.WorkingDirectory,
             context.Environment,

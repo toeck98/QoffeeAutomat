@@ -40,7 +40,7 @@ internal static class WindowsProcessStop
             return ExecutionResult.Failure(ErrorCodes.InvalidVars, $"TimeoutSeconds must be between {ProcessStopSpec.MinTimeoutSeconds} and {ProcessStopSpec.MaxTimeoutSeconds}.");
         }
 
-        string normalized = AppNames.StripExeExtension(rawName.Trim());
+        string normalized = AppNames.NormalizeProcessName(rawName);
         int self = Environment.ProcessId;
         var matched = new List<int>();
         foreach (Process process in Process.GetProcessesByName(normalized))

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using QoffeeAutomat.Core.Manifest;
+using QoffeeAutomat.Platform.Simulated;
 
 namespace QoffeeAutomat.Agent.Tests.Api;
 
@@ -113,6 +114,40 @@ public sealed class AppApiTests
 
         using HttpResponseMessage refused = await host.PostAsync("/api/v1/apps/disabled/control", "{\"running\":true}");
         await ApiAssert.ProblemAsync(refused, HttpStatusCode.Conflict, "command_disabled");
+    }
+
+    [Fact]
+    public async Task Running_processes_are_listed_sorted_distinct_without_exe_and_require_authentication()
+    {
+        await using ApiTestHost host = await ApiTestHost.StartAsync();
+        SimulatedPlatform platform = host.Service<SimulatedPlatform>();
+        platform.Processes.MarkStarted("zeta");
+        platform.Processes.MarkStarted(@"C:\Apps\Alpha.exe");
+        platform.Processes.MarkStarted("beta.exe");
+        platform.Processes.MarkStarted("BETA");
+
+        using HttpResponseMessage anonymous = await host.SendAsync(HttpMethod.Get, "/api/v1/apps/processes", anonymous: true);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+
+        using HttpResponseMessage response = await host.GetAsync("/api/v1/apps/processes");
+        JsonNode node = await ApiAssert.JsonAsync(response);
+        string[] names = [.. node["processes"]!.AsArray().Select(item => item!.GetValue<string>())];
+        Assert.Equal(["Alpha", "beta", "zeta"], names);
+    }
+
+    [Fact]
+    public async Task Saving_normalizes_quoted_executable_and_exe_process_name()
+    {
+        await using ApiTestHost host = await ApiTestHost.StartAsync();
+        string json = AppJson("quoted", "Quoted")
+            .Replace("\"C:\\\\Apps\\\\Spotify\\\\Spotify.exe\"", "\"\\\"C:\\\\Program Files\\\\Spotify\\\\Spotify.exe\\\"\"", StringComparison.Ordinal)
+            .Replace("\"runAs\"", "\"processName\": \"\\\"Spotify.EXE\\\"\", \"runAs\"", StringComparison.Ordinal);
+
+        using HttpResponseMessage created = await host.PutAsync("/api/v1/apps/quoted", json);
+        JsonNode doc = await ApiAssert.JsonAsync(created, HttpStatusCode.Created);
+
+        Assert.Equal(@"C:\Program Files\Spotify\Spotify.exe", doc["executable"]!.GetValue<string>());
+        Assert.Equal("Spotify", doc["processName"]!.GetValue<string>());
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition)

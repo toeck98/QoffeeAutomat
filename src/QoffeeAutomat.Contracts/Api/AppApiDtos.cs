@@ -24,6 +24,10 @@ public sealed record AppList(IReadOnlyList<AppItem> Apps);
 /// <param name="Running">True to start the application, false to stop it.</param>
 public sealed record AppControlRequest(bool Running);
 
+/// <summary>Response of <c>GET /api/v1/apps/processes</c>: the running-process picker of the app editor (T723).</summary>
+/// <param name="Processes">The distinct names of the running processes without directory and <c>.exe</c>, sorted ignoring case.</param>
+public sealed record RunningProcessList(IReadOnlyList<string> Processes);
+
 /// <summary>Response of an accepted start/stop request (HTTP 202); follow it with <c>/runs/{runId}</c> or by refreshing the app list.</summary>
 /// <param name="RunId">The run of the generated command <c>app_&lt;id&gt;</c>.</param>
 /// <param name="AppId">The app id.</param>

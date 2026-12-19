@@ -199,6 +199,65 @@ public sealed class AppEngineTests : IDisposable
     }
 
     [Fact]
+    public async Task Quoted_executable_path_is_launched_unquoted_and_detected_and_stopped()
+    {
+        await _config.Local.SaveAsync(
+            SampleApp("spotify", executable: "\"C:\\Program Files\\Spotify\\Spotify.exe\""), 0, CancellationToken.None);
+
+        RunResult start = await _commands.RunAsync(new RunRequest("app_spotify", BoolVar(true)));
+        Assert.True(start.Succeeded, start.StandardError);
+        Assert.Equal(@"C:\Program Files\Spotify\Spotify.exe", Assert.Single(_platform.Session.Runs).FileName);
+        Assert.True(_platform.Processes.IsRunning("Spotify"));
+
+        AppDocument app = _apps.Find("spotify")!;
+        Assert.Equal("Spotify", _apps.GetState(app).EffectiveProcessName);
+        Assert.True(_apps.IsRunning(app));
+
+        RunResult stop = await _commands.RunAsync(new RunRequest("app_spotify", BoolVar(false)));
+        Assert.True(stop.Succeeded, stop.StandardError);
+        Assert.False(_platform.Processes.IsRunning("Spotify"));
+        Assert.False(_apps.IsRunning(app));
+    }
+
+    [Theory]
+    [InlineData("notepad.exe")]
+    [InlineData("NOTEPAD.EXE")]
+    [InlineData("\"notepad.exe\"")]
+    [InlineData("'notepad.exe'")]
+    public async Task Process_name_with_exe_or_quotes_matches_and_stops_the_running_process(string processName)
+    {
+        AppDocument app = SampleApp("editor", executable: @"C:\Tools\launcher.exe") with { ProcessName = processName };
+        await _config.Local.SaveAsync(app, 0, CancellationToken.None);
+        _platform.Processes.MarkStarted("notepad");
+
+        Assert.True(_apps.IsRunning(_apps.Find("editor")!));
+
+        RunResult stop = await _commands.RunAsync(new RunRequest("app_editor", BoolVar(false)));
+        Assert.True(stop.Succeeded, stop.StandardError);
+        Assert.False(_platform.Processes.IsRunning("notepad"));
+    }
+
+    [Fact]
+    public void Running_process_names_are_distinct_sorted_and_without_exe()
+    {
+        _platform.Processes.MarkStarted("zeta");
+        _platform.Processes.MarkStarted(@"C:\Apps\Alpha.exe");
+        _platform.Processes.MarkStarted("beta");
+
+        IReadOnlyList<string> names = _apps.ListRunningProcessNames();
+
+        Assert.Equal(["Alpha", "beta", "zeta"], names);
+    }
+
+    [Fact]
+    public void Validator_accepts_quoted_executable_and_exe_process_name()
+    {
+        AppDocument app = SampleApp("quoted", executable: "\"C:\\Program Files\\App\\App.exe\"") with { ProcessName = "App.exe" };
+
+        Assert.True(DocumentValidator.ValidateApp(app).IsValid);
+    }
+
+    [Fact]
     public async Task Elevated_app_launches_through_elevated_launcher()
     {
         await _config.Local.SaveAsync(SampleApp("admin_tool", executable: @"C:\Tools\admin.exe", runAs: RunAsValues.UserElevated), 0, CancellationToken.None);

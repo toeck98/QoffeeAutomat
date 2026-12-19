@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
+using QoffeeAutomat.Contracts.Api;
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Ui.Components.Api;
 using QoffeeAutomat.Ui.Components.Services;
@@ -27,6 +28,9 @@ public partial class AppEditorDialog
     private bool _enabled = true;
     private bool _exposeToHa = true;
     private bool _saving;
+    private bool _loadingProcesses;
+    private string? _pickedProcess;
+    private IReadOnlyList<string> _runningProcesses = [];
     private string? _validationMessage;
     private ApiException? _saveError;
 
@@ -43,19 +47,70 @@ public partial class AppEditorDialog
     [Inject]
     private SessionState Session { get; set; } = null!;
 
+    private string EffectiveProcessName => AppNames.EffectiveProcessName(_executable, _processName);
+
     private string ProcessNameHint
     {
         get
         {
-            string derived = AppNames.EffectiveProcessName(_executable, _processName);
+            string derived = EffectiveProcessName;
             return derived.Length == 0
-                ? L["Apps.Field.ProcessName.Help"]
+                ? L["Apps.Field.ProcessName.None"]
                 : L.Format("Apps.Field.ProcessName.Effective", derived);
         }
     }
 
     /// <inheritdoc />
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
+    {
+        LoadExisting();
+        await LoadProcessesAsync();
+    }
+
+    private async Task LoadProcessesAsync()
+    {
+        _loadingProcesses = true;
+        try
+        {
+            RunningProcessList list = await Api.GetRunningProcessesAsync();
+            _runningProcesses = list.Processes;
+        }
+        catch (ApiException exception) when (exception.IsUnauthorized)
+        {
+            Session.MarkSignedOut();
+        }
+        catch (ApiException)
+        {
+            // The picker is a convenience; manual entry keeps working.
+            _runningProcesses = [];
+        }
+        finally
+        {
+            _loadingProcesses = false;
+        }
+    }
+
+    private Task<IEnumerable<string>> SearchProcessesAsync(string? text, CancellationToken cancellationToken)
+    {
+        string query = AppNames.NormalizeProcessName(text);
+        IEnumerable<string> matches = query.Length == 0
+            ? _runningProcesses
+            : _runningProcesses.Where(name => name.Contains(query, StringComparison.OrdinalIgnoreCase));
+        return Task.FromResult(matches.Take(100));
+    }
+
+    private Task PickProcessAsync(string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            _processName = AppNames.NormalizeProcessName(name);
+        }
+
+        _pickedProcess = null;
+        return Task.CompletedTask;
+    }
+
+    private void LoadExisting()
     {
         if (Existing is null)
         {
@@ -87,7 +142,8 @@ public partial class AppEditorDialog
 
         string id = _id.Trim();
         string name = _name.Trim();
-        string executable = _executable.Trim();
+        string executable = AppNames.NormalizeExecutablePath(_executable);
+        string processName = AppNames.NormalizeProcessName(_processName);
 
         if (!IdPattern.IsMatch(id))
         {
@@ -117,7 +173,7 @@ public partial class AppEditorDialog
             executable,
             Args: args.Length == 0 ? null : args,
             WorkingDirectory: string.IsNullOrWhiteSpace(_workingDirectory) ? null : _workingDirectory.Trim(),
-            ProcessName: string.IsNullOrWhiteSpace(_processName) ? null : _processName.Trim(),
+            ProcessName: processName.Length == 0 ? null : processName,
             RunAs: _runAs,
             StopMode: _stopMode,
             StopTimeoutSeconds: Math.Clamp(_stopTimeoutSeconds, AppNames.MinStopTimeoutSeconds, AppNames.MaxStopTimeoutSeconds),

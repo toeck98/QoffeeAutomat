@@ -261,6 +261,11 @@ public interface IAgentApi
     /// <returns>The apps, ordered by id.</returns>
     Task<AppList> GetAppsAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Lists the names of the currently running processes for the app editor's picker (<c>GET /apps/processes</c>, T723).</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>Distinct process names without <c>.exe</c>, sorted.</returns>
+    Task<RunningProcessList> GetRunningProcessesAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Reads a managed application with its live running state (<c>GET /apps/{id}</c>).</summary>
     /// <param name="id">The app id.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

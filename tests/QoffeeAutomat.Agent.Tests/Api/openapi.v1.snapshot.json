@@ -56,6 +56,32 @@
         ]
       }
     },
+    "/api/v1/apps/processes": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "Lists the names of the currently running processes (without .exe) for the running-process picker.",
+        "operationId": "listRunningProcesses",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunningProcessList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/apps/{id}": {
       "get": {
         "tags": [
@@ -7149,6 +7175,20 @@
           "runId",
           "command",
           "source"
+        ]
+      },
+      "RunningProcessList": {
+        "type": "object",
+        "properties": {
+          "processes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "processes"
         ]
       },
       "ScriptContent": {

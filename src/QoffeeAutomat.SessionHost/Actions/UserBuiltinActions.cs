@@ -594,7 +594,7 @@ public sealed class UserBuiltinActions : IBuiltinActionProvider
             return Invalid($"TimeoutSeconds must be between {ProcessStopSpec.MinTimeoutSeconds} and {ProcessStopSpec.MaxTimeoutSeconds}.");
         }
 
-        string normalized = AppNames.StripExeExtension(name);
+        string normalized = AppNames.NormalizeProcessName(name);
         int[] targets = [.. _processes.FindByName(normalized).Where(id => id != _processes.CurrentProcessId)];
         ProcessStopOutcome outcome = await _processes
             .StopAsync(targets, stopMode, TimeSpan.FromSeconds(timeoutSeconds), cancellationToken)

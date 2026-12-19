@@ -237,6 +237,9 @@ public sealed class LibraryAgentApi : IAgentApi
     public Task<AppList> GetAppsAsync(CancellationToken cancellationToken = default) => throw Unsupported();
 
     /// <inheritdoc />
+    public Task<RunningProcessList> GetRunningProcessesAsync(CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
     public Task<AppItem> GetAppAsync(string id, CancellationToken cancellationToken = default) => throw Unsupported();
 
     /// <inheritdoc />

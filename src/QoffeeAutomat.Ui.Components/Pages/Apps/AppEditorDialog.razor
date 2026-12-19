@@ -31,6 +31,7 @@
                   @bind-Value="_executable"
                   Label="@L["Apps.Field.Executable"]"
                   HelperText="@L["Apps.Field.Executable.Help"]"
+                  Immediate="true"
                   Disabled="@_saving"
                   Required="true"
                   Class="mb-3"
@@ -39,10 +40,34 @@
     <MudTextField T="string"
                   @bind-Value="_processName"
                   Label="@L["Apps.Field.ProcessName"]"
-                  HelperText="@ProcessNameHint"
+                  HelperText="@L["Apps.Field.ProcessName.Help"]"
+                  Immediate="true"
                   Disabled="@_saving"
-                  Class="mb-3"
+                  Class="mb-1"
                   data-testid="app-field-process-name" />
+
+    <MudText Typo="Typo.caption" Class="mb-3" data-testid="app-effective-process-name" data-value="@EffectiveProcessName">@ProcessNameHint</MudText>
+
+    <div class="d-flex align-center gap-2 mb-3">
+      <MudAutocomplete T="string"
+                       Value="@_pickedProcess"
+                       ValueChanged="PickProcessAsync"
+                       SearchFunc="SearchProcessesAsync"
+                       Label="@L["Apps.Field.PickProcess"]"
+                       HelperText="@L["Apps.Field.PickProcess.Help"]"
+                       CoerceText="false"
+                       CoerceValue="false"
+                       ResetValueOnEmptyText="true"
+                       Disabled="@_saving"
+                       Class="flex-grow-1"
+                       data-testid="app-process-picker" />
+      <MudIconButton Icon="@Icons.Material.Filled.Refresh"
+                     OnClick="LoadProcessesAsync"
+                     Disabled="@(_saving || _loadingProcesses)"
+                     title="@L["Apps.Field.PickProcess.Refresh"]"
+                     aria-label="@L["Apps.Field.PickProcess.Refresh"]"
+                     data-testid="app-process-refresh" />
+    </div>
 
     <MudTextField T="string"
                   @bind-Value="_argsText"

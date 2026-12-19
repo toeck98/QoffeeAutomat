@@ -1003,6 +1003,10 @@
   <data name="Apps.Field.ProcessName" xml:space="preserve"><value>Process name override</value></data>
   <data name="Apps.Field.ProcessName.Help" xml:space="preserve"><value>Optional. Derived from the executable filename if left empty.</value></data>
   <data name="Apps.Field.ProcessName.Effective" xml:space="preserve"><value>Effective process name: {0}</value></data>
+  <data name="Apps.Field.ProcessName.None" xml:space="preserve"><value>Effective process name: none yet</value></data>
+  <data name="Apps.Field.PickProcess" xml:space="preserve"><value>Pick a running process</value></data>
+  <data name="Apps.Field.PickProcess.Help" xml:space="preserve"><value>Start typing to search the processes running right now; the choice fills the process name.</value></data>
+  <data name="Apps.Field.PickProcess.Refresh" xml:space="preserve"><value>Refresh the process list</value></data>
   <data name="Apps.Field.Args" xml:space="preserve"><value>Arguments</value></data>
   <data name="Apps.Field.Args.Help" xml:space="preserve"><value>Optional. One argument per line (passed without a shell).</value></data>
   <data name="Apps.Field.WorkingDirectory" xml:space="preserve"><value>Working directory</value></data>

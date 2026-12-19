@@ -409,11 +409,12 @@ public static class DocumentValidator
         CheckName(document.Name, "/name", errors);
         CheckDescriptionAndIcon(document.Description, document.Icon, errors);
 
-        if (string.IsNullOrWhiteSpace(document.Executable))
+        string executable = AppNames.NormalizeExecutablePath(document.Executable);
+        if (executable.Length == 0)
         {
             Add(errors, "/executable", ValidationCodes.Required, "executable is required.");
         }
-        else if (document.Executable.Length > 1024 || document.Executable.Contains('\0', StringComparison.Ordinal))
+        else if (executable.Length > 1024 || executable.Contains('\0', StringComparison.Ordinal))
         {
             Add(errors, "/executable", ValidationCodes.Invalid, "executable must be at most 1024 characters and must not contain NUL characters.");
         }
@@ -438,7 +439,8 @@ public static class DocumentValidator
 
         if (!string.IsNullOrWhiteSpace(document.ProcessName))
         {
-            string trimmed = document.ProcessName.Trim();
+            // Quotes and .exe are tolerated; directory prefixes are stripped by the API and UI before saving, so a raw one is still an error.
+            string trimmed = AppNames.TrimQuotes(document.ProcessName);
             if (trimmed.Length > ProcessStopSpec.MaxProcessNameLength
                 || trimmed.Any(c => c is '\\' or '/' or ':' or '*' or '?' or '"' or '<' or '>' or '|' || c <= 0x1F))
             {

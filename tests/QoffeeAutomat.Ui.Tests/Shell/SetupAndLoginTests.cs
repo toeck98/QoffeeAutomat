@@ -352,6 +352,9 @@ public sealed class SetupAndLoginTests : BunitContext, IAsyncLifetime
         public Task<AppList> GetAppsAsync(CancellationToken cancellationToken = default)
             => _inner.GetAppsAsync(cancellationToken);
 
+        public Task<RunningProcessList> GetRunningProcessesAsync(CancellationToken cancellationToken = default)
+            => _inner.GetRunningProcessesAsync(cancellationToken);
+
         public Task<AppItem> GetAppAsync(string id, CancellationToken cancellationToken = default)
             => _inner.GetAppAsync(id, cancellationToken);
 
