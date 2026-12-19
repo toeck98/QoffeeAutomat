@@ -7,7 +7,7 @@
   <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-2">@L["Editor.Ha.Help"]</MudText>
 
   <SelectBox Label="@L["Editor.Ha.Type"]"
-             Value="Draft.HaType"
+             Value="@Draft.HaType"
              ValueChanged="@((string value) => SetTypeAsync(value))"
              Error="@Errors.Has("/haControl/type")"
              TestId="ha-type">
@@ -27,7 +27,7 @@
   {
     <div class="mt-2">
       <SelectBox Label="@L["Editor.Ha.Parameter"]"
-                 Value="Draft.HaParameter"
+                 Value="@Draft.HaParameter"
                  ValueChanged="@((string value) => SetParameterAsync(value))"
                  Error="@Errors.Has("/haControl/parameter")"
                  TestId="ha-parameter">
@@ -45,7 +45,7 @@
   {
     <div class="mt-2">
       <SelectBox Label="@L["Editor.Ha.StateMetric"]"
-                 Value="Draft.HaStateMetric"
+                 Value="@Draft.HaStateMetric"
                  ValueChanged="@((string value) => SetStateMetricAsync(value))"
                  Error="@Errors.Has("/haControl/stateMetric")"
                  TestId="ha-state-metric">
