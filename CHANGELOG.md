@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.4.0](https://github.com/toeck98/QoffeeAutomat/compare/v0.3.0...v0.4.0) (2026-12-19)
+
+
+### Features
+
+* **agent:** add update check-on-start toggle and manual check button ([#154](https://github.com/toeck98/QoffeeAutomat/issues/154)) ([f69a501](https://github.com/toeck98/QoffeeAutomat/commit/f69a501c2fe3f970dd4db8bbe91e098bcad2bd9d))
+
+
+### Bug Fixes
+
+* **windows:** improve service startup, ACL repair and installer setup token UX ([#153](https://github.com/toeck98/QoffeeAutomat/issues/153)) ([5610551](https://github.com/toeck98/QoffeeAutomat/commit/5610551fd6ff05f502af22234004188f3b6c59bf))
+
 ## [0.3.0](https://github.com/toeck98/QoffeeAutomat/compare/v0.2.3...v0.3.0) (2026-12-18)
 
 
