@@ -412,7 +412,7 @@
   <data name="Metrics.Interval.EventDriven" xml:space="preserve"><value>Event-driven</value></data>
   <data name="Metrics.Error.Number" xml:space="preserve"><value>Enter a number that is zero or more.</value></data>
   <data name="Metrics.Privacy.Chip" xml:space="preserve"><value>Privacy</value></data>
-  <data name="Metrics.Privacy.Hint" xml:space="preserve"><value>This metric shows what you do or who you are. Switch it on and show it to Home Assistant only if you want everybody with access to Home Assistant to see it.</value></data>
+  <data name="Metrics.Privacy.Hint" xml:space="preserve"><value>This metric shows what you do or who you are. It is off on this PC by default and hidden from Home Assistant. Once you enable and expose it here, it becomes active in Home Assistant immediately.</value></data>
   <data name="Metrics.Custom.Hint" xml:space="preserve"><value>Custom sensor. Change it on the Sensors page.</value></data>
   <data name="Metrics.SaveFailed" xml:space="preserve"><value>The change to {0} was not saved.</value></data>
   <data name="Metrics.Group.agent" xml:space="preserve"><value>Agent</value></data>
@@ -658,6 +658,20 @@
   <data name="Settings.Restart" xml:space="preserve"><value>Restart the agent now</value></data>
   <data name="Settings.Restarting" xml:space="preserve"><value>The agent is restarting. This page is unavailable for a moment; if you changed the UI port, open the UI on the new port.</value></data>
   <data name="Settings.RestartFailed" xml:space="preserve"><value>The agent could not be restarted.</value></data>
+  <data name="Settings.Privacy.Title" xml:space="preserve"><value>Privacy</value></data>
+  <data name="Settings.Privacy.Help" xml:space="preserve"><value>These metrics reveal what you are doing on this PC. They are off by default on this PC and hidden from Home Assistant until you turn them on here. Once switched on, they become active in Home Assistant right away. Changes save immediately.</value></data>
+  <data name="Settings.Privacy.ManageInMetrics" xml:space="preserve"><value>All metrics</value></data>
+  <data name="Settings.Privacy.Unsupported" xml:space="preserve"><value>This platform does not report any privacy-sensitive metrics.</value></data>
+  <data name="Settings.Privacy.LocalOnly" xml:space="preserve"><value>Enabled on this PC only; hidden from Home Assistant.</value></data>
+  <data name="Settings.Privacy.LoadFailed" xml:space="preserve"><value>The privacy metrics could not be loaded.</value></data>
+  <data name="Settings.Privacy.Metric.window.title" xml:space="preserve"><value>Active window title</value></data>
+  <data name="Settings.Privacy.Metric.window.title.Help" xml:space="preserve"><value>Shares the title text of the foreground window (for example browser tabs or document names).</value></data>
+  <data name="Settings.Privacy.Metric.window.process" xml:space="preserve"><value>Active window process</value></data>
+  <data name="Settings.Privacy.Metric.window.process.Help" xml:space="preserve"><value>Shares the executable name of the foreground application.</value></data>
+  <data name="Settings.Privacy.Metric.privacy.microphone_in_use" xml:space="preserve"><value>Microphone in use</value></data>
+  <data name="Settings.Privacy.Metric.privacy.microphone_in_use.Help" xml:space="preserve"><value>Shares whether any application is currently using a microphone.</value></data>
+  <data name="Settings.Privacy.Metric.privacy.webcam_in_use" xml:space="preserve"><value>Webcam in use</value></data>
+  <data name="Settings.Privacy.Metric.privacy.webcam_in_use.Help" xml:space="preserve"><value>Shares whether any application is currently using a camera.</value></data>
   <data name="Settings.Password.Title" xml:space="preserve"><value>Password</value></data>
   <data name="Settings.Password.Help" xml:space="preserve"><value>Changing the password asks for the current one.</value></data>
   <data name="Settings.Password.Current" xml:space="preserve"><value>Current password</value></data>

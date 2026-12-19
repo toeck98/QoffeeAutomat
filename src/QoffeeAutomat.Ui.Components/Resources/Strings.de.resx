@@ -412,7 +412,7 @@
   <data name="Metrics.Interval.EventDriven" xml:space="preserve"><value>Ereignisgesteuert</value></data>
   <data name="Metrics.Error.Number" xml:space="preserve"><value>Geben Sie eine Zahl ein, die null oder größer ist.</value></data>
   <data name="Metrics.Privacy.Chip" xml:space="preserve"><value>Datenschutz</value></data>
-  <data name="Metrics.Privacy.Hint" xml:space="preserve"><value>Dieser Messwert zeigt, was Sie tun oder wer Sie sind. Aktivieren Sie ihn und zeigen Sie ihn Home Assistant nur, wenn jeder mit Zugriff auf Home Assistant ihn sehen darf.</value></data>
+  <data name="Metrics.Privacy.Hint" xml:space="preserve"><value>Dieser Messwert zeigt, was Sie tun oder wer Sie sind. Er ist auf diesem PC standardmäßig ausgeschaltet und für Home Assistant unsichtbar. Sobald Sie ihn hier aktivieren und freigeben, ist er in Home Assistant sofort aktiv.</value></data>
   <data name="Metrics.Custom.Hint" xml:space="preserve"><value>Eigener Sensor. Ändern Sie ihn auf der Seite Sensoren.</value></data>
   <data name="Metrics.SaveFailed" xml:space="preserve"><value>Die Änderung an {0} wurde nicht gespeichert.</value></data>
   <data name="Metrics.Group.agent" xml:space="preserve"><value>Agent</value></data>
@@ -658,6 +658,20 @@
   <data name="Settings.Restart" xml:space="preserve"><value>Agent jetzt neu starten</value></data>
   <data name="Settings.Restarting" xml:space="preserve"><value>Der Agent startet neu. Diese Seite ist einen Moment nicht erreichbar; wenn du den Port der Oberfläche geändert hast, öffne die Oberfläche auf dem neuen Port.</value></data>
   <data name="Settings.RestartFailed" xml:space="preserve"><value>Der Agent konnte nicht neu gestartet werden.</value></data>
+  <data name="Settings.Privacy.Title" xml:space="preserve"><value>Datenschutz</value></data>
+  <data name="Settings.Privacy.Help" xml:space="preserve"><value>Diese Messwerte zeigen, was du auf diesem PC tust. Sie sind auf diesem PC standardmäßig ausgeschaltet und für Home Assistant unsichtbar, bis du sie hier einschaltest. Nach dem Einschalten sind sie in Home Assistant sofort aktiv. Änderungen werden sofort gespeichert.</value></data>
+  <data name="Settings.Privacy.ManageInMetrics" xml:space="preserve"><value>Alle Messwerte</value></data>
+  <data name="Settings.Privacy.Unsupported" xml:space="preserve"><value>Auf dieser Plattform gibt es keine datenschutzrelevanten Messwerte.</value></data>
+  <data name="Settings.Privacy.LocalOnly" xml:space="preserve"><value>Nur auf diesem PC aktiv; für Home Assistant ausgeblendet.</value></data>
+  <data name="Settings.Privacy.LoadFailed" xml:space="preserve"><value>Die Datenschutz-Messwerte konnten nicht geladen werden.</value></data>
+  <data name="Settings.Privacy.Metric.window.title" xml:space="preserve"><value>Titel des aktiven Fensters</value></data>
+  <data name="Settings.Privacy.Metric.window.title.Help" xml:space="preserve"><value>Überträgt den Fenstertitel des aktiven Programms (z. B. Browser-Tabs oder Dokumentnamen).</value></data>
+  <data name="Settings.Privacy.Metric.window.process" xml:space="preserve"><value>Prozess des aktiven Fensters</value></data>
+  <data name="Settings.Privacy.Metric.window.process.Help" xml:space="preserve"><value>Überträgt den Prozessnamen des aktiven Programms.</value></data>
+  <data name="Settings.Privacy.Metric.privacy.microphone_in_use" xml:space="preserve"><value>Mikrofon in Benutzung</value></data>
+  <data name="Settings.Privacy.Metric.privacy.microphone_in_use.Help" xml:space="preserve"><value>Meldet, ob gerade ein Programm ein Mikrofon nutzt.</value></data>
+  <data name="Settings.Privacy.Metric.privacy.webcam_in_use" xml:space="preserve"><value>Webcam in Benutzung</value></data>
+  <data name="Settings.Privacy.Metric.privacy.webcam_in_use.Help" xml:space="preserve"><value>Meldet, ob gerade ein Programm eine Kamera nutzt.</value></data>
   <data name="Settings.Password.Title" xml:space="preserve"><value>Passwort</value></data>
   <data name="Settings.Password.Help" xml:space="preserve"><value>Zum Ändern des Passworts wird das aktuelle verlangt.</value></data>
   <data name="Settings.Password.Current" xml:space="preserve"><value>Aktuelles Passwort</value></data>

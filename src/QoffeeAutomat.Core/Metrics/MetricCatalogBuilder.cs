@@ -1,5 +1,6 @@
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Contracts.Link;
+using QoffeeAutomat.Contracts.Session;
 using QoffeeAutomat.Core.Config;
 using QoffeeAutomat.Core.Platform;
 
@@ -53,13 +54,25 @@ internal static class MetricCatalogBuilder
 
     private static MetricCatalogEntry MergeBuiltIn(MetricDescriptor descriptor, MetricOverride? metricOverride, MetricEngineOptions options)
     {
+        bool privacySensitive = PrivacyMetrics.IsPrivacySensitive(descriptor.Id);
+        bool enabled = metricOverride?.Enabled ?? !privacySensitive;
+        bool exposeToHa = metricOverride?.ExposeToHa ?? !privacySensitive;
         double interval = NormalizeInterval(metricOverride?.IntervalSeconds ?? descriptor.IntervalSeconds, options);
         double? deadband = NormalizeDeadband(metricOverride?.Deadband ?? descriptor.Deadband);
-        MetricDescriptor merged = descriptor with { IntervalSeconds = interval, Deadband = deadband };
+
+        // Once the PC owner opts in and exposes a privacy metric, announce it enabled by default so Home Assistant
+        // activates the entity right away without requiring a second opt-in (D-049).
+        bool? enabledDefault = privacySensitive && exposeToHa ? true : descriptor.EnabledDefault;
+        MetricDescriptor merged = descriptor with
+        {
+            IntervalSeconds = interval,
+            Deadband = deadband,
+            EnabledDefault = enabledDefault,
+        };
         return new MetricCatalogEntry(
             merged,
-            metricOverride?.Enabled ?? true,
-            metricOverride?.ExposeToHa ?? true,
+            enabled,
+            exposeToHa,
             interval,
             deadband,
             IsCustom: false);

@@ -1,10 +1,15 @@
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Contracts.Link;
+using QoffeeAutomat.Contracts.Session;
 using QoffeeAutomat.Core.Config;
+using QoffeeAutomat.Core.Events;
+using QoffeeAutomat.Core.Manifest;
 using QoffeeAutomat.Core.Metrics;
 using QoffeeAutomat.Core.Tests.Config;
+using QoffeeAutomat.Core.Tests.Manifest;
 using QoffeeAutomat.Platform.Simulated;
 using static QoffeeAutomat.Core.Tests.Metrics.MetricHarness;
+using LinkManifest = QoffeeAutomat.Contracts.Link.Manifest;
 
 namespace QoffeeAutomat.Core.Tests.Metrics;
 
@@ -280,5 +285,81 @@ public sealed class MetricConfigTests
 
         MetricUpdate update = Assert.Single(Drain(subscription));
         Assert.Equal("alice", update.Values[SimulatedSessionBridge.UserMetricId]);
+    }
+
+    [Fact]
+    public async Task Privacy_metrics_are_off_by_default_not_sampled_and_hidden_from_the_manifest()
+    {
+        var clock = new SimulatedClock();
+        MetricDescriptor[] descriptors =
+        [
+            .. PrivacyMetrics.Ids.Select(id => SessionMetricCatalog.SessionHostSide.Single(item => item.Id == id)),
+        ];
+        var stub = new StubMetricProvider(clock, descriptors);
+        foreach (string id in PrivacyMetrics.Ids)
+        {
+            stub.Set(id, id.StartsWith("privacy.", StringComparison.Ordinal) ? true : "secret");
+        }
+
+        await using var harness = await MetricHarness.CreateAsync(clock, [stub]);
+
+        // All four start disabled and unexposed on the PC.
+        foreach (string id in PrivacyMetrics.Ids)
+        {
+            MetricCatalogEntry entry = harness.Engine.Catalog.Single(item => item.Id == id);
+            Assert.False(entry.Enabled, id);
+            Assert.False(entry.ExposeToHa, id);
+            Assert.False(entry.Descriptor.EnabledDefault, id);
+        }
+
+        // Neither sampled nor included in the manifest.
+        MetricSubscription subscription = harness.Engine.Subscribe(MetricSelection.Everything);
+        await harness.TickAsync(OneSecond, 5);
+        Assert.Equal(0, stub.CallCount);
+        Assert.Empty(Assert.Single(Drain(subscription)).Values);
+
+        LinkManifest manifest = ManifestBuilder.Build(
+            ManifestTestSupport.Agent(),
+            harness.Engine.Catalog,
+            [],
+            EventCatalog.Types);
+        Assert.Empty(manifest.Metrics);
+    }
+
+    [Fact]
+    public async Task Opting_in_to_a_privacy_metric_samples_it_and_exposes_it_enabled_by_default()
+    {
+        var clock = new SimulatedClock();
+        MetricDescriptor descriptor = SessionMetricCatalog.SessionHostSide.Single(item => item.Id == SessionMetricIds.MicrophoneInUse);
+        var stub = new StubMetricProvider(clock, descriptor);
+        stub.Set(SessionMetricIds.MicrophoneInUse, true);
+        await using var harness = await MetricHarness.CreateAsync(clock, [stub]);
+        MetricSubscription subscription = harness.Engine.Subscribe(Select(SessionMetricIds.MicrophoneInUse));
+
+        // Local-only opt-in keeps it hidden from Home Assistant and keeps EnabledDefault false.
+        await SaveOverridesAsync(harness, SessionMetricIds.MicrophoneInUse, new MetricOverride(Enabled: true));
+        await harness.PollAsync();
+        MetricCatalogEntry localOnly = Assert.Single(harness.Engine.Catalog);
+        Assert.True(localOnly.Enabled);
+        Assert.False(localOnly.ExposeToHa);
+        Assert.False(localOnly.Descriptor.EnabledDefault);
+        Assert.True(AsBool(Assert.Single(Drain(subscription)).Values[SessionMetricIds.MicrophoneInUse]));
+
+        // Opting in to Home Assistant exposes it with EnabledDefault = true so HA activates it right away.
+        await SaveOverridesAsync(harness, SessionMetricIds.MicrophoneInUse, new MetricOverride(Enabled: true, ExposeToHa: true));
+        await harness.PollAsync();
+        MetricCatalogEntry exposed = Assert.Single(harness.Engine.Catalog);
+        Assert.True(exposed.Enabled);
+        Assert.True(exposed.ExposeToHa);
+        Assert.True(exposed.Descriptor.EnabledDefault);
+
+        LinkManifest manifest = ManifestBuilder.Build(
+            ManifestTestSupport.Agent(),
+            harness.Engine.Catalog,
+            [],
+            EventCatalog.Types);
+        MetricDescriptor announced = Assert.Single(manifest.Metrics);
+        Assert.Equal(SessionMetricIds.MicrophoneInUse, announced.Id);
+        Assert.True(announced.EnabledDefault);
     }
 }

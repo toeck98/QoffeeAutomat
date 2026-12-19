@@ -146,5 +146,28 @@ public class BuiltinActionSpecTests
         Assert.False(descriptor.EnabledDefault);
     }
 
+    [Fact]
+    public void The_privacy_metrics_are_off_by_default_and_listed_in_PrivacyMetrics()
+    {
+        Assert.Equal(
+            [
+                SessionMetricIds.WindowTitle,
+                SessionMetricIds.WindowProcess,
+                SessionMetricIds.MicrophoneInUse,
+                SessionMetricIds.WebcamInUse,
+            ],
+            PrivacyMetrics.Ids);
+        foreach (string id in PrivacyMetrics.Ids)
+        {
+            Assert.True(PrivacyMetrics.IsPrivacySensitive(id));
+            MetricDescriptor descriptor = SessionMetricCatalog.SessionHostSide.Single(candidate => candidate.Id == id);
+            Assert.False(descriptor.EnabledDefault, id);
+            Assert.Equal("user", descriptor.Context);
+        }
+
+        Assert.False(PrivacyMetrics.IsPrivacySensitive(SessionMetricIds.Locked));
+        Assert.False(PrivacyMetrics.IsPrivacySensitive("cpu.usage"));
+    }
+
     private sealed record MetricDescriptorView(string Id, bool? EnabledDefault, string ValueType, string? Context);
 }
