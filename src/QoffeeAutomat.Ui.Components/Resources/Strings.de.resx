@@ -350,13 +350,13 @@
   <data name="Editor.Ha.Title" xml:space="preserve"><value>Home-Assistant-Steuerelement</value></data>
   <data name="Editor.Ha.Help" xml:space="preserve"><value>Welche Entität Home Assistant für diesen Befehl bekommt. Angeboten werden nur die Steuerelemente, die die Parameter zulassen.</value></data>
   <data name="Editor.Ha.Type" xml:space="preserve"><value>Steuerelement</value></data>
-  <data name="Editor.Ha.Type.none" xml:space="preserve"><value>Keines</value></data>
+  <data name="Editor.Ha.Type.none" xml:space="preserve"><value>Nur in Befehlsauswahl &amp; Aktion (keine eigene Entität)</value></data>
   <data name="Editor.Ha.Type.button" xml:space="preserve"><value>Schaltfläche</value></data>
   <data name="Editor.Ha.Type.switch" xml:space="preserve"><value>Schalter</value></data>
   <data name="Editor.Ha.Type.select" xml:space="preserve"><value>Auswahl</value></data>
   <data name="Editor.Ha.Type.number" xml:space="preserve"><value>Zahl</value></data>
   <data name="Editor.Ha.Type.text" xml:space="preserve"><value>Text</value></data>
-  <data name="Editor.Ha.Help.none" xml:space="preserve"><value>Keine Entität. Der Befehl lässt sich nur mit der Aktion qoffeeautomat.run_command aufrufen.</value></data>
+  <data name="Editor.Ha.Help.none" xml:space="preserve"><value>Keine eigene Entität. Der Befehl erscheint in der zentralen Auswahl „Befehl ausführen“ (sofern keine Pflichtparameter ohne Standardwert fehlen) und lässt sich über qoffeeautomat.run_command aufrufen.</value></data>
   <data name="Editor.Ha.Help.button" xml:space="preserve"><value>Ein Druck auf die Schaltfläche führt den Befehl mit den Standardwerten aus. Jeder erforderliche Parameter braucht dafür einen Standardwert.</value></data>
   <data name="Editor.Ha.Help.switch" xml:space="preserve"><value>An führt den Befehl mit true aus, aus mit false. Dafür braucht es einen Ja-oder-Nein-Parameter.</value></data>
   <data name="Editor.Ha.Help.select" xml:space="preserve"><value>Eine gewählte Option führt den Befehl mit ihr aus. Dafür braucht es einen Auswahl-Parameter.</value></data>
@@ -376,7 +376,7 @@
   <data name="Editor.Test.DraftRejected" xml:space="preserve"><value>Der Entwurf lässt sich noch nicht ausführen. Die Probleme sind im Editor markiert.</value></data>
 
   <data name="Editor.Preview.Title" xml:space="preserve"><value>Vorschau für Home Assistant</value></data>
-  <data name="Editor.Preview.NoEntity" xml:space="preserve"><value>Dieser Befehl erzeugt keine Entität. Er lässt sich nur mit der Aktion unten aufrufen.</value></data>
+  <data name="Editor.Preview.NoEntity" xml:space="preserve"><value>Keine eigene Entität. Befehle ohne Pflichtparameter erscheinen in der zentralen Auswahl „Befehl ausführen“; jeder Befehl lässt sich über die Aktion unten aufrufen.</value></data>
   <data name="Editor.Preview.Hidden" xml:space="preserve"><value>Die Entität erscheint, sobald der Befehl in Home Assistant angezeigt wird.</value></data>
   <data name="Editor.Preview.Disabled" xml:space="preserve"><value>Die Entität erscheint, sobald der Befehl aktiviert ist.</value></data>
   <data name="Editor.Preview.Entity.button" xml:space="preserve"><value>Eine Schaltfläche "{0}". Ein Druck führt den Befehl mit den Standardwerten aus.</value></data>

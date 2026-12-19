@@ -200,6 +200,9 @@
     "media_player": {
       "media_player": { "name": "Mediaplayer" }
     },
+    "select": {
+      "command_launcher": { "name": "Befehl ausführen" }
+    },
     "update": {
       "agent": { "name": "Agent" }
     },

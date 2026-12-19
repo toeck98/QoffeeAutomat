@@ -44,6 +44,9 @@
     "media_player": {
       "media_player": { "default": "mdi:play-box-outline" }
     },
+    "select": {
+      "command_launcher": { "default": "mdi:console-line" }
+    },
     "update": {
       "agent": { "default": "mdi:update" }
     },
