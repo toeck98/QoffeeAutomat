@@ -218,8 +218,8 @@ public sealed class DataDirectoryProvisioner
     private static string FormatProblems(IReadOnlyList<AclProblem> problems, bool mayProvision)
     {
         string remedy = mayProvision
-            ? "Run 'qoffeeautomat service install' again from an elevated prompt to repair the permissions, or choose another data directory."
-            : "Start the agent as an administrator once, or run 'qoffeeautomat service install' from an elevated prompt.";
+            ? "Run 'qoffeeautomat service repair' from an elevated prompt to repair the permissions, or choose another data directory."
+            : "Start the agent as an administrator once, or run 'qoffeeautomat service install' (or 'service repair' if already installed) from an elevated prompt.";
         string details = string.Join(" ", problems.Select(problem => problem.Path + ": " + problem.Message));
         return "The data directories are not protected as required (they run scripts as LocalSystem). " + details + " " + remedy;
     }

@@ -170,7 +170,37 @@ public sealed class ServiceCommandTests : IDisposable
         Assert.Contains("QoffeeAutomat", text, StringComparison.Ordinal);
         Assert.Contains("Running", text, StringComparison.Ordinal);
         Assert.Contains("LocalSystem", text, StringComparison.Ordinal);
-        Assert.Contains("automatic (delayed)", text, StringComparison.Ordinal);
+        Assert.Contains("automatic", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("delayed", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Repair_reapplies_data_directory_permissions_without_touching_the_service()
+    {
+        await RunAsync("install", "--data-dir", _temp.Path);
+        _acl.Protections.Clear();
+        _eventLog.Created.Clear();
+        _scm.Calls.Clear();
+        _output.GetStringBuilder().Clear();
+
+        int code = await RunAsync("repair", "--data-dir", _temp.Path);
+
+        Assert.Equal(ServiceExitCodes.Success, code);
+        Assert.Equal(6, _acl.Protections.Count);
+        Assert.Equal(("QoffeeAutomat", "Application"), Assert.Single(_eventLog.Created));
+        Assert.Empty(_scm.Calls);
+        Assert.Contains("Repaired", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Repair_without_administrator_rights_changes_nothing()
+    {
+        int code = await RunCoreAsync(["repair", "--data-dir", _temp.Path], privileged: false, dataDirectory: null);
+
+        Assert.Equal(ServiceExitCodes.NoPermission, code);
+        Assert.Contains("administrator", _error.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(_acl.Protections);
+        Assert.Empty(_eventLog.Created);
     }
 
     [Fact]
@@ -211,7 +241,7 @@ public sealed class ServiceCommandTests : IDisposable
         int code = await RunAsync("--help");
 
         Assert.Equal(ServiceExitCodes.Success, code);
-        foreach (string action in new[] { "install", "uninstall", "start", "stop", "status" })
+        foreach (string action in new[] { "install", "uninstall", "start", "stop", "status", "repair" })
         {
             Assert.Contains(action, _output.ToString(), StringComparison.Ordinal);
         }
@@ -302,7 +332,7 @@ public sealed class ServiceCommandTests : IDisposable
                 ServiceRunState.Stopped,
                 ServiceDefaults.Account,
                 StartsAutomatically: true,
-                DelayedStart: true,
+                DelayedStart: false,
                 definition.CommandLine);
             return Task.CompletedTask;
         }

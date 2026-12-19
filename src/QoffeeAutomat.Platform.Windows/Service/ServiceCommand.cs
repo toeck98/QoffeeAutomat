@@ -39,28 +39,30 @@ public sealed record ServiceCommandContext(
     IReadOnlyList<string> ExecutableArguments);
 
 /// <summary>
-/// The verb <c>qoffeeautomat service install|uninstall|start|stop|status</c> (PLAN.md S11, T301). Install creates
-/// the data directories with their permissions (S05, S09), registers the Event Log source and creates the service
-/// (LocalSystem, delayed automatic start, restart on failure); uninstall stops and removes the service and keeps
-/// the data.
+/// The verb <c>qoffeeautomat service install|uninstall|start|stop|status|repair</c> (PLAN.md S11, T301). Install
+/// creates the data directories with their permissions (S05, S09), registers the Event Log source and creates the
+/// service (LocalSystem, automatic start, restart on failure); uninstall stops and removes the service and keeps
+/// the data; repair re-applies the data directory permissions and Event Log source without changing the service.
 /// </summary>
 public sealed partial class ServiceCommand
 {
     /// <summary>The usage text of the verb.</summary>
     public const string Usage = """
-        Usage: qoffeeautomat service <install|uninstall|start|stop|status> [options]
+        Usage: qoffeeautomat service <install|uninstall|start|stop|status|repair> [options]
 
           install      Create the data directories with their permissions, register the Event Log
-                       source and create the service (LocalSystem, automatic delayed start, restart on
+                       source and create the service (LocalSystem, automatic start, restart on
                        failure). Needs an administrator.
           uninstall    Stop and remove the service. The data directories stay. Needs an administrator.
           start        Start the service and wait until it runs.
           stop         Stop the service and wait until it has stopped.
           status       Show the state and the configuration of the service.
+          repair       Repair the permissions of the data directories (SYSTEM and Administrators
+                       only) and the Event Log source. Needs an administrator.
 
         Options:
           --name <name>        Service name (default QoffeeAutomat).
-          --data-dir <path>    install: keep all files below this directory.
+          --data-dir <path>    install/repair: keep all files below this directory.
           --ui-port <port>     install: port of the loopback UI and API listener.
           --link-port <port>   install: port of the QoffeeLink listener.
         """;
@@ -192,6 +194,7 @@ public sealed partial class ServiceCommand
                 "uninstall" => await UninstallAsync(request, output, error, cancellationToken).ConfigureAwait(false),
                 "start" => await ControlAsync(request, start: true, output, error, cancellationToken).ConfigureAwait(false),
                 "stop" => await ControlAsync(request, start: false, output, error, cancellationToken).ConfigureAwait(false),
+                "repair" => await RepairAsync(context, request, output, error, cancellationToken).ConfigureAwait(false),
                 _ => await StatusAsync(request, output, cancellationToken).ConfigureAwait(false),
             };
         }
@@ -220,7 +223,7 @@ public sealed partial class ServiceCommand
         IReadOnlyList<string> args = context.Arguments;
         if (args.Count == 0)
         {
-            problem = "service needs an action: install, uninstall, start, stop or status.";
+            problem = "service needs an action: install, uninstall, start, stop, status or repair.";
             return false;
         }
 
@@ -231,7 +234,7 @@ public sealed partial class ServiceCommand
             return true;
         }
 
-        if (action is not ("install" or "uninstall" or "start" or "stop" or "status"))
+        if (action is not ("install" or "uninstall" or "start" or "stop" or "status" or "repair"))
         {
             problem = $"Unknown service action '{args[0]}'.";
             return false;
@@ -340,8 +343,26 @@ public sealed partial class ServiceCommand
             BuildCommandLine(context, dataDirectory, request.UiPort, request.LinkPort));
         await _scm.CreateAsync(definition, cancellationToken).ConfigureAwait(false);
 
-        await output.WriteLineAsync($"The service '{request.Name}' is installed (LocalSystem, automatic start, delayed). Data: {layout.Root}").ConfigureAwait(false);
+        await output.WriteLineAsync($"The service '{request.Name}' is installed (LocalSystem, automatic start). Data: {layout.Root}").ConfigureAwait(false);
         await output.WriteLineAsync("Start it with: qoffeeautomat service start").ConfigureAwait(false);
+        return ServiceExitCodes.Success;
+    }
+
+    private async Task<int> RepairAsync(ServiceCommandContext context, ServiceRequest request, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!_isPrivileged())
+        {
+            await error.WriteLineAsync("service repair needs an administrator. Run it from an elevated prompt.").ConfigureAwait(false);
+            return ServiceExitCodes.NoPermission;
+        }
+
+        string? dataDirectory = request.DataDirectory is null ? null : Path.GetFullPath(request.DataDirectory);
+        DataDirectories layout = context.ResolveDirectories(dataDirectory);
+        _provisioner.Provision(layout);
+        _eventLog.Create(request.Name, ServiceDefaults.EventLogName);
+
+        await output.WriteLineAsync($"Repaired the data directory permissions: {layout.Root}").ConfigureAwait(false);
         return ServiceExitCodes.Success;
     }
 

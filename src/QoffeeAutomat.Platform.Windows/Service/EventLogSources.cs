@@ -52,4 +52,27 @@ public sealed class WindowsEventLogSources : IEventLogSources
             EventLog.DeleteEventSource(source);
         }
     }
+
+    /// <summary>
+    /// Writes an error entry to the Application Event Log when startup fails before the logging pipeline is built.
+    /// Best-effort: never throws so it cannot mask the original startup exit code.
+    /// </summary>
+    /// <param name="source">The registered Event Log source name.</param>
+    /// <param name="message">The error message.</param>
+    public static void TryWriteError(string source, string message)
+    {
+        if (string.IsNullOrWhiteSpace(source) || string.IsNullOrWhiteSpace(message))
+        {
+            return;
+        }
+
+        try
+        {
+            EventLog.WriteEntry(source, message, EventLogEntryType.Error);
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException or System.Security.SecurityException or ArgumentException)
+        {
+            // Never mask the startup exit code when the Event Log source is missing or unreachable.
+        }
+    }
 }

@@ -121,6 +121,23 @@ internal static class WindowsHostIntegration
 #endif
     }
 
+    /// <summary>
+    /// Writes a startup failure to the Windows Event Log when the agent was started by the service control manager
+    /// (where stderr is discarded and the manager would otherwise only report a start timeout).
+    /// </summary>
+    /// <param name="message">The error message.</param>
+    public static void ReportStartupFailure(string message)
+    {
+#if QOFFEE_WINDOWS
+        if (OperatingSystem.IsWindows() && WindowsPlatformServices.IsRunningAsService())
+        {
+            WindowsEventLogSources.TryWriteError(ServiceDefaults.Name, message);
+        }
+#else
+        _ = message;
+#endif
+    }
+
     /// <summary>Runs <c>qoffeeautomat service ...</c>.</summary>
     /// <param name="options">The parsed command line; <see cref="AgentOptions.VerbArguments"/> holds the action and its options.</param>
     /// <param name="output">Receives the normal output.</param>

@@ -28,14 +28,14 @@ public sealed class ScmClientTests
         "\"C:\\Program Files\\QoffeeAutomat\\QoffeeAutomat.Agent.exe\" run");
 
     [Fact]
-    public void The_service_is_created_as_local_system_with_delayed_automatic_start()
+    public void The_service_is_created_as_local_system_with_automatic_start()
     {
         IReadOnlyList<string> create = ScmClient.CreateCommands(Definition)[0];
 
         Assert.Equal("create", create[0]);
         Assert.Equal("QoffeeAutomat", create[1]);
         AssertOption(create, "obj=", "LocalSystem");
-        AssertOption(create, "start=", "delayed-auto");
+        AssertOption(create, "start=", "auto");
         AssertOption(create, "type=", "own");
         AssertOption(create, "DisplayName=", "QoffeeAutomat Agent");
         AssertOption(create, "binPath=", Definition.CommandLine);

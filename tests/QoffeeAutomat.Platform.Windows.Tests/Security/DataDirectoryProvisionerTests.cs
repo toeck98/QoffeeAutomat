@@ -181,6 +181,7 @@ public sealed class DataDirectoryProvisionerTests : IDisposable
         var exception = Assert.Throws<DataDirectorySecurityException>(() => new DataDirectoryProvisioner(acl).EnsureSecure(Layout, mayProvision: true));
 
         Assert.Contains(Layout.Secrets, exception.Message, StringComparison.Ordinal);
+        Assert.Contains("service repair", exception.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(acl.Protections, entry => entry.Path == Path.GetFullPath(Layout.Secrets));
     }
 

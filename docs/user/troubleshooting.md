@@ -65,7 +65,8 @@ of breaking everything. The log names the file and the problem. Fix it in the ed
 Work through the list from the top:
 
 1. **Is the agent running?** `Get-Service QoffeeAutomat` on the PC. Is the PC awake and past the sign-in screen? The service starts
-   with Windows (delayed automatic start; it can take a minute or two after the boot).
+   automatically with Windows. If it fails to start after someone opened `%ProgramData%\QoffeeAutomat` in Windows Explorer and clicked
+   *Continue*, repair the folder permissions in an elevated prompt (`QoffeeAutomat.Agent.exe service repair`) and start the service again.
 2. **Can Home Assistant reach the port?** From another PC in the same network:
    `Test-NetConnection <pc-address> -Port 8481`. `TcpTestSucceeded: False` means a firewall, a wrong address or the wrong network.
 3. **Firewall and network profile.** The installer's rule *QoffeeAutomat QoffeeLink* applies to **private and domain** networks
