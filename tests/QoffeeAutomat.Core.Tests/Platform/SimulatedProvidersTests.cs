@@ -10,7 +10,7 @@ namespace QoffeeAutomat.Core.Tests.Platform;
 [Trait("Category", "Platform")]
 public sealed class SimulatedProvidersTests
 {
-    private static readonly string[] ExpectedActionNames = ["sim.echo", "sim.fail"];
+    private static readonly string[] ExpectedActionNames = ["process.stop", "sim.echo", "sim.fail"];
     private static readonly string[] ExpectedEchoProperties = ["Count", "Enabled", "Message", "Ratio"];
     private static readonly string[] ValidKinds = ["sensor", "binary_sensor"];
     private static readonly string[] ValidValueTypes = ["number", "string", "bool", "timestamp", "enum"];
@@ -32,7 +32,8 @@ public sealed class SimulatedProvidersTests
             actions.Actions.Select(action => action.Name).Order(StringComparer.Ordinal));
         Assert.All(actions.Actions, action =>
         {
-            Assert.Equal(RunAsValues.System, action.RunAs);
+            string expectedRunAs = action.Name == ProcessStopSpec.ActionName ? RunAsValues.User : RunAsValues.System;
+            Assert.Equal(expectedRunAs, action.RunAs);
             Assert.False(string.IsNullOrWhiteSpace(action.Title));
         });
     }

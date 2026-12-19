@@ -49,13 +49,38 @@ public sealed class ProcessProgramLauncher : IProgramLauncher
     }
 }
 
-/// <summary>Ends the processes of the user that have a given name (<c>process.kill</c>).</summary>
+/// <summary>Outcome of stopping processes matching a name (<c>process.stop</c>, D-052, T721).</summary>
+/// <param name="Matched">How many matching processes were found.</param>
+/// <param name="Graceful">How many exited after SIGTERM.</param>
+/// <param name="Killed">How many were forcibly terminated with SIGKILL.</param>
+/// <param name="Remaining">How many were still running after the action finished.</param>
+/// <param name="Error">Optional first error encountered while stopping.</param>
+public sealed record LinuxProcessStopOutcome(
+    int Matched,
+    int Graceful,
+    int Killed,
+    int Remaining,
+    string? Error = null)
+{
+    /// <summary>Total number of processes that were stopped.</summary>
+    public int Stopped => Graceful + Killed;
+}
+
+/// <summary>Ends the processes of the user that have a given name (<c>process.kill</c>, <c>process.stop</c>).</summary>
 public interface IUserProcesses
 {
     /// <summary>Ends every process of the user with this name, together with its child processes.</summary>
     /// <param name="name">The name of the program, without path.</param>
     /// <returns>The number of processes that were ended; processes of other users are not touched.</returns>
     int Kill(string name);
+
+    /// <summary>Stops every process of the user with this name using SIGTERM and/or SIGKILL.</summary>
+    /// <param name="name">The name of the program, without path.</param>
+    /// <param name="stopMode">One of <c>graceful_then_kill</c>, <c>graceful</c> or <c>kill</c>.</param>
+    /// <param name="timeout">How long to wait for SIGTERM before giving up or sending SIGKILL.</param>
+    /// <param name="cancellationToken">Cancels waiting.</param>
+    /// <returns>The structured stop outcome.</returns>
+    Task<LinuxProcessStopOutcome> StopAsync(string name, string stopMode, TimeSpan timeout, CancellationToken cancellationToken);
 }
 
 /// <summary>The <see cref="IUserProcesses"/> over the process table of the operating system.</summary>
@@ -112,6 +137,164 @@ public sealed class UserProcesses : IUserProcesses
         }
 
         return ended;
+    }
+
+    /// <inheritdoc />
+    public async Task<LinuxProcessStopOutcome> StopAsync(string name, string stopMode, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        int self = Environment.ProcessId;
+        var matched = new List<int>();
+        foreach (Process process in Process.GetProcesses())
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.Id != self && NameMatches(process.ProcessName, name))
+                    {
+                        matched.Add(process.Id);
+                    }
+                }
+                catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or NotSupportedException)
+                {
+                    // Gone already or unreadable.
+                }
+            }
+        }
+
+        if (matched.Count == 0)
+        {
+            return new LinuxProcessStopOutcome(0, 0, 0, 0);
+        }
+
+        int graceful = 0;
+        int killed = 0;
+        int remaining = 0;
+        string? firstError = null;
+        List<int> pending = [.. matched];
+
+        if (stopMode != AppStopModes.Kill)
+        {
+            var waiting = new List<int>();
+            foreach (int pid in pending)
+            {
+                try
+                {
+                    int rc = NativeMethods.Kill(pid, SigTerm);
+                    if (rc == 0)
+                    {
+                        waiting.Add(pid);
+                    }
+                    else
+                    {
+                        int errno = System.Runtime.InteropServices.Marshal.GetLastPInvokeError();
+                        if (errno == Esrch)
+                        {
+                            graceful++;
+                        }
+                        else
+                        {
+                            firstError ??= $"SIGTERM failed for pid {pid.ToString(CultureInfo.InvariantCulture)} (errno {errno.ToString(CultureInfo.InvariantCulture)}).";
+                            waiting.Add(pid);
+                        }
+                    }
+                }
+                catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+                {
+                    firstError ??= exception.Message;
+                    waiting.Add(pid);
+                }
+            }
+
+            if (waiting.Count > 0)
+            {
+                DateTime deadline = DateTime.UtcNow + timeout;
+                while (waiting.Count > 0 && DateTime.UtcNow < deadline)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    for (int index = waiting.Count - 1; index >= 0; index--)
+                    {
+                        if (HasExited(waiting[index]))
+                        {
+                            graceful++;
+                            waiting.RemoveAt(index);
+                        }
+                    }
+
+                    if (waiting.Count > 0)
+                    {
+                        await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                for (int index = waiting.Count - 1; index >= 0; index--)
+                {
+                    if (HasExited(waiting[index]))
+                    {
+                        graceful++;
+                        waiting.RemoveAt(index);
+                    }
+                }
+            }
+
+            pending = waiting;
+        }
+
+        if (stopMode == AppStopModes.Graceful)
+        {
+            remaining = pending.Count;
+            return new LinuxProcessStopOutcome(matched.Count, graceful, killed, remaining, firstError);
+        }
+
+        foreach (int pid in pending)
+        {
+            try
+            {
+                using Process process = Process.GetProcessById(pid);
+                process.Kill(entireProcessTree: true);
+                killed++;
+            }
+            catch (ArgumentException)
+            {
+                killed++;
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or NotSupportedException or AggregateException)
+            {
+                remaining++;
+                firstError ??= exception.Message;
+            }
+        }
+
+        return new LinuxProcessStopOutcome(matched.Count, graceful, killed, remaining, firstError);
+    }
+
+    private const int SigTerm = 15;
+    private const int Esrch = 3;
+
+    private static bool HasExited(int pid)
+    {
+        try
+        {
+            using Process process = Process.GetProcessById(pid);
+            return process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        {
+            return false;
+        }
+    }
+
+    private static class NativeMethods
+    {
+        [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "kill", SetLastError = true)]
+        [System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.SafeDirectories)]
+        internal static extern int Kill(int pid, int sig);
     }
 }
 
@@ -285,6 +468,7 @@ public sealed class LinuxUserActions : IBuiltinActionProvider
             LinuxActionNames.AppLaunch => AppLaunch(variables),
             LinuxActionNames.UrlOpen => UrlOpen(variables),
             LinuxActionNames.ProcessKill => ProcessKill(variables),
+            LinuxActionNames.ProcessStop => await ProcessStopAsync(variables, cancellationToken).ConfigureAwait(false),
             LinuxActionNames.NotifyToast => await NotifyAsync(variables, cancellationToken).ConfigureAwait(false),
             _ => ExecutionResult.Failure(ErrorCodes.Internal, $"The action '{name}' has no implementation."),
         };
@@ -507,6 +691,51 @@ public sealed class LinuxUserActions : IBuiltinActionProvider
         return ended == 0
             ? new ExecutionResult(1, string.Empty, $"No process of the user is named '{name.Trim()}'.")
             : Done($"Ended {ended.ToString(CultureInfo.InvariantCulture)} process(es) named '{name.Trim()}'.");
+    }
+
+    private async ValueTask<ExecutionResult> ProcessStopAsync(IReadOnlyDictionary<string, object> variables, CancellationToken cancellationToken)
+    {
+        string? rawName = BuiltinActionVariables.GetString(variables, ProcessStopSpec.ProcessName);
+        if (string.IsNullOrWhiteSpace(rawName) || rawName.Any(char.IsControl) || rawName.Contains('/', StringComparison.Ordinal) || rawName.Contains('\\', StringComparison.Ordinal))
+        {
+            return Invalid("ProcessName must be the name of a program without a path.");
+        }
+
+        string stopMode = BuiltinActionVariables.GetString(variables, ProcessStopSpec.StopMode) ?? AppStopModes.GracefulThenKill;
+        if (!AppStopModes.All.Contains(stopMode, StringComparer.Ordinal))
+        {
+            return Invalid("StopMode must be graceful_then_kill, graceful or kill.");
+        }
+
+        long timeoutSeconds = BuiltinActionVariables.GetLong(variables, ProcessStopSpec.TimeoutSeconds) ?? ProcessStopSpec.DefaultTimeoutSeconds;
+        if (timeoutSeconds is < ProcessStopSpec.MinTimeoutSeconds or > ProcessStopSpec.MaxTimeoutSeconds)
+        {
+            return Invalid($"TimeoutSeconds must be between {ProcessStopSpec.MinTimeoutSeconds} and {ProcessStopSpec.MaxTimeoutSeconds}.");
+        }
+
+        string normalized = AppNames.StripExeExtension(rawName.Trim());
+        LinuxProcessStopOutcome outcome = await _processes
+            .StopAsync(normalized, stopMode, TimeSpan.FromSeconds(timeoutSeconds), cancellationToken)
+            .ConfigureAwait(false);
+
+        using var stream = new MemoryStream();
+        using (var writer = new System.Text.Json.Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("processName", normalized);
+            writer.WriteString("stopMode", stopMode);
+            writer.WriteNumber("matched", outcome.Matched);
+            writer.WriteNumber("stopped", outcome.Stopped);
+            writer.WriteNumber("graceful", outcome.Graceful);
+            writer.WriteNumber("killed", outcome.Killed);
+            writer.WriteNumber("remaining", outcome.Remaining);
+            writer.WriteEndObject();
+        }
+
+        string json = Encoding.UTF8.GetString(stream.ToArray());
+        return outcome.Remaining == 0
+            ? Done(json)
+            : new ExecutionResult(1, json, outcome.Error ?? $"{outcome.Remaining.ToString(CultureInfo.InvariantCulture)} process(es) named '{normalized}' could not be stopped.");
     }
 
     private async ValueTask<ExecutionResult> NotifyAsync(IReadOnlyDictionary<string, object> variables, CancellationToken cancellationToken)

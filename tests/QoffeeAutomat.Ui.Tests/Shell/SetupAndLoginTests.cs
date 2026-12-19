@@ -349,6 +349,21 @@ public sealed class SetupAndLoginTests : BunitContext, IAsyncLifetime
         public Task<ModeSwitchStarted> SwitchModeAsync(string id, string mode, CancellationToken cancellationToken = default)
             => _inner.SwitchModeAsync(id, mode, cancellationToken);
 
+        public Task<AppList> GetAppsAsync(CancellationToken cancellationToken = default)
+            => _inner.GetAppsAsync(cancellationToken);
+
+        public Task<AppItem> GetAppAsync(string id, CancellationToken cancellationToken = default)
+            => _inner.GetAppAsync(id, cancellationToken);
+
+        public Task<AppDocument> PutAppAsync(AppDocument app, CancellationToken cancellationToken = default)
+            => _inner.PutAppAsync(app, cancellationToken);
+
+        public Task DeleteAppAsync(string id, CancellationToken cancellationToken = default)
+            => _inner.DeleteAppAsync(id, cancellationToken);
+
+        public Task<AppControlStarted> ControlAppAsync(string id, bool running, CancellationToken cancellationToken = default)
+            => _inner.ControlAppAsync(id, running, cancellationToken);
+
         public Task<TemplateList> GetTemplatesAsync(CancellationToken cancellationToken = default)
             => _inner.GetTemplatesAsync(cancellationToken);
 

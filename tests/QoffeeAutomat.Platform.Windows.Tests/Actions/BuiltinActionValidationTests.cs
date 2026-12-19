@@ -32,6 +32,12 @@ public sealed class BuiltinActionValidationTests
         [WindowsActionNames.AppLaunch] = [(WindowsActionParameters.Path, "\"C:\\\\Tools\\\\app.exe\""), (WindowsActionParameters.Arguments, "\"--quiet\"")],
         [WindowsActionNames.UrlOpen] = [(WindowsActionParameters.Url, "\"https://example.com/\"")],
         [WindowsActionNames.ProcessKill] = [(WindowsActionParameters.Name, "\"notepad.exe\"")],
+        [WindowsActionNames.ProcessStop] =
+        [
+            (ProcessStopSpec.ProcessName, "\"notepad\""),
+            (ProcessStopSpec.StopMode, "\"graceful_then_kill\""),
+            (ProcessStopSpec.TimeoutSeconds, "5"),
+        ],
         [WindowsActionNames.NotifyToast] =
         [
             (NotifyToastSpec.Title, "\"Doorbell\""),

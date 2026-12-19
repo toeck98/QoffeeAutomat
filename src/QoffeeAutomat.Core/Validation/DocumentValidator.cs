@@ -383,6 +383,88 @@ public static class DocumentValidator
         return new ValidationResult(errors);
     }
 
+    /// <summary>
+    /// Validates a managed application document (PLAN.md S06, D-052, T721): header, id and name, executable,
+    /// optional args/working directory/process name override, <c>runAs</c>, <c>stopMode</c>, and <c>stopTimeoutSeconds</c>.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="lookup">Optional lookup of existing commands so a conflict with <c>app_&lt;id&gt;</c> is detected.</param>
+    /// <returns>The errors; empty when the document is valid.</returns>
+    public static ValidationResult ValidateApp(AppDocument document, Func<string, CommandDocument?>? lookup = null)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var errors = new List<ValidationError>();
+
+        CheckHeader(document, errors);
+        CheckId(document.Id, "/id", errors);
+        if (document.Id is { Length: > AppNames.MaxAppIdLength })
+        {
+            Add(errors, "/id", ValidationCodes.Invalid, $"The id must not be longer than {AppNames.MaxAppIdLength} characters so that the generated command id app_<id> is a valid id.");
+        }
+        else if (!string.IsNullOrEmpty(document.Id) && lookup?.Invoke(AppNames.CommandId(document.Id)) is not null)
+        {
+            Add(errors, "/id", ValidationCodes.Conflict, $"A command with the id '{AppNames.CommandId(document.Id)}' exists; the application provides a command with this id.");
+        }
+
+        CheckName(document.Name, "/name", errors);
+        CheckDescriptionAndIcon(document.Description, document.Icon, errors);
+
+        if (string.IsNullOrWhiteSpace(document.Executable))
+        {
+            Add(errors, "/executable", ValidationCodes.Required, "executable is required.");
+        }
+        else if (document.Executable.Length > 1024 || document.Executable.Contains('\0', StringComparison.Ordinal))
+        {
+            Add(errors, "/executable", ValidationCodes.Invalid, "executable must be at most 1024 characters and must not contain NUL characters.");
+        }
+
+        if (document.Args is not null)
+        {
+            for (int index = 0; index < document.Args.Count; index++)
+            {
+                string? arg = document.Args[index];
+                if (arg is null || arg.Contains('\0', StringComparison.Ordinal))
+                {
+                    Add(errors, JsonPointer.Index("/args", index), ValidationCodes.Invalid, "Arguments must be strings without NUL characters.");
+                }
+            }
+        }
+
+        if (!string.IsNullOrEmpty(document.WorkingDirectory)
+            && (document.WorkingDirectory.Length > 1024 || document.WorkingDirectory.Contains('\0', StringComparison.Ordinal)))
+        {
+            Add(errors, "/workingDirectory", ValidationCodes.Invalid, "workingDirectory must be at most 1024 characters and must not contain NUL characters.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(document.ProcessName))
+        {
+            string trimmed = document.ProcessName.Trim();
+            if (trimmed.Length > ProcessStopSpec.MaxProcessNameLength
+                || trimmed.Any(c => c is '\\' or '/' or ':' or '*' or '?' or '"' or '<' or '>' or '|' || c <= 0x1F))
+            {
+                Add(errors, "/processName", ValidationCodes.Invalid, "processName must be a bare image name without path separators, wildcards or control characters.");
+            }
+        }
+
+        if (!string.Equals(document.RunAs, RunAsValues.User, StringComparison.Ordinal)
+            && !string.Equals(document.RunAs, RunAsValues.UserElevated, StringComparison.Ordinal))
+        {
+            Add(errors, "/runAs", ValidationCodes.Invalid, "runAs must be user or user_elevated.");
+        }
+
+        if (!AppStopModes.All.Contains(document.StopMode ?? string.Empty, StringComparer.Ordinal))
+        {
+            Add(errors, "/stopMode", ValidationCodes.Invalid, "stopMode must be graceful_then_kill, graceful or kill.");
+        }
+
+        if (document.StopTimeoutSeconds is < AppNames.MinStopTimeoutSeconds or > AppNames.MaxStopTimeoutSeconds)
+        {
+            Add(errors, "/stopTimeoutSeconds", ValidationCodes.Range, $"stopTimeoutSeconds must be between {AppNames.MinStopTimeoutSeconds} and {AppNames.MaxStopTimeoutSeconds}.");
+        }
+
+        return new ValidationResult(errors);
+    }
+
     private static void CheckMode(
         ModeGroupDocument group,
         ModeDefinition? mode,

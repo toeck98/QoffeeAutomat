@@ -295,3 +295,90 @@ public static class AudioDeviceSpec
             Description: "The name of the " + kind + " device, or a part of it that fits only one active device (case is ignored).");
     }
 }
+
+/// <summary>
+/// The built-in action <c>process.stop</c> (PLAN.md S11, D-052, T721): stops processes matching a name gracefully
+/// (closing the main window on Windows, sending SIGTERM on Linux), forcibly (kill), or gracefully followed by kill
+/// after <c>TimeoutSeconds</c>. Defined once here so the Windows action catalog, the SessionHost provider and the
+/// Linux action catalog share identical names and limits.
+/// </summary>
+public static class ProcessStopSpec
+{
+    /// <summary>The name of the action.</summary>
+    public const string ActionName = "process.stop";
+
+    /// <summary>The title of the action in the editor.</summary>
+    public const string ActionTitle = "Stop process";
+
+    /// <summary>The description of the action.</summary>
+    public const string ActionDescription =
+        "Stops every matching process in the session gracefully (CloseMainWindow on Windows, SIGTERM on Linux), forcibly, or gracefully first and killing any that remain after TimeoutSeconds.";
+
+    /// <summary>The process name parameter.</summary>
+    public const string ProcessName = "ProcessName";
+
+    /// <summary>The stop mode parameter.</summary>
+    public const string StopMode = "StopMode";
+
+    /// <summary>The timeout parameter in seconds.</summary>
+    public const string TimeoutSeconds = "TimeoutSeconds";
+
+    /// <summary>Pattern restricting process names to bare image names without paths, wildcards or control characters.</summary>
+    public const string ProcessNamePattern = @"^[^\\/:*?""<>|\x00-\x1F]+$";
+
+    /// <summary>Maximum allowed length of <see cref="ProcessName"/>.</summary>
+    public const int MaxProcessNameLength = 255;
+
+    /// <summary>Minimum allowed value of <see cref="TimeoutSeconds"/>.</summary>
+    public const int MinTimeoutSeconds = AppNames.MinStopTimeoutSeconds;
+
+    /// <summary>Maximum allowed value of <see cref="TimeoutSeconds"/>.</summary>
+    public const int MaxTimeoutSeconds = AppNames.MaxStopTimeoutSeconds;
+
+    /// <summary>Default value of <see cref="TimeoutSeconds"/>.</summary>
+    public const int DefaultTimeoutSeconds = AppNames.DefaultStopTimeoutSeconds;
+
+    /// <summary>The parameters of the action, in the order the editor shows them.</summary>
+    public static IReadOnlyList<ParameterDefinition> Parameters { get; } = BuildParameters();
+
+    private static ParameterDefinition[] BuildParameters()
+    {
+        return
+        [
+            new ParameterDefinition(
+                ProcessName,
+                ParameterTypes.Text,
+                Required: true,
+                Pattern: ProcessNamePattern,
+                MaxLength: MaxProcessNameLength,
+                Description: "The name of the program without path, with or without .exe."),
+            new ParameterDefinition(
+                StopMode,
+                ParameterTypes.Choice,
+                Default: JsonString(AppStopModes.GracefulThenKill),
+                Options: AppStopModes.All,
+                Description: "How to stop matching processes: graceful_then_kill, graceful or kill."),
+            new ParameterDefinition(
+                TimeoutSeconds,
+                ParameterTypes.WholeNumber,
+                Default: JsonInt(DefaultTimeoutSeconds),
+                Min: MinTimeoutSeconds,
+                Max: MaxTimeoutSeconds,
+                Step: 1,
+                Unit: "s",
+                Description: "Seconds to wait for a graceful stop before giving up or forcing termination."),
+        ];
+    }
+
+    private static System.Text.Json.JsonElement JsonString(string value)
+    {
+        using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse("\"" + value + "\"");
+        return document.RootElement.Clone();
+    }
+
+    private static System.Text.Json.JsonElement JsonInt(int value)
+    {
+        using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(value.ToString(CultureInfo.InvariantCulture));
+        return document.RootElement.Clone();
+    }
+}

@@ -38,6 +38,7 @@ public sealed class ActionCatalogTests
         WindowsActionNames.MediaControl,
         WindowsActionNames.SetDefaultOutput,
         WindowsActionNames.SetDefaultInput,
+        WindowsActionNames.ProcessStop,
     ];
 
     private static UserBuiltinActions NewUserActions()

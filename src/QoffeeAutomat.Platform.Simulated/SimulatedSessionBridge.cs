@@ -55,6 +55,7 @@ public sealed class SimulatedSessionBridge : ISessionBridge
     ];
 
     private readonly TimeProvider _time;
+    private readonly SimulatedProcessTracker? _processes;
     private readonly object _gate = new();
     private readonly List<ProcessLaunchRequest> _runs = [];
     private SessionState _state;
@@ -63,11 +64,13 @@ public sealed class SimulatedSessionBridge : ISessionBridge
     /// <summary>Creates the bridge.</summary>
     /// <param name="time">The clock for the idle time.</param>
     /// <param name="initialState">The initial state; null means a ready session of the administrator <c>sim-user</c>.</param>
-    public SimulatedSessionBridge(TimeProvider time, SessionState? initialState = null)
+    /// <param name="processes">Optional process tracker to mark launched executables as running.</param>
+    public SimulatedSessionBridge(TimeProvider time, SessionState? initialState = null, SimulatedProcessTracker? processes = null)
     {
         ArgumentNullException.ThrowIfNull(time);
 
         _time = time;
+        _processes = processes;
         _state = initialState ?? new SessionState(true, "sim-user", false, true);
         _lastInput = time.GetUtcNow();
     }
@@ -222,6 +225,8 @@ public sealed class SimulatedSessionBridge : ISessionBridge
         {
             _runs.Add(request);
         }
+
+        _processes?.MarkStarted(request.FileName);
 
         string output = request.Arguments.Count == 0
             ? request.FileName

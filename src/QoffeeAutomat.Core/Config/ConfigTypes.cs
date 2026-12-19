@@ -23,6 +23,9 @@ public enum ConfigKind
     /// <summary>A mode group document, <c>config/modes/&lt;id&gt;.json</c> (T717).</summary>
     Mode,
 
+    /// <summary>A managed application document, <c>config/apps/&lt;id&gt;.json</c> (D-052, T721).</summary>
+    App,
+
     /// <summary>Something of the hub layer (T908) that is no effective document: a variables document, or the layer's own state file under <c>config/hub/</c>.</summary>
     Hub,
 }

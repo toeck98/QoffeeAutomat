@@ -256,6 +256,36 @@ public interface IAgentApi
     /// <returns>The groups, ordered by id.</returns>
     Task<ModeGroupList> GetModeGroupsAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Lists all managed applications with their live running state (<c>GET /apps</c>, D-052, T721).</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The apps, ordered by id.</returns>
+    Task<AppList> GetAppsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Reads a managed application with its live running state (<c>GET /apps/{id}</c>).</summary>
+    /// <param name="id">The app id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The app and its state.</returns>
+    Task<AppItem> GetAppAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>Creates or replaces a managed application (<c>PUT /apps/{id}</c>).</summary>
+    /// <param name="app">The app document; its id is used in the URL.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The saved document.</returns>
+    Task<AppDocument> PutAppAsync(AppDocument app, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes a managed application (<c>DELETE /apps/{id}</c>).</summary>
+    /// <param name="id">The app id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>A task that completes when the app is deleted.</returns>
+    Task DeleteAppAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>Starts or stops a managed application (<c>POST /apps/{id}/control</c>).</summary>
+    /// <param name="id">The app id.</param>
+    /// <param name="running">True to start, false to stop.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The accepted run.</returns>
+    Task<AppControlStarted> ControlAppAsync(string id, bool running, CancellationToken cancellationToken = default);
+
     /// <summary>Creates a mode group (<c>POST /modes</c>); answers 409 when the id exists and 422 for an invalid group.</summary>
     /// <param name="group">The new group.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

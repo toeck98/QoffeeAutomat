@@ -28,17 +28,21 @@ public sealed class SimulatedPlatform : IDisposable
         SimulatedPlatformOptions settings = options ?? new SimulatedPlatformOptions();
 
         Time = time;
+        Processes = new SimulatedProcessTracker();
         Metrics = new SimulatedMetricProvider(time);
-        Actions = new SimulatedBuiltinActions();
-        Session = new SimulatedSessionBridge(time);
+        Actions = new SimulatedBuiltinActions(Processes);
+        Session = new SimulatedSessionBridge(time, processes: Processes);
         Power = new SimulatedPowerEvents();
         Advertiser = new SimulatedServiceAdvertiser();
-        ElevatedLauncher = new SimulatedElevatedLauncher(Session);
+        ElevatedLauncher = new SimulatedElevatedLauncher(Session, Processes);
         Info = new SimulatedPlatformInfo(settings.Hostname, settings.MacAddresses, settings.AgentIdFile, settings.FileOperations);
     }
 
     /// <summary>The clock that drives every provider.</summary>
     public TimeProvider Time { get; }
+
+    /// <summary>The in-memory running process tracker.</summary>
+    public SimulatedProcessTracker Processes { get; }
 
     /// <summary>The metrics.</summary>
     public SimulatedMetricProvider Metrics { get; }

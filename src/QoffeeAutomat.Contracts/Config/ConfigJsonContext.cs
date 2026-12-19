@@ -22,6 +22,7 @@ namespace QoffeeAutomat.Contracts.Config;
 [JsonSerializable(typeof(AgentSettingsDocument))]
 [JsonSerializable(typeof(ModeGroupDocument))]
 [JsonSerializable(typeof(ModeDefinition))]
+[JsonSerializable(typeof(AppDocument))]
 [JsonSerializable(typeof(CommandAction))]
 [JsonSerializable(typeof(PowerShellAction))]
 [JsonSerializable(typeof(BashAction))]

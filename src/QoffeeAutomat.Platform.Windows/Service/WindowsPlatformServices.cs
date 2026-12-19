@@ -199,6 +199,8 @@ public static class WindowsPlatformServices
             Path.Combine(directories(provider).Data, agentIdFileName),
             provider.GetService<TimeProvider>(),
             bootTime: provider.GetRequiredService<WindowsBootTime>()));
+        services.RemoveAll<Core.Metrics.Custom.IProcessNameSource>();
+        services.AddSingleton<Core.Metrics.Custom.IProcessNameSource, Core.Metrics.Custom.SystemProcessNameSource>();
 
         // The system metrics (T304); the user metrics come through the session bridge (T305).
         services.TryAddSingleton<ISystemSources>(provider => new WindowsSystemSources(provider.GetService<TimeProvider>()));

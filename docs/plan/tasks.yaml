@@ -2463,6 +2463,44 @@ tasks:
       - "dotnet test tests/QoffeeAutomat.Ui.Tests --filter Category=CommandEditor"
     status: done
 
+  - id: T721
+    title: Add managed applications as Home Assistant switches
+    milestone: M7
+    area: [contracts, core, api, ui, windows, linux, docs]
+    size: L
+    actor: agent
+    platform: any
+    depends_on: [T207, T209, T213, T401]
+    requirements: [R-03, R-10, R-11]
+    spec: [S03, S06, S08, S11]
+    description: >-
+      Add managed applications (config/apps/<id>.json, schemaVersion 1, D-052) that project
+      into a generated Home Assistant switch command app_<id> and binary metric
+      app.<id>.running without any QoffeeLink v1 wire changes. Add the process.stop built-in
+      action across Windows/SessionHost (with service-side fallback), Linux (SIGTERM then
+      SIGKILL), and Simulated (deterministic in-memory process tracker shared with
+      IProcessNameSource). Expose /api/v1/apps management endpoints and add the Apps /
+      Programme page and editor dialog to the web UI.
+    deliverables:
+      - src/QoffeeAutomat.Contracts/Config/AppDocument.cs
+      - src/QoffeeAutomat.Core/Apps/
+      - src/QoffeeAutomat.Agent/Api/AppEndpoints.cs
+      - src/QoffeeAutomat.Ui.Components/Pages/Apps/
+      - tests/QoffeeAutomat.Core.Tests/Apps/
+      - tests/QoffeeAutomat.Agent.Tests/Api/AppApiTests.cs
+      - tests/QoffeeAutomat.Ui.Tests/Apps/
+    acceptance:
+      - "An enabled and exposed app appears in the manifest as switch command app_<id> bound to binary metric app.<id>.running with zero QoffeeLink v1 wire changes."
+      - "Turning the switch on launches the app idempotently; turning it off runs process.stop idempotently and immediately refreshes app.<id>.running."
+      - "The /api/v1/apps endpoints support list with live state, get, create/update (PUT), delete, and control (POST)."
+      - "The Apps / Programme UI page lists live running status and lets users create, edit, delete, toggle, and start/stop apps."
+    verify:
+      - "dotnet test tests/QoffeeAutomat.Contracts.Tests"
+      - "dotnet test tests/QoffeeAutomat.Core.Tests --filter Category=Apps"
+      - "dotnet test tests/QoffeeAutomat.Agent.Tests --filter Category=Api"
+      - "dotnet test tests/QoffeeAutomat.Ui.Tests --filter Category=Apps"
+    status: done
+
   # ───────────────────────────── M8 Linux support ─────────────────────────────
   - id: T801
     title: Implement Linux metric providers
