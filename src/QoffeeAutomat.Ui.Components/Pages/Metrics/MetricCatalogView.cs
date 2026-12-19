@@ -1,5 +1,6 @@
 using System.Globalization;
 using QoffeeAutomat.Contracts.Api;
+using QoffeeAutomat.Contracts.Session;
 
 namespace QoffeeAutomat.Ui.Components.Pages.Metrics;
 
@@ -60,7 +61,8 @@ public static class MetricCatalogView
     {
         ArgumentNullException.ThrowIfNull(metric);
 
-        return metric.Id.StartsWith("window.", StringComparison.Ordinal)
+        return PrivacyMetrics.IsPrivacySensitive(metric.Id)
+            || metric.Id.StartsWith("window.", StringComparison.Ordinal)
             || string.Equals(metric.Id, "session.user", StringComparison.Ordinal)
             || (metric.EnabledDefault == false && string.Equals(metric.Context, "user", StringComparison.Ordinal));
     }

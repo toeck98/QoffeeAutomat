@@ -1,5 +1,6 @@
 @page "/settings"
 @inherits LocalizedComponentBase
+@inject IAppLinks Links
 
 @* The agent settings (PLAN.md T407): name, ports, remote UI with its security explanation, log level, retention, tray icon,
    the global hotkeys (T708, with the registration conflicts that the SessionHost reports), and the password. A change of a port or of the remote UI switch takes effect after a restart, which the page offers. *@
@@ -242,6 +243,54 @@ else if (_settings is not null)
     </div>
   </MudPaper>
 }
+
+<MudPaper Class="pa-4 mb-4 qa-card" Elevation="1" data-testid="privacy-card">
+  <div class="qa-card-header">
+    <MudText Typo="Typo.h6" Class="mb-1">@L["Settings.Privacy.Title"]</MudText>
+    <MudButton Variant="Variant.Text" Size="Size.Small" Href="@Links.Resolve("/metrics")" StartIcon="@Icons.Material.Filled.Insights" data-testid="privacy-to-metrics">@L["Settings.Privacy.ManageInMetrics"]</MudButton>
+  </div>
+  <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">@L["Settings.Privacy.Help"]</MudText>
+  @if (_privacyError is not null)
+  {
+    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-2" data-testid="privacy-failed">@_privacyFailure</MudAlert>
+    <ErrorDisplay Error="_privacyError" Class="mb-2" />
+  }
+  @if (_privacyMetrics.Count == 0)
+  {
+    @if (_privacyError is null)
+    {
+      <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" data-testid="privacy-unsupported">@L["Settings.Privacy.Unsupported"]</MudAlert>
+    }
+  }
+  else
+  {
+    <div class="d-flex flex-column gap-2" data-testid="privacy-list">
+      @foreach (MetricInfo metric in _privacyMetrics)
+      {
+        bool optedIn = IsPrivacyOptedIn(metric);
+        <div @key="metric.Id" class="d-flex align-start justify-space-between gap-3" data-testid="@($"privacy-row-{metric.Id}")">
+          <div>
+            <div class="qa-command-name">@PrivacyLabel(metric)</div>
+            <div class="qa-muted">@PrivacyHelp(metric)</div>
+            @if (metric.Enabled && !metric.ExposeToHa && !_privacyPending.ContainsKey(metric.Id))
+            {
+              <MudText Typo="Typo.caption" Color="Color.Info" data-testid="@($"privacy-local-only-{metric.Id}")">@L["Settings.Privacy.LocalOnly"]</MudText>
+            }
+          </div>
+          <span data-testid="@($"privacy-toggle-{metric.Id}")" data-checked="@(optedIn ? "true" : "false")">
+            <MudSwitch @key="PrivacyKey(metric)"
+                       T="bool"
+                       Value="optedIn"
+                       ValueChanged="@((bool value) => SetPrivacyMetricAsync(metric, value))"
+                       Color="Color.Warning"
+                       Disabled="@_privacyBusy.Contains(metric.Id)"
+                       aria-label="@PrivacyLabel(metric)" />
+          </span>
+        </div>
+      }
+    </div>
+  }
+</MudPaper>
 
 <MudPaper Class="pa-4 mb-4 qa-card" Elevation="1" data-testid="password-form">
   <MudText Typo="Typo.h6" Class="mb-2">@L["Settings.Password.Title"]</MudText>

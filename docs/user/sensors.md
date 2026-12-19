@@ -178,11 +178,22 @@ state* of the command.
 
 The page **Metrics** lists every built-in value by provider, with its interval. You can switch a metric off for good (it is
 then neither sampled nor offered), change its interval or its deadband, and see its current value. These overrides are stored
-in `config/metrics.json` and are part of the [backup](backup-restore.md). Metrics that reveal what you do on the PC (the title
-and the program of the active window) are **off by default**; the list carries a *Privacy* mark.
+in `config/metrics.json` and are part of the [backup](backup-restore.md).
 
-In Home Assistant you can additionally disable the entity: then the agent does not sample it for Home Assistant (it may still
-sample it while the web interface shows it).
+Metrics that reveal what you do on the PC are **off by default on the PC** and hidden from Home Assistant:
+
+* Active window title (`window.title`)
+* Active window process (`window.process`)
+* Microphone in use (`privacy.microphone_in_use`)
+* Webcam in use (`privacy.webcam_in_use`)
+
+You can turn them on directly under **Settings → Privacy** (or individually on the **Metrics** page, where they carry a
+*Privacy* mark). As long as one is off on the PC, it is neither sampled nor sent in the QoffeeLink manifest, so Home Assistant
+cannot see or enable it. Once you enable and expose it on this PC, it is announced as enabled by default and becomes active in
+Home Assistant right away.
+
+In Home Assistant you can additionally disable any exposed entity: then the agent does not sample it for Home Assistant (it may
+still sample it while the web interface shows it).
 
 ### Audio devices
 
