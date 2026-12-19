@@ -67,7 +67,7 @@ jobs:
     name: python (ruff, mypy, pytest)
     needs: changes
     if: needs.changes.outputs.python == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "linux", "x64", "proxmox"]') || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - name: Check out

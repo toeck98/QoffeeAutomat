@@ -1,0 +1,4 @@
+# Self-hosted runner labels recognized by actionlint (Proxmox runner VM).
+self-hosted-runner:
+  labels:
+    - proxmox

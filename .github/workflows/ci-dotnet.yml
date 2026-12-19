@@ -68,7 +68,9 @@ jobs:
     name: build (${{ matrix.os }})
     needs: changes
     if: needs.changes.outputs.dotnet == 'true'
-    runs-on: ${{ matrix.os }}
+    # Heavy Linux builds run on the local Proxmox runner for pushes, manual runs and same-repo PRs;
+    # fork PRs and Windows builds stay on GitHub-hosted runners.
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "linux", "x64", "proxmox"]') || matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -188,12 +190,11 @@ jobs:
 
   benchmark:
     # Performance budget of PLAN.md S14 (T218): an idle agent with 20 subscribed metrics. It runs on pushes to
-    # main only (the numbers of a shared runner are too noisy to gate every pull request) and reports CPU
-    # percentage, working set and the average size of a state frame in the job summary.
+    # main only and reports CPU percentage, working set and the average size of a state frame in the job summary.
     name: performance budget
     needs: changes
     if: github.event_name == 'push' && needs.changes.outputs.dotnet == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64, proxmox]
     timeout-minutes: 15
     env:
       DOTNET_NOLOGO: "true"
@@ -308,7 +309,7 @@ jobs:
     name: linux package (${{ matrix.arch }})
     needs: changes
     if: needs.changes.outputs.dotnet == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "linux", "x64", "proxmox"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -332,7 +333,13 @@ jobs:
             Directory.Packages.props
             global.json
       - name: Check the scripts with shellcheck
-        run: shellcheck packaging/linux/*.sh packaging/linux/deb/postinst packaging/linux/deb/prerm packaging/linux/deb/postrm
+        run: |
+          set -euo pipefail
+          if ! command -v shellcheck > /dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq --no-install-recommends shellcheck
+          fi
+          shellcheck packaging/linux/*.sh packaging/linux/deb/postinst packaging/linux/deb/prerm packaging/linux/deb/postrm
       - name: Publish and stage
         run: bash packaging/linux/publish.sh --arch ${{ matrix.arch }}
       - name: Build the tarball and the .deb
@@ -357,7 +364,7 @@ jobs:
     name: linux package test (${{ matrix.image }})
     needs: [changes, linux-package]
     if: needs.changes.outputs.dotnet == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "linux", "x64", "proxmox"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
