@@ -255,6 +255,43 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
         Assert.Empty(cut.FindAll("[data-testid=password-changed]"));
     }
 
+    [Fact]
+    public void Check_on_start_toggle_is_only_enabled_when_automatic_updates_are_on_and_manual_check_always_works()
+    {
+        _api.OnCheckForUpdates = () => new UpdateStatusResponse(
+            Supported: true,
+            InstalledVersion: "1.0.0",
+            LatestVersion: "1.2.0",
+            UpdateAvailable: true,
+            ReleaseUrl: "https://github.com/toeck98/QoffeeAutomat/releases/tag/v1.2.0",
+            CheckedAt: DateTimeOffset.UtcNow);
+        IRenderedComponent<SettingsPage> cut = RenderPage();
+
+        // Both switches start enabled by default.
+        Assert.Equal("false", cut.Find("[data-testid=setting-updates-on-start]").GetAttribute("data-disabled"));
+        Assert.Equal("true", cut.Find("[data-testid=setting-updates-on-start]").GetAttribute("data-checked"));
+
+        // Turning off automatic updates disables the startup check switch.
+        cut.Find("[data-testid=setting-updates] input").Change(false);
+        Assert.Equal("true", cut.Find("[data-testid=setting-updates-on-start]").GetAttribute("data-disabled"));
+
+        // Turning automatic updates back on re-enables the startup check switch; toggling it off saves CheckOnStart = false.
+        cut.Find("[data-testid=setting-updates] input").Change(true);
+        Assert.Equal("false", cut.Find("[data-testid=setting-updates-on-start]").GetAttribute("data-disabled"));
+        cut.Find("[data-testid=setting-updates-on-start] input").Change(false);
+        cut.Find("[data-testid=settings-save]").Click();
+
+        cut.WaitForAssertion(() => Assert.Single(_api.SettingsPuts), Patience);
+        Assert.False(_api.SettingsPuts[0].EffectiveUpdateCheckOnStart);
+        Assert.True(_api.SettingsPuts[0].EffectiveUpdateCheck);
+
+        // Manual check works via the button and renders the available release.
+        cut.Find("[data-testid=updates-check]").Click();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=updates-available]")), Patience);
+        Assert.Equal(1, _api.UpdateCheckCalls);
+        Assert.Contains("1.2.0", cut.Find("[data-testid=updates-available]").TextContent, StringComparison.Ordinal);
+    }
+
     private IRenderedComponent<SettingsPage> RenderPage()
     {
         Render<MudPopoverProvider>();

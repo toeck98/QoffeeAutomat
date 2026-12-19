@@ -70,6 +70,10 @@ public sealed record AgentSettingsDocument(
     [JsonIgnore]
     public bool EffectiveUpdateCheck => Updates?.Check ?? true;
 
+    /// <summary>Whether the agent also checks for a newer release once on startup (only applies while <see cref="EffectiveUpdateCheck"/> is on); on by default.</summary>
+    [JsonIgnore]
+    public bool EffectiveUpdateCheckOnStart => Updates?.CheckOnStart ?? true;
+
     /// <summary>The hours between two checks for a newer release, or the default of one day (T704).</summary>
     [JsonIgnore]
     public int EffectiveUpdateIntervalHours => Updates?.IntervalHours ?? AgentSettingsDefaults.UpdateIntervalHours;
@@ -136,7 +140,8 @@ public sealed record HotkeySettings(string Name, string Keys, bool? Enabled = nu
 /// </summary>
 /// <param name="Check">Whether the agent checks; absent means on.</param>
 /// <param name="IntervalHours">The hours between two checks, <see cref="AgentSettingsDefaults.MinUpdateIntervalHours"/> to <see cref="AgentSettingsDefaults.MaxUpdateIntervalHours"/>; absent means 24.</param>
-public sealed record UpdateSettings(bool? Check = null, int? IntervalHours = null);
+/// <param name="CheckOnStart">Whether the agent also checks once after startup while <see cref="Check"/> is on; absent means on.</param>
+public sealed record UpdateSettings(bool? Check = null, int? IntervalHours = null, bool? CheckOnStart = null);
 
 /// <summary>Default values of the agent settings (D-018, O-03).</summary>
 public static class AgentSettingsDefaults

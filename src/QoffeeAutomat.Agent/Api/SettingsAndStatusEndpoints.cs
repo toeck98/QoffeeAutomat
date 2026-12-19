@@ -4,6 +4,7 @@ using QoffeeAutomat.Agent.Hosting;
 using QoffeeAutomat.Agent.Hub;
 using QoffeeAutomat.Agent.Link;
 using QoffeeAutomat.Agent.Link.Pairing;
+using QoffeeAutomat.Agent.Updates;
 using QoffeeAutomat.Contracts.Api;
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Contracts.Link;
@@ -11,6 +12,7 @@ using QoffeeAutomat.Core.Commands;
 using QoffeeAutomat.Core.Config;
 using QoffeeAutomat.Core.Manifest;
 using QoffeeAutomat.Core.Platform;
+using QoffeeAutomat.Core.Updates;
 
 namespace QoffeeAutomat.Agent.Api;
 
@@ -75,6 +77,12 @@ public static class SettingsAndStatusEndpoints
         api.MapGet("/hardware-sensors", GetHardwareSensors)
             .Describe("Settings", "getHardwareSensorStatus", "Reports whether the optional hardware sensors (temperatures, fans, power draw) run and whether the kernel driver that they need is installed.")
             .Returns<HardwareSensorStatus>();
+        api.MapGet("/updates", GetUpdates)
+            .Describe("Settings", "getUpdateStatus", "Reports the installed version and the result of the last check for a newer release.")
+            .Returns<UpdateStatusResponse>();
+        api.MapPost("/updates/check", CheckForUpdatesAsync)
+            .Describe("Settings", "checkForUpdates", "Asks GitHub for the newest release right away, even when automatic checks are switched off.")
+            .Returns<UpdateStatusResponse>();
         api.MapGet("/settings", GetSettings)
             .Describe("Settings", "getSettings", "Reads the agent settings; the ETag is their revision.")
             .Returns<AgentSettingsDocument>();
@@ -134,6 +142,38 @@ public static class SettingsAndStatusEndpoints
     private static IResult GetHardwareSensors(IHardwareSensorStatusSource sensors)
     {
         return ApiResults.Json(sensors.GetStatus(), ApiJsonContext.Default.HardwareSensorStatus);
+    }
+
+    private static IResult GetUpdates(UpdateChecker checker, UpdateOptions options)
+    {
+        return ApiResults.Json(ToUpdateStatusResponse(checker.Current, options.Supported), ApiJsonContext.Default.UpdateStatusResponse);
+    }
+
+    private static async Task<IResult> CheckForUpdatesAsync(UpdateChecker checker, UpdateOptions options, CancellationToken cancellationToken)
+    {
+        if (!options.Supported)
+        {
+            return ApiResults.Json(ToUpdateStatusResponse(checker.Current, supported: false), ApiJsonContext.Default.UpdateStatusResponse);
+        }
+
+        string? error = await checker.CheckManuallyAsync(cancellationToken).ConfigureAwait(false);
+        return ApiResults.Json(ToUpdateStatusResponse(checker.Current, supported: true, error), ApiJsonContext.Default.UpdateStatusResponse);
+    }
+
+    private static UpdateStatusResponse ToUpdateStatusResponse(UpdateStatus status, bool supported, string? error = null)
+    {
+        bool available = status.LatestVersion is not null
+            && SemanticVersion.TryParse(status.InstalledVersion, out SemanticVersion? installed)
+            && SemanticVersion.TryParse(status.LatestVersion, out SemanticVersion? latest)
+            && latest.IsNewerThan(installed);
+        return new UpdateStatusResponse(
+            supported,
+            status.InstalledVersion,
+            status.LatestVersion,
+            available,
+            status.ReleaseUrl,
+            status.CheckedAt,
+            error);
     }
 
     private static IResult GetSettings(IConfigStore config, HttpContext context)

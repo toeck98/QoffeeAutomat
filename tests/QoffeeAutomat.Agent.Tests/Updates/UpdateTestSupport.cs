@@ -97,6 +97,8 @@ internal sealed class FakeUpdateSettings : IUpdateSettingsSource
 {
     public bool CheckEnabled { get; set; } = true;
 
+    public bool CheckOnStart { get; set; } = true;
+
     public TimeSpan Interval { get; set; } = TimeSpan.FromHours(24);
 }
 

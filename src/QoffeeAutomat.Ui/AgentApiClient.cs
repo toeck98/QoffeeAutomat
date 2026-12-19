@@ -113,6 +113,19 @@ public class AgentApiClient : IAgentApi
     }
 
     /// <inheritdoc />
+    public Task<UpdateStatusResponse> GetUpdateStatusAsync(CancellationToken cancellationToken = default)
+    {
+        return GetAsync("updates", ApiJsonContext.Default.UpdateStatusResponse, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<UpdateStatusResponse> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await SendAsync(HttpMethod.Post, "updates/check", null, HttpCompletionOption.ResponseContentRead, streaming: false, cancellationToken);
+        return await ReadAsync(response, ApiJsonContext.Default.UpdateStatusResponse, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<LinkClientList> GetLinkClientsAsync(CancellationToken cancellationToken = default)
     {
         return GetAsync("link/clients", ApiJsonContext.Default.LinkClientList, cancellationToken);

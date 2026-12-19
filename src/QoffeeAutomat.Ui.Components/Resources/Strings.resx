@@ -636,7 +636,15 @@
   <data name="Settings.Hardware.Refresh" xml:space="preserve"><value>Refresh status</value></data>
   <data name="Settings.Updates.Title" xml:space="preserve"><value>Updates</value></data>
   <data name="Settings.Updates.Switch" xml:space="preserve"><value>Check for a new release once a day</value></data>
-  <data name="Settings.Updates.Help" xml:space="preserve"><value>The agent asks the GitHub releases page of the project for the newest version once a day and tells Home Assistant, which then offers the update. This is the only request the agent makes to the internet on its own; it sends no identifier of this PC. With the switch off no request is made and Home Assistant cannot tell whether an update exists.</value></data>
+  <data name="Settings.Updates.CheckOnStart" xml:space="preserve"><value>Also check on startup</value></data>
+  <data name="Settings.Updates.CheckNow" xml:space="preserve"><value>Check for updates</value></data>
+  <data name="Settings.Updates.Checking" xml:space="preserve"><value>Checking…</value></data>
+  <data name="Settings.Updates.UpToDate" xml:space="preserve"><value>Up to date (version {0}).</value></data>
+  <data name="Settings.Updates.Available" xml:space="preserve"><value>Version {0} is available (installed: {1}).</value></data>
+  <data name="Settings.Updates.ReleasePage" xml:space="preserve"><value>Release notes</value></data>
+  <data name="Settings.Updates.CheckFailed" xml:space="preserve"><value>Update check failed: {0}</value></data>
+  <data name="Settings.Updates.Unsupported" xml:space="preserve"><value>Automatic updates are only available on the Windows agent.</value></data>
+  <data name="Settings.Updates.Help" xml:space="preserve"><value>The agent asks the GitHub releases page of the project for the newest version once a day and tells Home Assistant, which then offers the update. This is the only request the agent makes to the internet on its own; it sends no identifier of this PC. With the switch off no automatic request is made, though you can still check manually.</value></data>
   <data name="Settings.Hardware.Count" xml:space="preserve"><value>sensors found.</value></data>
   <data name="Settings.Hardware.State.off" xml:space="preserve"><value>Off: nothing is loaded.</value></data>
   <data name="Settings.Hardware.State.starting" xml:space="preserve"><value>Starting: the hardware library is being opened.</value></data>

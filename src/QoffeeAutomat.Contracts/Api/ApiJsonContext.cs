@@ -47,6 +47,7 @@ namespace QoffeeAutomat.Contracts.Api;
 [JsonSerializable(typeof(AgentStatus))]
 [JsonSerializable(typeof(HotkeyStatusResponse))]
 [JsonSerializable(typeof(HardwareSensorStatus))]
+[JsonSerializable(typeof(UpdateStatusResponse))]
 [JsonSerializable(typeof(HubLinkStatus))]
 [JsonSerializable(typeof(HubJoinRequest))]
 [JsonSerializable(typeof(HubLeaveRequest))]

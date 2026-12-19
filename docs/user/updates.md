@@ -44,25 +44,29 @@ GET https://api.github.com/repos/<owner>/<project>/releases/latest
 * Drafts, pre-releases and tags that are not a version number are never offered.
 * Nothing is downloaded by the check. It only reads the version, the release page and the release notes.
 
-### Switch the check off
+### Switch the check off or check manually
 
-In the web interface open **Settings** and switch off **Check for a new release once a day**. Or set it in the settings document
-(`settings.json`, also available through the API `PUT /api/v1/settings`):
+In the web interface open **Settings** → **Updates**:
+
+* **Check for a new release once a day** switches the automatic check on or off.
+* **Also check on startup** (available while the automatic check is on) runs an additional check shortly after the agent starts.
+* **Check for updates** checks GitHub immediately on demand, even when automatic checks are switched off.
+
+You can also configure this in `settings.json` (or through `PUT /api/v1/settings`):
 
 ```json
 {
-  "updates": { "check": false, "intervalHours": 24 }
+  "updates": { "check": false, "checkOnStart": true, "intervalHours": 24 }
 }
 ```
 
 | Member | Meaning |
 |--------|---------|
-| `check` | `false` switches the check off. Absent or `true`: on. |
+| `check` | `false` switches automatic checks off. Absent or `true`: on. |
+| `checkOnStart` | `false` skips the check on startup (waits one full interval instead). Only applies while `check` is on. Absent or `true`: on. |
 | `intervalHours` | Hours between two checks, 1 to 720. Absent: 24. |
 
-With the check off the agent makes **no request** and reports no newest version, so the update entity stays *unknown*. The
-setting takes effect within a few minutes without a restart. **Install** still works: the action asks GitHub for the release
-itself when someone runs it, because a person asked.
+With automatic checks off the agent makes **no request on its own** and reports no newest version until you click **Check for updates** or run **Install**. The setting takes effect within a few minutes without a restart.
 
 ## What happens on Install
 
