@@ -5,14 +5,11 @@ administrator access to the PC.
 
 ## Set the password
 
-1. Open the web interface: Start menu, **QoffeeAutomat**, or `http://127.0.0.1:8480/` in a browser **on the PC**.
-2. The page *First-run setup* appears. Open the file
-   `C:\ProgramData\QoffeeAutomat\secrets\setup-token.txt`.
-
-    Only administrators can read it. Start Notepad (or any editor) with *Run as administrator* and open the file from there;
-    a normal Explorer window will refuse.
-
-3. Copy the text of the file into *Setup token*, enter a password twice and select **Set password and sign in**.
+1. Copy the setup token shown on the final page of the Windows installer (or read it from
+   `C:\ProgramData\QoffeeAutomat\secrets\setup-token.txt` in an elevated PowerShell or editor; do **not** open
+   `C:\ProgramData\QoffeeAutomat` in Windows Explorer and click *Continue*, as that changes the folder permissions).
+2. Open the web interface: Start menu, **QoffeeAutomat**, or `http://127.0.0.1:8480/` in a browser **on the PC**.
+3. Paste the setup token on the *First-run setup* page, enter a password twice and select **Set password and sign in**.
 
 The file disappears when the password is set. You are signed in and land on the *Dashboard*.
 

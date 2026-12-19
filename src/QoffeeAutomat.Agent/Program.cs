@@ -71,7 +71,9 @@ public sealed class Program
         }
         catch (Exception exception) when (exception is AgentStartupException or SecretStoreException or IOException or UnauthorizedAccessException)
         {
-            WriteError("The agent could not start: " + exception.Message);
+            string message = "The agent could not start: " + exception.Message;
+            WriteError(message);
+            WindowsHostIntegration.ReportStartupFailure(message);
             return ExitCodes.Failure;
         }
     }

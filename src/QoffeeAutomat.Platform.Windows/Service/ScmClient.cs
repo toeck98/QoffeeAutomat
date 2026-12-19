@@ -14,7 +14,7 @@ public interface IScmClient
     Task<ServiceInfo?> QueryAsync(string name, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Creates the service: own process, LocalSystem, delayed automatic start, a description, and restart on
+    /// Creates the service: own process, LocalSystem, automatic start, a description, and restart on
     /// failure (also when the process exits with an error code).
     /// </summary>
     /// <param name="definition">What to create.</param>
@@ -116,7 +116,7 @@ public sealed class ServiceControlException : Exception
 /// The <see cref="IScmClient"/> of a Windows computer. Querying, starting and stopping use
 /// <see cref="ServiceController"/>; creating and deleting use <c>sc.exe</c> with one argument entry per word, so
 /// that no value is ever spliced into a command line (PLAN.md D-012). <c>sc.exe</c> is the one tool that sets the
-/// delayed start and the failure actions without native interop.
+/// failure actions without native interop.
 /// </summary>
 public sealed class ScmClient : IScmClient
 {
@@ -143,7 +143,7 @@ public sealed class ScmClient : IScmClient
                 "create", definition.Name,
                 "binPath=", definition.CommandLine,
                 "type=", "own",
-                "start=", "delayed-auto",
+                "start=", "auto",
                 "obj=", ServiceDefaults.Account,
                 "DisplayName=", definition.DisplayName,
             ],

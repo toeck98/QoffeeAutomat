@@ -8,7 +8,7 @@
     CI runs it on windows-latest (ci-dotnet.yml, job "installer"); on your own PC use a virtual machine.
 
     Steps and checks:
-      1. Silent install of the old installer: files, service (LocalSystem, delayed automatic start, running), data
+      1. Silent install of the old installer: files, service (LocalSystem, automatic start, running), data
          directories and their ACLs, setup token, firewall rule (TCP link port, private and domain profiles only), Start menu
          shortcut, /healthz, uninstall entry.
       2. Marker files in config and the install directory, then silent install of the new installer over it (the upgrade):
@@ -162,7 +162,7 @@ function Assert-Installed {
     Assert-That ($service.StartName -eq 'LocalSystem') "the service runs as LocalSystem (account: $($service.StartName))"
     Assert-That ($service.PathName -like "*QoffeeAutomat.Agent.exe*run*") "the service starts the agent with 'run' ($($service.PathName))"
     $config = (& sc.exe qc $serviceName) -join "`n"
-    Assert-That ($config -match 'AUTO_START\s+\(DELAYED\)') 'the service starts automatically, delayed'
+    Assert-That (($config -match 'AUTO_START') -and ($config -notmatch 'DELAYED')) 'the service starts automatically'
 
     foreach ($directory in @('config', 'scripts', 'secrets', 'data', 'logs')) {
         Assert-That (Test-Path -LiteralPath (Join-Path $dataRoot $directory)) "the data directory $directory exists"

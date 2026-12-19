@@ -787,7 +787,7 @@ malicious values arriving from Home Assistant, stolen link tokens.
 
 ## S11 Windows specifics
 
-* Service name `QoffeeAutomat`, account LocalSystem, automatic (delayed) start,
+* Service name `QoffeeAutomat`, account LocalSystem, automatic start,
   recovery action restart. Logs to the Windows Event Log and rolling files.
 * The agent handles session change notifications (logon, logoff, lock,
   unlock) and power events (suspend, resume). Before suspend or shutdown it

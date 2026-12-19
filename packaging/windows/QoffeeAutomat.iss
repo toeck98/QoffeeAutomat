@@ -12,7 +12,7 @@
 ;   * installs below Program Files (any other directory is refused: the service runs as LocalSystem and starts every
 ;     file in the directory, so standard users must not be able to change it, PLAN.md S09),
 ;   * lets "qoffeeautomat service install" create the data directories below %ProgramData%\QoffeeAutomat with their
-;     ACLs (SYSTEM and Administrators only, S05/S09) and register the service (LocalSystem, delayed automatic start,
+;     ACLs (SYSTEM and Administrators only, S05/S09) and register the service (LocalSystem, automatic start,
 ;     restart on failure, Event Log source), then starts it,
 ;   * opens the QoffeeLink port (default 8481) for the private and domain firewall profiles only (S09 item 9),
 ;   * adds a Start menu shortcut to the UI (http://127.0.0.1:<ui port>/) and shows where the setup token is,
@@ -156,6 +156,7 @@ const
   FirewallRuleName = 'QoffeeAutomat QoffeeLink';
   DefaultUiPort = '8480';
   DefaultLinkPort = '8481';
+  WM_COPY = $0301;
 
 var
   WasInstalled: Boolean;
@@ -163,6 +164,8 @@ var
   ShowTokenPage: Boolean;
   PurgeData: Boolean;
   TokenPage: TOutputMsgWizardPage;
+  TokenEdit: TNewEdit;
+  CopyTokenButton: TNewButton;
 
 { Runs a program hidden, waits for it and returns its exit code (-1 when it could not be started). }
 function RunTool(const FileName, Params: String): Integer;
@@ -321,10 +324,45 @@ begin
   end;
 end;
 
+{ Reads the setup token from disk for display on the elevated wizard page. Never logs the token value. }
+function ReadSetupToken: String;
+var
+  Raw: AnsiString;
+begin
+  Result := '';
+  if LoadStringFromFile(SetupTokenPath, Raw) then
+    Result := Trim(String(Raw));
+end;
+
+procedure CopyTokenButtonClick(Sender: TObject);
+begin
+  if TokenEdit.Text = '' then
+    Exit;
+  TokenEdit.SelectAll;
+  SendMessage(TokenEdit.Handle, WM_COPY, 0, 0);
+  CopyTokenButton.Caption := 'Copied!';
+end;
+
 procedure InitializeWizard;
 begin
   { Shown after the installation, before the finish page. }
   TokenPage := CreateOutputMsgPage(wpInfoAfter, 'Setup token', 'Finish the setup in the QoffeeAutomat UI', '');
+
+  TokenEdit := TNewEdit.Create(TokenPage);
+  TokenEdit.Parent := TokenPage.Surface;
+  TokenEdit.Left := 0;
+  TokenEdit.Width := TokenPage.SurfaceWidth - ScaleX(116);
+  TokenEdit.ReadOnly := True;
+  TokenEdit.Visible := False;
+
+  CopyTokenButton := TNewButton.Create(TokenPage);
+  CopyTokenButton.Parent := TokenPage.Surface;
+  CopyTokenButton.Left := TokenEdit.Left + TokenEdit.Width + ScaleX(8);
+  CopyTokenButton.Width := ScaleX(108);
+  CopyTokenButton.Height := TokenEdit.Height + ScaleY(2);
+  CopyTokenButton.Caption := 'Copy token';
+  CopyTokenButton.OnClick := @CopyTokenButtonClick;
+  CopyTokenButton.Visible := False;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -430,6 +468,9 @@ begin
     end;
   end;
 
+  if WasInstalled and (not NeedServiceInstall) then
+    RunTool(ExpandConstant('{sys}\sc.exe'), 'config ' + ServiceName + ' start= auto');
+
   { An existing rule stays as it is unless a port was given: the user may have changed the port in the settings. }
   LinkPort := ExplicitLinkPort;
   if LinkPort = '' then
@@ -465,25 +506,41 @@ end;
 
 procedure CurPageChanged(CurPageID: Integer);
 var
-  Text: String;
+  Text, Token: String;
+  ControlsTop: Integer;
 begin
   if CurPageID <> TokenPage.ID then
     Exit;
 
-  if FileExists(SetupTokenPath) then
+  Token := ReadSetupToken;
+  if Token <> '' then
+  begin
     Text := 'QoffeeAutomat is installed and running.' + #13#10#13#10 +
-      'To finish the setup, open the UI at ' + UiUrl('') + ' (the shortcut "QoffeeAutomat" in the Start menu), enter the ' +
-      'setup token and choose a password.' + #13#10#13#10 +
-      'The setup token is in this file. Only administrators can read it, so open it from an elevated program ' +
-      '(for example Notepad started with "Run as administrator"):' + #13#10#13#10 +
-      SetupTokenPath + #13#10#13#10 +
-      'The file disappears when the password is set.'
+      'To finish the setup, copy the setup token below, open the UI at ' + UiUrl('') +
+      ' (the shortcut "QoffeeAutomat" in the Start menu), enter the token and choose a password.' + #13#10#13#10 +
+      'The token disappears once the password is set. Do not open ' + DataRoot +
+      ' in Windows Explorer (clicking "Continue" changes its security permissions).';
+    TokenPage.MsgLabel.Caption := Text;
+    ControlsTop := TokenPage.MsgLabel.Top + TokenPage.MsgLabel.Height + ScaleY(12);
+    TokenEdit.Top := ControlsTop;
+    TokenEdit.Text := Token;
+    TokenEdit.Visible := True;
+    CopyTokenButton.Top := ControlsTop - ScaleY(1);
+    CopyTokenButton.Caption := 'Copy token';
+    CopyTokenButton.Visible := True;
+  end
   else
+  begin
     Text := 'QoffeeAutomat is installed, but the setup token file does not exist yet:' + #13#10#13#10 +
       SetupTokenPath + #13#10#13#10 +
       'The agent writes it on its first start. Open the UI at ' + UiUrl('') + ' in a moment; if the file is still ' +
-      'missing, look at the logs in ' + DataRoot + '\logs.';
-  TokenPage.MsgLabel.Caption := Text;
+      'missing, look at the logs in ' + DataRoot + '\logs. Open files there from an elevated prompt or editor, ' +
+      'not via Windows Explorer "Continue".';
+    TokenPage.MsgLabel.Caption := Text;
+    TokenEdit.Text := '';
+    TokenEdit.Visible := False;
+    CopyTokenButton.Visible := False;
+  end;
 end;
 
 function InitializeUninstall: Boolean;
