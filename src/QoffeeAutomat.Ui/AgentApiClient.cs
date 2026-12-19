@@ -431,6 +431,63 @@ public class AgentApiClient : IAgentApi
     }
 
     /// <inheritdoc />
+    public Task<AppList> GetAppsAsync(CancellationToken cancellationToken = default)
+    {
+        return GetAsync("apps", ApiDocumentJsonContext.Default.AppList, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<AppItem> GetAppAsync(string id, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+
+        return GetAsync("apps/" + Uri.EscapeDataString(id), ApiDocumentJsonContext.Default.AppItem, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<AppDocument> PutAppAsync(AppDocument app, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentException.ThrowIfNullOrEmpty(app.Id);
+
+        return SendJsonAsync(
+            HttpMethod.Put,
+            "apps/" + Uri.EscapeDataString(app.Id),
+            app,
+            ApiDocumentJsonContext.Default.AppDocument,
+            ApiDocumentJsonContext.Default.AppDocument,
+            cancellationToken,
+            app.Revision);
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteAppAsync(string id, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+
+        using HttpResponseMessage response = await SendAsync(
+            HttpMethod.Delete,
+            "apps/" + Uri.EscapeDataString(id),
+            null,
+            HttpCompletionOption.ResponseContentRead,
+            streaming: false,
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<AppControlStarted> ControlAppAsync(string id, bool running, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+
+        return PostAsync(
+            "apps/" + Uri.EscapeDataString(id) + "/control",
+            new AppControlRequest(running),
+            ApiJsonContext.Default.AppControlRequest,
+            ApiJsonContext.Default.AppControlStarted,
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<ModeGroupDocument> CreateModeGroupAsync(ModeGroupDocument group, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(group);

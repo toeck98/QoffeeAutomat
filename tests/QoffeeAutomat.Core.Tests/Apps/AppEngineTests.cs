@@ -1,0 +1,286 @@
+using System.Text.Json;
+using QoffeeAutomat.Contracts.Config;
+using QoffeeAutomat.Contracts.Link;
+using QoffeeAutomat.Core.Apps;
+using QoffeeAutomat.Core.Commands;
+using QoffeeAutomat.Core.Config;
+using QoffeeAutomat.Core.Events;
+using QoffeeAutomat.Core.Execution;
+using QoffeeAutomat.Core.History;
+using QoffeeAutomat.Core.Manifest;
+using QoffeeAutomat.Core.Metrics;
+using QoffeeAutomat.Core.Platform;
+using QoffeeAutomat.Core.Validation;
+using QoffeeAutomat.Platform.Simulated;
+using LinkManifest = QoffeeAutomat.Contracts.Link.Manifest;
+
+namespace QoffeeAutomat.Core.Tests.Apps;
+
+/// <summary>Core tests for managed applications (<see cref="AppEngine"/>, <see cref="AppMetricProvider"/>, <see cref="AppCommands"/>, D-052, T721).</summary>
+[Trait("Category", "Apps")]
+public sealed class AppEngineTests : IDisposable
+{
+    private readonly string _directory;
+    private readonly SimulatedClock _clock = new();
+    private readonly SimulatedPlatform _platform;
+    private readonly ConfigStore _config;
+    private readonly AppEngine _apps;
+    private readonly AppMetricProvider _appMetrics;
+    private readonly CommandRegistry _registry;
+    private readonly CommandEngine _commands;
+    private readonly MetricEngine _metrics;
+    private readonly ManifestService _manifest;
+
+    public AppEngineTests()
+    {
+        _directory = Path.Combine(Path.GetTempPath(), "qa-apps-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_directory);
+
+        _platform = new SimulatedPlatform(_clock);
+        _config = new ConfigStore(
+            new ConfigStoreOptions
+            {
+                ConfigDirectory = Path.Combine(_directory, "config"),
+                ScriptsDirectory = Path.Combine(_directory, "scripts"),
+            },
+            _clock);
+        _apps = new AppEngine(_config, _platform.Processes, _platform.Actions);
+        _appMetrics = new AppMetricProvider(_apps, _platform.Processes);
+        _registry = new CommandRegistry(_config);
+
+        var launcher = new RoutingProcessLauncher(new ProcessRunner(_clock), _platform.Session, _platform.ElevatedLauncher);
+        var history = new InMemoryRunHistory();
+        var events = new EventBus(_clock);
+        _commands = new CommandEngine(
+            _registry,
+            [new ProcessActionHandler(), new BuiltinActionHandler(_platform.Actions, _platform.Session)],
+            launcher,
+            history,
+            events,
+            _clock,
+            session: _platform.Session,
+            apps: _apps);
+        _metrics = new MetricEngine(_config, [_platform.Metrics, _appMetrics], _clock, session: _platform.Session);
+        _manifest = new ManifestService(
+            _registry,
+            _metrics,
+            () => new AgentInfo("sim-id", "SimPC", "1.0.0", "simulated", "x64", "SIM-PC", []),
+            config: _config);
+        _apps.Start();
+        _metrics.Start();
+    }
+
+    public void Dispose()
+    {
+        _commands.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        _metrics.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        _manifest.Dispose();
+        _registry.Dispose();
+        _appMetrics.Dispose();
+        _apps.Dispose();
+        _config.Dispose();
+        _platform.Dispose();
+        try
+        {
+            Directory.Delete(_directory, recursive: true);
+        }
+        catch (IOException)
+        {
+            // Best-effort temp cleanup.
+        }
+    }
+
+    [Fact]
+    public void Validator_accepts_valid_app_and_rejects_invalid_fields()
+    {
+        ValidationResult valid = DocumentValidator.ValidateApp(SampleApp("spotify"));
+        Assert.True(valid.IsValid);
+
+        ValidationResult bad = DocumentValidator.ValidateApp(new AppDocument(
+            DocumentSchema.CurrentVersion,
+            "Invalid-Id",
+            string.Empty,
+            Enabled: true,
+            ExposeToHa: true,
+            Executable: string.Empty,
+            ProcessName: "bad/name",
+            RunAs: RunAsValues.System,
+            StopMode: "explode",
+            StopTimeoutSeconds: 120));
+
+        Assert.False(bad.IsValid);
+        Assert.Contains(bad.Errors, e => e.Path == "/id");
+        Assert.Contains(bad.Errors, e => e.Path == "/name");
+        Assert.Contains(bad.Errors, e => e.Path == "/executable");
+        Assert.Contains(bad.Errors, e => e.Path == "/processName");
+        Assert.Contains(bad.Errors, e => e.Path == "/runAs");
+        Assert.Contains(bad.Errors, e => e.Path == "/stopMode");
+        Assert.Contains(bad.Errors, e => e.Path == "/stopTimeoutSeconds");
+    }
+
+    [Fact]
+    public async Task Enabled_exposed_app_appears_in_manifest_as_switch_bound_to_running_metric()
+    {
+        await _config.Local.SaveAsync(SampleApp("spotify"), expectedRevision: 0, CancellationToken.None);
+
+        LinkManifest manifest = await WaitForManifestAsync(m =>
+            m.Commands.Any(c => c.Id == "app_spotify") && m.Metrics.Any(metric => metric.Id == "app.spotify.running"));
+        CommandDescriptor command = Assert.Single(manifest.Commands, c => c.Id == "app_spotify");
+        Assert.Equal("Spotify", command.Name);
+        Assert.NotNull(command.Control);
+        Assert.Equal(HaControlTypes.Switch, command.Control.Type);
+        Assert.Equal(AppNames.Variable, command.Control.Var);
+        Assert.Equal("app.spotify.running", command.Control.StateMetric);
+
+        VariableDescriptor variable = Assert.Single(command.Vars!);
+        Assert.Equal(AppNames.Variable, variable.Name);
+        Assert.Equal(ParameterTypes.Flag, variable.Type);
+        Assert.True(variable.Required);
+
+        MetricDescriptor metric = Assert.Single(manifest.Metrics, m => m.Id == "app.spotify.running");
+        Assert.Equal("binary_sensor", metric.Kind);
+        Assert.Equal("bool", metric.ValueType);
+        Assert.Equal("running", metric.DeviceClass);
+        Assert.Equal(5, metric.IntervalSeconds);
+    }
+
+    [Fact]
+    public async Task Disabled_or_unexposed_app_is_hidden_from_manifest()
+    {
+        await _config.Local.SaveAsync(SampleApp("disabled_app", enabled: false, exposeToHa: true), 0, CancellationToken.None);
+        await _config.Local.SaveAsync(SampleApp("hidden_app", enabled: true, exposeToHa: false), 0, CancellationToken.None);
+
+        LinkManifest manifest = _manifest.Current;
+        Assert.DoesNotContain(manifest.Commands, c => c.Id is "app_disabled_app" or "app_hidden_app");
+        Assert.DoesNotContain(manifest.Metrics, m => m.Id is "app.disabled_app.running" or "app.hidden_app.running");
+    }
+
+    [Fact]
+    public async Task Switch_command_starts_and_stops_idempotently_and_raises_state_changed()
+    {
+        await _config.Local.SaveAsync(SampleApp("notepad", executable: @"C:\Windows\System32\notepad.exe", args: ["notes.txt"]), 0, CancellationToken.None);
+        var refreshes = new List<string>();
+        _apps.StateChanged += (_, e) => refreshes.Add(e.MetricId);
+
+        // Initially stopped.
+        IReadOnlyDictionary<string, object?> initial = await _appMetrics.SampleAsync(["app.notepad.running"], CancellationToken.None);
+        Assert.Equal(false, initial["app.notepad.running"]);
+
+        // Turn ON -> launches once.
+        RunResult start1 = await _commands.RunAsync(new RunRequest("app_notepad", BoolVar(true)));
+        Assert.True(start1.Succeeded, start1.StandardError);
+        Assert.Single(_platform.Session.Runs);
+        Assert.Equal(["notes.txt"], _platform.Session.Runs[0].Arguments);
+        Assert.True(_platform.Processes.IsRunning("notepad"));
+        Assert.Contains("app.notepad.running", refreshes);
+
+        IReadOnlyDictionary<string, object?> afterStart = await _appMetrics.SampleAsync(["app.notepad.running"], CancellationToken.None);
+        Assert.Equal(true, afterStart["app.notepad.running"]);
+
+        // Turn ON again -> idempotent, does not launch a second time.
+        RunResult start2 = await _commands.RunAsync(new RunRequest("app_notepad", BoolVar(true)));
+        Assert.True(start2.Succeeded);
+        Assert.Single(_platform.Session.Runs);
+
+        // Turn OFF -> stops cleanly.
+        refreshes.Clear();
+        RunResult stop1 = await _commands.RunAsync(new RunRequest("app_notepad", BoolVar(false)));
+        Assert.True(stop1.Succeeded, stop1.StandardError);
+        Assert.False(_platform.Processes.IsRunning("notepad"));
+        Assert.Contains("app.notepad.running", refreshes);
+        Assert.Contains("\"stopped\":1", stop1.StandardOutput, StringComparison.Ordinal);
+
+        IReadOnlyDictionary<string, object?> afterStop = await _appMetrics.SampleAsync(["app.notepad.running"], CancellationToken.None);
+        Assert.Equal(false, afterStop["app.notepad.running"]);
+
+        // Turn OFF again -> idempotent.
+        RunResult stop2 = await _commands.RunAsync(new RunRequest("app_notepad", BoolVar(false)));
+        Assert.True(stop2.Succeeded);
+    }
+
+    [Fact]
+    public async Task Elevated_app_launches_through_elevated_launcher()
+    {
+        await _config.Local.SaveAsync(SampleApp("admin_tool", executable: @"C:\Tools\admin.exe", runAs: RunAsValues.UserElevated), 0, CancellationToken.None);
+
+        RunResult start = await _commands.RunAsync(new RunRequest("app_admin_tool", BoolVar(true)));
+        Assert.True(start.Succeeded, start.StandardError);
+        Assert.Single(_platform.ElevatedLauncher.Launches);
+        Assert.True(_platform.Processes.IsRunning("admin"));
+    }
+
+    [Fact]
+    public async Task Stored_command_cannot_shadow_an_existing_app_command()
+    {
+        await _config.Local.SaveAsync(SampleApp("spotify"), 0, CancellationToken.None);
+
+        var shadow = new CommandDocument(
+            DocumentSchema.CommandVersion,
+            "app_spotify",
+            "Shadow",
+            Enabled: true,
+            ExposeToHa: true,
+            RunAsValues.System,
+            new BuiltinAction("sim.echo"));
+        SaveResult<CommandDocument> saved = await _config.Local.SaveAsync(shadow, expectedRevision: 0, CancellationToken.None);
+        Assert.Equal(ChangeStatus.Invalid, saved.Status);
+        Assert.Contains(saved.Errors, e => e.Code == ValidationCodes.Conflict);
+    }
+
+    private async Task<LinkManifest> WaitForManifestAsync(Func<LinkManifest, bool> predicate)
+    {
+        DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < deadline)
+        {
+            LinkManifest current = _manifest.Current;
+            if (predicate(current))
+            {
+                return current;
+            }
+
+            await Task.Delay(15);
+        }
+
+        return _manifest.Current;
+    }
+
+    private static AppDocument SampleApp(
+        string id,
+        bool enabled = true,
+        bool exposeToHa = true,
+        string executable = @"C:\Apps\Spotify\Spotify.exe",
+        IReadOnlyList<string>? args = null,
+        string runAs = RunAsValues.User)
+    {
+        return new AppDocument(
+            DocumentSchema.CurrentVersion,
+            id,
+            char.ToUpperInvariant(id[0]) + id[1..],
+            enabled,
+            exposeToHa,
+            executable,
+            Args: args,
+            RunAs: runAs);
+    }
+
+    private static Dictionary<string, JsonElement> BoolVar(bool value)
+    {
+        using JsonDocument doc = JsonDocument.Parse(value ? "true" : "false");
+        return new Dictionary<string, JsonElement>(StringComparer.Ordinal)
+        {
+            [AppNames.Variable] = doc.RootElement.Clone(),
+        };
+    }
+
+    private sealed class InMemoryRunHistory : IRunHistory
+    {
+        public Task AddAsync(RunRecord record, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task<RunRecord?> GetAsync(string runId, CancellationToken cancellationToken = default) => Task.FromResult<RunRecord?>(null);
+
+        public Task<IReadOnlyList<RunRecord>> QueryAsync(RunQuery query, CancellationToken cancellationToken = default) =>
+            Task.FromResult<IReadOnlyList<RunRecord>>([]);
+
+        public Task<int> PruneAsync(CancellationToken cancellationToken = default) => Task.FromResult(0);
+    }
+}

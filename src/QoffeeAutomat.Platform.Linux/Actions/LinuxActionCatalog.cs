@@ -52,6 +52,9 @@ public static class LinuxActionNames
     /// <summary>Ends the processes of the user that have a given name.</summary>
     public const string ProcessKill = "process.kill";
 
+    /// <summary>Stops processes matching a name gracefully (SIGTERM), forcibly (SIGKILL), or gracefully then kill (D-052, T721).</summary>
+    public const string ProcessStop = ProcessStopSpec.ActionName;
+
     /// <summary>Shows a desktop notification.</summary>
     public const string NotifyToast = NotifyToastSpec.ActionName;
 }
@@ -276,6 +279,12 @@ public static class LinuxActionCatalog
             NotifyToastSpec.Parameters,
             NotifyToastSpec.ActionDescription
                 + " On Linux the notification shows the title and the text; pictures and buttons are not supported and are ignored (notify-send)."),
+        new(
+            LinuxActionNames.ProcessStop,
+            ProcessStopSpec.ActionTitle,
+            RunAsValues.User,
+            ProcessStopSpec.Parameters,
+            ProcessStopSpec.ActionDescription),
     ];
 
     /// <summary>Every action, in the order the editor shows them.</summary>

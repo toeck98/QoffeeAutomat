@@ -968,4 +968,56 @@
   <data name="Hub.Shadow.Reason.hub_document" xml:space="preserve"><value>Stattdessen wird ein Hub-Dokument mit derselben Id verwendet</value></data>
   <data name="Hub.Shadow.Reason.local_config_locked" xml:space="preserve"><value>Der Hub hat die lokale Konfiguration gesperrt</value></data>
   <data name="Hub.Link.DirectDenied" xml:space="preserve"><value>Der Hub erlaubt für diesen PC kein direktes Koppeln. Verbinden Sie Home Assistant stattdessen mit dem Hub.</value></data>
+  <data name="Nav.Apps" xml:space="preserve"><value>Programme</value></data>
+  <data name="Apps.Title" xml:space="preserve"><value>Programme</value></data>
+  <data name="Apps.Intro" xml:space="preserve"><value>Verwalte Desktop-Programme, die Home Assistant als einzelnen Schalter mit Live-Status steuert.</value></data>
+  <data name="Apps.New" xml:space="preserve"><value>Programm hinzufügen</value></data>
+  <data name="Apps.Refresh" xml:space="preserve"><value>Aktualisieren</value></data>
+  <data name="Apps.None" xml:space="preserve"><value>Noch keine Programme angelegt. Füge ein Programm hinzu, um es aus Home Assistant zu starten und zu beenden.</value></data>
+  <data name="Apps.Edit" xml:space="preserve"><value>Programm bearbeiten</value></data>
+  <data name="Apps.Delete" xml:space="preserve"><value>Löschen</value></data>
+  <data name="Apps.Delete.Title" xml:space="preserve"><value>Programm löschen</value></data>
+  <data name="Apps.Delete.Confirm" xml:space="preserve"><value>„{0}“ löschen? Frühere Versionen bleiben im Verlauf erhalten.</value></data>
+  <data name="Apps.Running" xml:space="preserve"><value>Läuft</value></data>
+  <data name="Apps.Stopped" xml:space="preserve"><value>Beendet</value></data>
+  <data name="Apps.Switch.Start" xml:space="preserve"><value>Starten</value></data>
+  <data name="Apps.Switch.Stop" xml:space="preserve"><value>Beenden</value></data>
+  <data name="Apps.Enabled" xml:space="preserve"><value>Aktiv</value></data>
+  <data name="Apps.ExposeToHa" xml:space="preserve"><value>An Home Assistant melden</value></data>
+  <data name="Apps.RunAs.User" xml:space="preserve"><value>Benutzersitzung</value></data>
+  <data name="Apps.RunAs.UserElevated" xml:space="preserve"><value>Benutzersitzung (erhöht)</value></data>
+  <data name="Apps.StopMode.GracefulThenKill" xml:space="preserve"><value>Sanft schließen, dann erzwingen</value></data>
+  <data name="Apps.StopMode.Graceful" xml:space="preserve"><value>Nur sanft schließen</value></data>
+  <data name="Apps.StopMode.Kill" xml:space="preserve"><value>Sofort beenden</value></data>
+  <data name="Apps.Dialog.NewTitle" xml:space="preserve"><value>Programm hinzufügen</value></data>
+  <data name="Apps.Dialog.EditTitle" xml:space="preserve"><value>{0} bearbeiten</value></data>
+  <data name="Apps.Field.Id" xml:space="preserve"><value>ID</value></data>
+  <data name="Apps.Field.Id.Help" xml:space="preserve"><value>Kleinbuchstaben, Ziffern und Unterstriche (max. 59 Zeichen). Wird als app_&lt;id&gt; bereitgestellt.</value></data>
+  <data name="Apps.Field.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Apps.Field.Executable" xml:space="preserve"><value>Programmpfad</value></data>
+  <data name="Apps.Field.Executable.Help" xml:space="preserve"><value>Vollständiger Pfad oder Programmname im PATH.</value></data>
+  <data name="Apps.Field.ProcessName" xml:space="preserve"><value>Prozessname (optional)</value></data>
+  <data name="Apps.Field.ProcessName.Help" xml:space="preserve"><value>Optional. Wird sonst automatisch aus dem Dateinamen abgeleitet.</value></data>
+  <data name="Apps.Field.ProcessName.Effective" xml:space="preserve"><value>Effektiver Prozessname: {0}</value></data>
+  <data name="Apps.Field.Args" xml:space="preserve"><value>Argumente</value></data>
+  <data name="Apps.Field.Args.Help" xml:space="preserve"><value>Optional. Ein Argument pro Zeile (ohne Shell übergeben).</value></data>
+  <data name="Apps.Field.WorkingDirectory" xml:space="preserve"><value>Arbeitsverzeichnis</value></data>
+  <data name="Apps.Field.Icon" xml:space="preserve"><value>Symbol</value></data>
+  <data name="Apps.Field.Icon.Help" xml:space="preserve"><value>Optionales mdi:-Symbol (Standard: mdi:application).</value></data>
+  <data name="Apps.Field.Description" xml:space="preserve"><value>Beschreibung</value></data>
+  <data name="Apps.Field.RunAs" xml:space="preserve"><value>Ausführen als</value></data>
+  <data name="Apps.Field.StopMode" xml:space="preserve"><value>Stopp-Modus</value></data>
+  <data name="Apps.Field.StopTimeout" xml:space="preserve"><value>Stopp-Timeout (Sekunden)</value></data>
+  <data name="Apps.Notice.Created" xml:space="preserve"><value>Programm angelegt.</value></data>
+  <data name="Apps.Notice.Updated" xml:space="preserve"><value>Programm gespeichert.</value></data>
+  <data name="Apps.Notice.Deleted" xml:space="preserve"><value>„{0}“ gelöscht.</value></data>
+  <data name="Apps.Notice.Started" xml:space="preserve"><value>„{0}“ gestartet.</value></data>
+  <data name="Apps.Notice.Stopped" xml:space="preserve"><value>„{0}“ beendet.</value></data>
+  <data name="Apps.Error.InvalidId" xml:space="preserve"><value>Die ID muss mit einem Kleinbuchstaben beginnen und darf nur Kleinbuchstaben, Ziffern und Unterstriche enthalten (max. 59 Zeichen).</value></data>
+  <data name="Apps.Error.NameRequired" xml:space="preserve"><value>Ein Name ist erforderlich.</value></data>
+  <data name="Apps.Error.ExecutableRequired" xml:space="preserve"><value>Ein Programmpfad ist erforderlich.</value></data>
+  <data name="Apps.Error.StartFailed" xml:space="preserve"><value>„{0}“ konnte nicht gestartet werden.</value></data>
+  <data name="Apps.Error.StopFailed" xml:space="preserve"><value>„{0}“ konnte nicht beendet werden.</value></data>
+  <data name="Apps.Error.SaveFailed" xml:space="preserve"><value>„{0}“ konnte nicht gespeichert werden.</value></data>
+  <data name="Apps.Error.DeleteFailed" xml:space="preserve"><value>„{0}“ konnte nicht gelöscht werden.</value></data>
 </root>

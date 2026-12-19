@@ -548,6 +548,89 @@ internal sealed class FakeAgentApi : IAgentApi
         return Task.FromResult(new SensorValue(id, Samples.Text(value), Samples.Now));
     }
 
+    public List<AppDocument> Apps { get; } = [];
+
+    public Dictionary<string, bool> AppRunningStates { get; } = new(StringComparer.Ordinal);
+
+    public List<(string Id, bool Running)> AppControls { get; } = [];
+
+    public List<AppDocument> SavedApps { get; } = [];
+
+    public List<string> DeletedApps { get; } = [];
+
+    public ApiException? AppsFailure { get; set; }
+
+    public ApiException? AppSaveFailure { get; set; }
+
+    public ApiException? AppControlFailure { get; set; }
+
+    public Task<AppList> GetAppsAsync(CancellationToken cancellationToken = default)
+    {
+        if (AppsFailure is not null)
+        {
+            return Task.FromException<AppList>(AppsFailure);
+        }
+
+        IReadOnlyList<AppItem> items =
+        [
+            .. Apps
+                .OrderBy(app => app.Id, StringComparer.Ordinal)
+                .Select(app => new AppItem(app, new AppState(app.Id, AppRunningStates.GetValueOrDefault(app.Id), app.GetEffectiveProcessName()))),
+        ];
+        return Task.FromResult(new AppList(items));
+    }
+
+    public Task<AppItem> GetAppAsync(string id, CancellationToken cancellationToken = default)
+    {
+        AppDocument? app = Apps.Find(candidate => string.Equals(candidate.Id, id, StringComparison.Ordinal));
+        return app is null
+            ? Task.FromException<AppItem>(new ApiException(404, Samples.Problem(404, "unknown_app", "There is no managed application with this id.")))
+            : Task.FromResult(new AppItem(app, new AppState(app.Id, AppRunningStates.GetValueOrDefault(app.Id), app.GetEffectiveProcessName())));
+    }
+
+    public Task<AppDocument> PutAppAsync(AppDocument app, CancellationToken cancellationToken = default)
+    {
+        SavedApps.Add(app);
+        if (AppSaveFailure is not null)
+        {
+            return Task.FromException<AppDocument>(AppSaveFailure);
+        }
+
+        int index = Apps.FindIndex(existing => string.Equals(existing.Id, app.Id, StringComparison.Ordinal));
+        int nextRev = index >= 0 ? (Apps[index].Revision ?? 0) + 1 : 1;
+        AppDocument saved = app with { SchemaVersion = DocumentSchema.CurrentVersion, Revision = nextRev, UpdatedAt = Samples.Now, Origin = DocumentOrigins.Local };
+        if (index >= 0)
+        {
+            Apps[index] = saved;
+        }
+        else
+        {
+            Apps.Add(saved);
+        }
+
+        return Task.FromResult(saved);
+    }
+
+    public Task DeleteAppAsync(string id, CancellationToken cancellationToken = default)
+    {
+        DeletedApps.Add(id);
+        Apps.RemoveAll(app => string.Equals(app.Id, id, StringComparison.Ordinal));
+        AppRunningStates.Remove(id);
+        return Task.CompletedTask;
+    }
+
+    public Task<AppControlStarted> ControlAppAsync(string id, bool running, CancellationToken cancellationToken = default)
+    {
+        AppControls.Add((id, running));
+        if (AppControlFailure is not null)
+        {
+            return Task.FromException<AppControlStarted>(AppControlFailure);
+        }
+
+        AppRunningStates[id] = running;
+        return Task.FromResult(new AppControlStarted("run-" + AppControls.Count, id, running));
+    }
+
     public Task<ModeGroupList> GetModeGroupsAsync(CancellationToken cancellationToken = default)
     {
         if (ModeGroupsFailure is not null)

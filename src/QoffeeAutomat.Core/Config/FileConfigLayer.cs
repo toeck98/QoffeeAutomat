@@ -409,6 +409,17 @@ internal sealed class FileConfigLayer : ILocalConfigLayer, IDisposable
                 [new ValidationError("/id", ValidationCodes.Conflict, $"This id is used by the command that the mode group '{shadowedGroup}' provides.")]);
         }
 
+        // The generated command of a managed app (T721) has the id app_<appId>; a stored command must not shadow it.
+        if (descriptor.Kind == ConfigKind.Command
+            && AppNames.TryGetAppId(id, out string shadowedApp)
+            && _entries.ContainsKey(new EntryKey(ConfigKind.App, shadowedApp)))
+        {
+            return Rejected<T>(
+                ChangeStatus.Invalid,
+                null,
+                [new ValidationError("/id", ValidationCodes.Conflict, $"This id is used by the command that the application '{shadowedApp}' provides.")]);
+        }
+
         var key = new EntryKey(descriptor.Kind, id);
         T? existing = _entries.TryGetValue(key, out Entry? entry) ? entry.Document as T : null;
         int storedRevision = existing?.Revision ?? 0;

@@ -1,0 +1,121 @@
+@using QoffeeAutomat.Contracts.Config
+@inherits LocalizedComponentBase
+
+@* Create / edit dialog for a managed application (D-052, T721). *@
+<MudDialog>
+  <DialogContent>
+    @if (_validationMessage is not null)
+    {
+      <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-3" data-testid="app-dialog-error">@_validationMessage</MudAlert>
+    }
+    <ErrorDisplay Error="_saveError" Class="mb-3" />
+
+    <MudTextField T="string"
+                  @bind-Value="_id"
+                  Label="@L["Apps.Field.Id"]"
+                  HelperText="@L["Apps.Field.Id.Help"]"
+                  Disabled="@(_isEdit || _saving)"
+                  Required="true"
+                  Class="mb-3"
+                  data-testid="app-field-id" />
+
+    <MudTextField T="string"
+                  @bind-Value="_name"
+                  Label="@L["Apps.Field.Name"]"
+                  Disabled="@_saving"
+                  Required="true"
+                  Class="mb-3"
+                  data-testid="app-field-name" />
+
+    <MudTextField T="string"
+                  @bind-Value="_executable"
+                  Label="@L["Apps.Field.Executable"]"
+                  HelperText="@L["Apps.Field.Executable.Help"]"
+                  Disabled="@_saving"
+                  Required="true"
+                  Class="mb-3"
+                  data-testid="app-field-executable" />
+
+    <MudTextField T="string"
+                  @bind-Value="_processName"
+                  Label="@L["Apps.Field.ProcessName"]"
+                  HelperText="@ProcessNameHint"
+                  Disabled="@_saving"
+                  Class="mb-3"
+                  data-testid="app-field-process-name" />
+
+    <MudTextField T="string"
+                  @bind-Value="_argsText"
+                  Label="@L["Apps.Field.Args"]"
+                  HelperText="@L["Apps.Field.Args.Help"]"
+                  Lines="3"
+                  Disabled="@_saving"
+                  Class="mb-3"
+                  data-testid="app-field-args" />
+
+    <MudTextField T="string"
+                  @bind-Value="_workingDirectory"
+                  Label="@L["Apps.Field.WorkingDirectory"]"
+                  Disabled="@_saving"
+                  Class="mb-3"
+                  data-testid="app-field-workdir" />
+
+    <MudTextField T="string"
+                  @bind-Value="_icon"
+                  Label="@L["Apps.Field.Icon"]"
+                  HelperText="@L["Apps.Field.Icon.Help"]"
+                  Disabled="@_saving"
+                  Class="mb-3"
+                  data-testid="app-field-icon" />
+
+    <MudTextField T="string"
+                  @bind-Value="_description"
+                  Label="@L["Apps.Field.Description"]"
+                  Disabled="@_saving"
+                  Class="mb-3"
+                  data-testid="app-field-description" />
+
+    <MudSelect T="string"
+               @bind-Value="_runAs"
+               Label="@L["Apps.Field.RunAs"]"
+               Disabled="@_saving"
+               Class="mb-3"
+               data-testid="app-field-runas">
+      <MudSelectItem T="string" Value="@RunAsValues.User">@L["Apps.RunAs.User"]</MudSelectItem>
+      <MudSelectItem T="string" Value="@RunAsValues.UserElevated">@L["Apps.RunAs.UserElevated"]</MudSelectItem>
+    </MudSelect>
+
+    <MudSelect T="string"
+               @bind-Value="_stopMode"
+               Label="@L["Apps.Field.StopMode"]"
+               Disabled="@_saving"
+               Class="mb-3"
+               data-testid="app-field-stopmode">
+      <MudSelectItem T="string" Value="@AppStopModes.GracefulThenKill">@L["Apps.StopMode.GracefulThenKill"]</MudSelectItem>
+      <MudSelectItem T="string" Value="@AppStopModes.Graceful">@L["Apps.StopMode.Graceful"]</MudSelectItem>
+      <MudSelectItem T="string" Value="@AppStopModes.Kill">@L["Apps.StopMode.Kill"]</MudSelectItem>
+    </MudSelect>
+
+    <MudNumericField T="int"
+                     @bind-Value="_stopTimeoutSeconds"
+                     Label="@L["Apps.Field.StopTimeout"]"
+                     Min="@AppNames.MinStopTimeoutSeconds"
+                     Max="@AppNames.MaxStopTimeoutSeconds"
+                     Disabled="@_saving"
+                     Class="mb-3"
+                     data-testid="app-field-timeout" />
+
+    <div class="d-flex flex-wrap gap-6 mt-2">
+      <MudSwitch T="bool" @bind-Value="_enabled" Color="Color.Primary" Disabled="@_saving" Label="@L["Apps.Enabled"]" data-testid="app-field-enabled" />
+      <MudSwitch T="bool" @bind-Value="_exposeToHa" Color="Color.Info" Disabled="@_saving" Label="@L["Apps.ExposeToHa"]" data-testid="app-field-expose" />
+    </div>
+  </DialogContent>
+  <DialogActions>
+    <MudButton OnClick="Cancel" Disabled="@_saving">@L["Common.Cancel"]</MudButton>
+    <MudButton Color="Color.Primary"
+               Variant="Variant.Filled"
+               Disabled="@_saving"
+               OnClick="SaveAsync"
+               data-testid="app-dialog-save">@L["Common.Save"]</MudButton>
+  </DialogActions>
+</MudDialog>

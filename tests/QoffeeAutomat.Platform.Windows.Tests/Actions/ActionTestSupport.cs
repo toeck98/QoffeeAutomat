@@ -187,4 +187,32 @@ internal sealed class FakeProcessControl : IProcessControl
         Ended.Add(processId);
         return Task.FromResult<string?>(null);
     }
+
+    public Task<ProcessStopOutcome> StopAsync(IReadOnlyList<int> processIds, string stopMode, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        int graceful = 0;
+        int killed = 0;
+        int remaining = 0;
+        string? error = null;
+        foreach (int id in processIds)
+        {
+            if (Stubborn.TryGetValue(id, out string? reason))
+            {
+                remaining++;
+                error ??= reason;
+            }
+            else if (stopMode == "kill")
+            {
+                Ended.Add(id);
+                killed++;
+            }
+            else
+            {
+                Ended.Add(id);
+                graceful++;
+            }
+        }
+
+        return Task.FromResult(new ProcessStopOutcome(processIds.Count, graceful, killed, remaining, error));
+    }
 }

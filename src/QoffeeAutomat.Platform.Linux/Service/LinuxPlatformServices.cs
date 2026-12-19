@@ -77,6 +77,8 @@ public static class LinuxPlatformServices
             agentIdFile(provider),
             provider.GetRequiredService<ILinuxSystemSources>(),
             provider.GetRequiredService<LinuxBootTime>()));
+        services.RemoveAll<Core.Metrics.Custom.IProcessNameSource>();
+        services.AddSingleton<Core.Metrics.Custom.IProcessNameSource, Core.Metrics.Custom.SystemProcessNameSource>();
 
         // The session as logind knows it, and the session helper of the user (T803): the bridge connects to the Unix domain socket of the
         // helper, runs the commands of runAs: user there (processes, bash scripts, desktop actions) and takes the desktop metrics from it.

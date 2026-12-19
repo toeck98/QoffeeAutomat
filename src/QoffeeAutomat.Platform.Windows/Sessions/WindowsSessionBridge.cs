@@ -333,7 +333,46 @@ public sealed class UserContextBuiltinActions : IBuiltinActionProvider
             return await LogoffAsync(name, variables, descriptor.Title, cancellationToken).ConfigureAwait(false);
         }
 
+        if (string.Equals(name, WindowsActionNames.ProcessStop, StringComparison.Ordinal))
+        {
+            return await ProcessStopAsync(name, variables, cancellationToken).ConfigureAwait(false);
+        }
+
         return await _bridge.RunBuiltinAsync(name, variables, DefaultTimeout, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// <c>process.stop</c> (D-052, T721): runs in the user's SessionHost first so GUI windows receive <c>CloseMainWindow</c>;
+    /// falls back to the service if no session is connected or if any process remains (for example an elevated process that the
+    /// standard user token cannot terminate).
+    /// </summary>
+    private async ValueTask<ExecutionResult> ProcessStopAsync(
+        string name,
+        IReadOnlyDictionary<string, object> variables,
+        CancellationToken cancellationToken)
+    {
+        if (!_bridge.IsReady)
+        {
+            return await WindowsProcessStop.ExecuteAsync(variables, cancellationToken).ConfigureAwait(false);
+        }
+
+        ExecutionResult sessionResult = await _bridge.RunBuiltinAsync(name, variables, DefaultTimeout, cancellationToken).ConfigureAwait(false);
+        if (sessionResult.ErrorCode == ErrorCodes.NoSession)
+        {
+            return await WindowsProcessStop.ExecuteAsync(variables, cancellationToken).ConfigureAwait(false);
+        }
+
+        string stopMode = BuiltinActionVariables.GetString(variables, ProcessStopSpec.StopMode) ?? AppStopModes.GracefulThenKill;
+        if (!sessionResult.Succeeded && stopMode != AppStopModes.Graceful)
+        {
+            ExecutionResult fallback = await WindowsProcessStop.ExecuteAsync(variables, cancellationToken).ConfigureAwait(false);
+            if (fallback.Succeeded)
+            {
+                return fallback;
+            }
+        }
+
+        return sessionResult;
     }
 
     /// <summary>

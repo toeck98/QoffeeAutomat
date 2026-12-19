@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Contracts.Link;
+using QoffeeAutomat.Core.Apps;
 using QoffeeAutomat.Core.Commands.Conditions;
 using QoffeeAutomat.Core.Config.HubLayer;
 using QoffeeAutomat.Core.Events;
@@ -58,6 +59,7 @@ public sealed class CommandEngine : IAsyncDisposable
     private readonly IAgentPause? _pause;
     private readonly ISessionBridge? _session;
     private readonly INamedSecretStore? _secrets;
+    private readonly IAppController? _apps;
     private readonly ConcurrentDictionary<string, CommandSlot> _slots = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, ActiveRun> _runs = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _shutdown = new();
@@ -74,6 +76,7 @@ public sealed class CommandEngine : IAsyncDisposable
     /// <param name="pause">The global pause flag; null means the agent is never paused.</param>
     /// <param name="session">The session bridge, for the session condition of commands; null means nobody is ever logged in.</param>
     /// <param name="secrets">The named secrets that commands may list; null makes a command that lists one fail with <c>internal</c>.</param>
+    /// <param name="apps">The app controller for generated <c>app_&lt;id&gt;</c> switch commands (D-052, T721); null makes them fail with <c>internal</c>.</param>
     public CommandEngine(
         CommandRegistry registry,
         IEnumerable<IActionHandler> handlers,
@@ -84,7 +87,8 @@ public sealed class CommandEngine : IAsyncDisposable
         CommandEngineOptions? options = null,
         IAgentPause? pause = null,
         ISessionBridge? session = null,
-        INamedSecretStore? secrets = null)
+        INamedSecretStore? secrets = null,
+        IAppController? apps = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(handlers);
@@ -103,6 +107,7 @@ public sealed class CommandEngine : IAsyncDisposable
         _pause = pause;
         _session = session;
         _secrets = secrets;
+        _apps = apps;
 
         foreach (IActionHandler handler in handlers)
         {
@@ -652,6 +657,11 @@ public sealed class CommandEngine : IAsyncDisposable
             return RunMaintenance(run);
         }
 
+        if (_registry.IsAppCommand(run.Command))
+        {
+            return await RunAppAsync(run, secrets, cancellationToken);
+        }
+
         CommandAction action = run.Command.Action;
         if (action is SequenceAction sequence)
         {
@@ -683,6 +693,23 @@ public sealed class CommandEngine : IAsyncDisposable
         bool enable = run.Variables.TryGetValue(SystemCommands.MaintenanceVariable, out object? value) && value is true;
         _pause.SetPaused(enable);
         return new ExecutionResult(0, enable ? "Maintenance mode is on." : "Maintenance mode is off.", string.Empty);
+    }
+
+    /// <summary>Starts or stops a managed application via <see cref="IAppController"/> (D-052, T721).</summary>
+    private async ValueTask<ExecutionResult> RunAppAsync(ActiveRun run, ResolvedSecrets secrets, CancellationToken cancellationToken)
+    {
+        if (_apps is null)
+        {
+            return ExecutionResult.Failure(ErrorCodes.Internal, "This agent has no managed application controller.");
+        }
+
+        if (!AppNames.TryGetAppId(run.Command.Id, out string appId))
+        {
+            return ExecutionResult.Failure(ErrorCodes.Internal, $"Invalid generated app command id '{run.Command.Id}'.");
+        }
+
+        bool running = run.Variables.TryGetValue(AppNames.Variable, out object? value) && value is true;
+        return await _apps.SetRunningAsync(appId, running, BuildContext(run, secrets), cancellationToken);
     }
 
     private ActionContext BuildContext(ActiveRun run, ResolvedSecrets secrets)

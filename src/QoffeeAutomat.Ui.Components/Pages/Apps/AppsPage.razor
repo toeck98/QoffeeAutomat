@@ -1,0 +1,140 @@
+@page "/apps"
+@using QoffeeAutomat.Contracts.Api
+@using QoffeeAutomat.Contracts.Config
+@inherits LocalizedComponentBase
+
+@* Managed applications (PLAN.md S06, D-052, T721): each app becomes a Home Assistant switch (app_<id>) with live running state (app.<id>.running). *@
+<div class="qa-card-header">
+  <MudText Typo="Typo.h4" GutterBottom="true">@L["Apps.Title"]</MudText>
+  <span class="qa-row-actions">
+    <MudButton Variant="Variant.Outlined"
+               StartIcon="@Icons.Material.Filled.Refresh"
+               Disabled="@_loading"
+               OnClick="ReloadAsync"
+               data-testid="apps-refresh">@L["Apps.Refresh"]</MudButton>
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.Add"
+               OnClick="CreateAsync"
+               data-testid="app-new">@L["Apps.New"]</MudButton>
+  </span>
+</div>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">@L["Apps.Intro"]</MudText>
+
+<ErrorDisplay Error="_listError" OnRetry="ReloadAsync" Class="mb-4" />
+@if (_actionError is not null)
+{
+  <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-2" data-testid="app-action-failed">@_actionFailure</MudAlert>
+  <ErrorDisplay Error="_actionError" Class="mb-4" />
+}
+@if (_notice is not null)
+{
+  <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Class="mb-4" data-testid="app-notice">@_notice</MudAlert>
+}
+
+@if (_loading)
+{
+  <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@L["Common.Loading"]" />
+}
+else if (_apps.Count == 0)
+{
+  if (_listError is null)
+  {
+    <MudPaper Class="pa-4 qa-card" Elevation="1">
+      <MudText Color="Color.Secondary" data-testid="apps-none">@L["Apps.None"]</MudText>
+    </MudPaper>
+  }
+}
+else
+{
+  <div data-testid="apps-list">
+    @foreach (AppItem item in _apps)
+    {
+      AppDocument app = item.App;
+      AppState state = item.State;
+      bool busy = IsBusy(app);
+      <MudPaper @key="app.Id"
+                Class="pa-4 mb-4 qa-card"
+                Elevation="1"
+                data-testid="@($"app-card-{app.Id}")"
+                data-running="@(state.Running ? "true" : "false")"
+                data-enabled="@(app.Enabled ? "true" : "false")"
+                data-exposed="@(app.ExposeToHa ? "true" : "false")">
+        <div class="qa-card-header">
+          <div>
+            <div class="qa-command-name">@app.Name</div>
+            <div class="qa-muted"><code>@app.Id</code> · <code>@state.EffectiveProcessName</code></div>
+            <div class="qa-muted"><code>@app.Executable</code></div>
+            @if (!string.IsNullOrWhiteSpace(app.Description))
+            {
+              <div class="qa-muted">@app.Description</div>
+            }
+          </div>
+          <span class="qa-row-actions">
+            <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                           Size="Size.Small"
+                           Disabled="@busy"
+                           OnClick="@(() => EditAsync(app))"
+                           aria-label="@Aria(L["Apps.Edit"], app)"
+                           title="@L["Apps.Edit"]"
+                           data-testid="@($"edit-app-{app.Id}")" />
+            <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                           Size="Size.Small"
+                           Color="Color.Error"
+                           Disabled="@busy"
+                           OnClick="@(() => DeleteAsync(app))"
+                           aria-label="@Aria(L["Apps.Delete"], app)"
+                           title="@L["Apps.Delete"]"
+                           data-testid="@($"delete-app-{app.Id}")" />
+          </span>
+        </div>
+
+        <div class="qa-chip-row mb-3 mt-2">
+          <MudChip T="string"
+                   Size="Size.Small"
+                   Variant="Variant.Filled"
+                   Color="@(state.Running ? Color.Success : Color.Default)"
+                   data-testid="@($"app-status-{app.Id}")">
+            @(state.Running ? L["Apps.Running"] : L["Apps.Stopped"])
+          </MudChip>
+          <MudChip T="string"
+                   Size="Size.Small"
+                   Variant="Variant.Outlined"
+                   Color="Color.Default">
+            @RunAsLabel(app.RunAs)
+          </MudChip>
+          <MudChip T="string"
+                   Size="Size.Small"
+                   Variant="Variant.Outlined"
+                   Color="Color.Default">
+            @StopModeLabel(app.StopMode)
+          </MudChip>
+        </div>
+
+        <div class="d-flex flex-wrap align-center gap-6">
+          <MudSwitch T="bool"
+                     Value="@state.Running"
+                     ValueChanged="@(value => ToggleRunningAsync(app, value))"
+                     Color="Color.Success"
+                     Disabled="@(busy || !app.Enabled)"
+                     Label="@(state.Running ? L["Apps.Switch.Stop"] : L["Apps.Switch.Start"])"
+                     data-testid="@($"toggle-run-{app.Id}")" />
+          <MudSwitch T="bool"
+                     Value="@app.Enabled"
+                     ValueChanged="@(value => SetEnabledAsync(app, value))"
+                     Color="Color.Primary"
+                     Disabled="@busy"
+                     Label="@L["Apps.Enabled"]"
+                     data-testid="@($"toggle-enabled-{app.Id}")" />
+          <MudSwitch T="bool"
+                     Value="@app.ExposeToHa"
+                     ValueChanged="@(value => SetExposeToHaAsync(app, value))"
+                     Color="Color.Info"
+                     Disabled="@busy"
+                     Label="@L["Apps.ExposeToHa"]"
+                     data-testid="@($"toggle-expose-{app.Id}")" />
+        </div>
+      </MudPaper>
+    }
+  </div>
+}

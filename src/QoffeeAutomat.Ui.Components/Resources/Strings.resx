@@ -968,4 +968,56 @@
   <data name="Hub.Shadow.Reason.hub_document" xml:space="preserve"><value>A hub document with the same id is used instead</value></data>
   <data name="Hub.Shadow.Reason.local_config_locked" xml:space="preserve"><value>The hub locked the local configuration</value></data>
   <data name="Hub.Link.DirectDenied" xml:space="preserve"><value>The hub does not allow direct pairing for this PC. Connect Home Assistant to the hub instead.</value></data>
+  <data name="Nav.Apps" xml:space="preserve"><value>Apps</value></data>
+  <data name="Apps.Title" xml:space="preserve"><value>Apps</value></data>
+  <data name="Apps.Intro" xml:space="preserve"><value>Manage desktop applications that Home Assistant controls as a single switch with live running status.</value></data>
+  <data name="Apps.New" xml:space="preserve"><value>Add app</value></data>
+  <data name="Apps.Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Apps.None" xml:space="preserve"><value>No apps configured yet. Add an application to start and stop it from Home Assistant.</value></data>
+  <data name="Apps.Edit" xml:space="preserve"><value>Edit app</value></data>
+  <data name="Apps.Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Apps.Delete.Title" xml:space="preserve"><value>Delete app</value></data>
+  <data name="Apps.Delete.Confirm" xml:space="preserve"><value>Delete "{0}"? Its earlier revisions are kept in history.</value></data>
+  <data name="Apps.Running" xml:space="preserve"><value>Running</value></data>
+  <data name="Apps.Stopped" xml:space="preserve"><value>Stopped</value></data>
+  <data name="Apps.Switch.Start" xml:space="preserve"><value>Start</value></data>
+  <data name="Apps.Switch.Stop" xml:space="preserve"><value>Stop</value></data>
+  <data name="Apps.Enabled" xml:space="preserve"><value>Enabled</value></data>
+  <data name="Apps.ExposeToHa" xml:space="preserve"><value>Expose to Home Assistant</value></data>
+  <data name="Apps.RunAs.User" xml:space="preserve"><value>User session</value></data>
+  <data name="Apps.RunAs.UserElevated" xml:space="preserve"><value>User session (elevated)</value></data>
+  <data name="Apps.StopMode.GracefulThenKill" xml:space="preserve"><value>Close gracefully, then kill</value></data>
+  <data name="Apps.StopMode.Graceful" xml:space="preserve"><value>Close gracefully only</value></data>
+  <data name="Apps.StopMode.Kill" xml:space="preserve"><value>Force kill</value></data>
+  <data name="Apps.Dialog.NewTitle" xml:space="preserve"><value>Add app</value></data>
+  <data name="Apps.Dialog.EditTitle" xml:space="preserve"><value>Edit {0}</value></data>
+  <data name="Apps.Field.Id" xml:space="preserve"><value>ID</value></data>
+  <data name="Apps.Field.Id.Help" xml:space="preserve"><value>Lowercase letters, digits and underscores (max 59 characters). Exposed as app_&lt;id&gt;.</value></data>
+  <data name="Apps.Field.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Apps.Field.Executable" xml:space="preserve"><value>Executable path</value></data>
+  <data name="Apps.Field.Executable.Help" xml:space="preserve"><value>Full path or binary name on PATH.</value></data>
+  <data name="Apps.Field.ProcessName" xml:space="preserve"><value>Process name override</value></data>
+  <data name="Apps.Field.ProcessName.Help" xml:space="preserve"><value>Optional. Derived from the executable filename if left empty.</value></data>
+  <data name="Apps.Field.ProcessName.Effective" xml:space="preserve"><value>Effective process name: {0}</value></data>
+  <data name="Apps.Field.Args" xml:space="preserve"><value>Arguments</value></data>
+  <data name="Apps.Field.Args.Help" xml:space="preserve"><value>Optional. One argument per line (passed without a shell).</value></data>
+  <data name="Apps.Field.WorkingDirectory" xml:space="preserve"><value>Working directory</value></data>
+  <data name="Apps.Field.Icon" xml:space="preserve"><value>Icon</value></data>
+  <data name="Apps.Field.Icon.Help" xml:space="preserve"><value>Optional mdi: icon (defaults to mdi:application).</value></data>
+  <data name="Apps.Field.Description" xml:space="preserve"><value>Description</value></data>
+  <data name="Apps.Field.RunAs" xml:space="preserve"><value>Run as</value></data>
+  <data name="Apps.Field.StopMode" xml:space="preserve"><value>Stop mode</value></data>
+  <data name="Apps.Field.StopTimeout" xml:space="preserve"><value>Stop timeout (seconds)</value></data>
+  <data name="Apps.Notice.Created" xml:space="preserve"><value>App created.</value></data>
+  <data name="Apps.Notice.Updated" xml:space="preserve"><value>App saved.</value></data>
+  <data name="Apps.Notice.Deleted" xml:space="preserve"><value>Deleted "{0}".</value></data>
+  <data name="Apps.Notice.Started" xml:space="preserve"><value>Started "{0}".</value></data>
+  <data name="Apps.Notice.Stopped" xml:space="preserve"><value>Stopped "{0}".</value></data>
+  <data name="Apps.Error.InvalidId" xml:space="preserve"><value>ID must start with a lowercase letter and contain only lowercase letters, digits and underscores (max 59 characters).</value></data>
+  <data name="Apps.Error.NameRequired" xml:space="preserve"><value>Name is required.</value></data>
+  <data name="Apps.Error.ExecutableRequired" xml:space="preserve"><value>Executable path is required.</value></data>
+  <data name="Apps.Error.StartFailed" xml:space="preserve"><value>Could not start "{0}".</value></data>
+  <data name="Apps.Error.StopFailed" xml:space="preserve"><value>Could not stop "{0}".</value></data>
+  <data name="Apps.Error.SaveFailed" xml:space="preserve"><value>Could not save "{0}".</value></data>
+  <data name="Apps.Error.DeleteFailed" xml:space="preserve"><value>Could not delete "{0}".</value></data>
 </root>

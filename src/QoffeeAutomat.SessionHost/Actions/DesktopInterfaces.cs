@@ -52,6 +52,23 @@ public interface IAudioEndpoint
     bool TrySetMute(bool muted);
 }
 
+/// <summary>Outcome of stopping processes matching a name (<c>process.stop</c>, D-052, T721).</summary>
+/// <param name="Matched">How many matching processes were found.</param>
+/// <param name="Graceful">How many exited after the graceful close request.</param>
+/// <param name="Killed">How many were forcibly terminated.</param>
+/// <param name="Remaining">How many could not be stopped before the action returned.</param>
+/// <param name="Error">Optional first error encountered while stopping.</param>
+public sealed record ProcessStopOutcome(
+    int Matched,
+    int Graceful,
+    int Killed,
+    int Remaining,
+    string? Error = null)
+{
+    /// <summary>Total number of processes that were stopped.</summary>
+    public int Stopped => Graceful + Killed;
+}
+
 /// <summary>Finds and ends the processes of this session; the seam in front of <c>System.Diagnostics.Process</c>.</summary>
 public interface IProcessControl
 {
@@ -68,4 +85,12 @@ public interface IProcessControl
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>Null when the process is gone, otherwise why it could not be ended.</returns>
     Task<string?> KillTreeAsync(int processId, CancellationToken cancellationToken);
+
+    /// <summary>Stops the given processes according to <paramref name="stopMode"/> and <paramref name="timeout"/>.</summary>
+    /// <param name="processIds">The process ids to stop.</param>
+    /// <param name="stopMode">One of <c>graceful_then_kill</c>, <c>graceful</c>, or <c>kill</c>.</param>
+    /// <param name="timeout">How long to wait for graceful exit.</param>
+    /// <param name="cancellationToken">Cancels waiting.</param>
+    /// <returns>The structured stop outcome.</returns>
+    Task<ProcessStopOutcome> StopAsync(IReadOnlyList<int> processIds, string stopMode, TimeSpan timeout, CancellationToken cancellationToken);
 }
