@@ -33,6 +33,15 @@ internal sealed class FakeBrowserInterop : IBrowserInterop
         return ValueTask.CompletedTask;
     }
 
+    /// <summary>The values of <c>data-theme</c> that were applied to the page, in order (<c>null</c> = attribute removed).</summary>
+    public List<string?> AppliedThemes { get; } = [];
+
+    public ValueTask ApplyThemeAsync(string? dataTheme)
+    {
+        AppliedThemes.Add(dataTheme);
+        return ValueTask.CompletedTask;
+    }
+
     /// <summary>The texts that were copied to the clipboard.</summary>
     public List<string> Copied { get; } = [];
 

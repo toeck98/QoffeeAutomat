@@ -140,7 +140,27 @@ public static class HubUiHosting
 
         UseApplicationDirectoryWhenNeeded(app.Environment);
         app.UseBlazorFrameworkFiles();
-        app.UseStaticFiles(new StaticFileOptions { OnPrepareResponse = context => Harden(context.Context.Response, framed: false) });
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            OnPrepareResponse = context =>
+            {
+                RevalidateStaticFile(context.Context.Response);
+                Harden(context.Context.Response, framed: false);
+            },
+        });
+    }
+
+    /// <summary>
+    /// Static files are not fingerprinted (<c>_content/MudBlazor/MudBlazor.min.js</c>, <c>css/app.css</c>), so a browser must ask again
+    /// before it reuses one: <c>no-cache</c> makes it revalidate with the ETag (a quick 304 when nothing changed) and never run a script
+    /// of an older version after an update. A file that sets its own <c>Cache-Control</c> keeps it.
+    /// </summary>
+    private static void RevalidateStaticFile(HttpResponse response)
+    {
+        if (string.IsNullOrEmpty(response.Headers.CacheControl))
+        {
+            response.Headers.CacheControl = "no-cache";
+        }
     }
 
     /// <summary>Maps the fallback that answers client routes with <c>index.html</c> (single-page app).</summary>

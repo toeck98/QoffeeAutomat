@@ -17,13 +17,42 @@ body {
   color: #17424f;
 }
 
+/* Theme (T722). The app sets data-theme="light" or "dark" on <html> when the user picks one (System removes it). An explicit
+   choice wins over the setting of the OS; before the app has started (and for System) the OS setting decides, so a dark OS does
+   not flash white. color-scheme also colours the scrollbars and the form controls of the browser. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="light"],
+:root[data-theme="light"] body {
+  background: #ffffff;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"],
+:root[data-theme="dark"] body {
+  background: #1a1a27;
+}
+
+:root[data-theme="dark"] .app-loading {
+  color: #f2a65a;
+}
+
 @media (prefers-color-scheme: dark) {
-  html,
-  body {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+  }
+
+  :root:not([data-theme="light"]),
+  :root:not([data-theme="light"]) body {
     background: #1a1a27;
   }
 
-  .app-loading {
+  :root:not([data-theme="light"]) .app-loading {
     color: #f2a65a;
   }
 }

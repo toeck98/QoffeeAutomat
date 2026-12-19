@@ -55,6 +55,13 @@ public sealed class JsBrowserInterop : IBrowserInterop, IAsyncDisposable
     }
 
     /// <inheritdoc />
+    public async ValueTask ApplyThemeAsync(string? dataTheme)
+    {
+        IJSObjectReference module = await GetModuleAsync();
+        await module.InvokeVoidAsync("applyTheme", dataTheme);
+    }
+
+    /// <inheritdoc />
     public async ValueTask<bool> CopyTextAsync(string text)
     {
         ArgumentNullException.ThrowIfNull(text);

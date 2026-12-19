@@ -66,6 +66,21 @@ public sealed class UiHostingTests : IDisposable
         Assert.NotEqual("text/html", response.Content.Headers.ContentType?.MediaType);
     }
 
+    [Theory]
+    [InlineData("/css/app.css")]
+    [InlineData("/_content/MudBlazor/MudBlazor.min.js")]
+    [InlineData("/_content/QoffeeAutomat.Ui.Components/qoffeeautomat.js")]
+    public async Task Static_files_are_revalidated_so_that_an_update_never_runs_stale_scripts(string path)
+    {
+        await using var agent = new TestAgent(_data.Path);
+        using HttpClient client = agent.CreateApiClient();
+
+        using HttpResponseMessage response = await TestAgent.SendAsync(client, HttpMethod.Get, path);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoCache);
+    }
+
     [Fact]
     public async Task A_missing_file_is_a_404_and_not_the_app_page()
     {

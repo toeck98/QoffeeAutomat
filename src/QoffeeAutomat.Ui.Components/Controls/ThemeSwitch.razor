@@ -1,0 +1,53 @@
+@inherits LocalizedComponentBase
+@inject IBrowserInterop Browser
+@inject ThemeState Theme
+
+<MudStack Row="true" Spacing="0" role="group" aria-label="@L["Nav.Theme"]">
+  @foreach (ThemePreference preference in Options)
+  {
+    ThemePreference choice = preference;
+    string value = ThemeState.ToStorageValue(choice);
+    <MudButton Size="Size.Small"
+               Color="@(OnAppBar ? Color.Inherit : Color.Default)"
+               Variant="@(Theme.Preference == choice ? Variant.Outlined : Variant.Text)"
+               OnClick="@(() => SelectAsync(choice))"
+               aria-pressed="@(Theme.Preference == choice ? "true" : "false")"
+               data-theme-option="@value">@L["Theme." + choice]</MudButton>
+  }
+</MudStack>
+
+@code {
+  /// <summary>The key under which the chosen theme is remembered in the browser.</summary>
+  public const string StorageKey = ThemeState.StorageKey;
+
+  private static readonly ThemePreference[] Options = [ThemePreference.System, ThemePreference.Light, ThemePreference.Dark];
+
+  /// <summary>True when the switch sits on the coloured app bar (inherits its text colour).</summary>
+  [Parameter]
+  public bool OnAppBar { get; set; }
+
+  protected override void OnInitialized()
+  {
+    Theme.Changed += OnThemeChanged;
+  }
+
+  protected override ValueTask OnDisposeAsync()
+  {
+    Theme.Changed -= OnThemeChanged;
+    return ValueTask.CompletedTask;
+  }
+
+  private async Task SelectAsync(ThemePreference preference)
+  {
+    Theme.SetPreference(preference);
+    await Browser.SetStoredAsync(StorageKey, ThemeState.ToStorageValue(preference));
+  }
+
+  private void OnThemeChanged(object? sender, EventArgs e)
+  {
+    if (!IsDisposed)
+    {
+      _ = InvokeAsync(StateHasChanged);
+    }
+  }
+}

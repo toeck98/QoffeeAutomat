@@ -27,6 +27,14 @@ public interface IBrowserInterop
     /// <returns>A task that completes when the value is written.</returns>
     ValueTask SetStoredAsync(string key, string value);
 
+    /// <summary>
+    /// Sets <c>data-theme</c> and the CSS <c>color-scheme</c> on the root element of the page, so that the page background, the scrollbars and
+    /// the form controls of the browser match the active theme (PLAN.md T722).
+    /// </summary>
+    /// <param name="dataTheme"><c>light</c> or <c>dark</c> for an explicit choice; <c>null</c> removes the attribute and lets the system decide.</param>
+    /// <returns>A task that completes when the page is updated.</returns>
+    ValueTask ApplyThemeAsync(string? dataTheme);
+
     /// <summary>Puts a text on the clipboard.</summary>
     /// <param name="text">The text.</param>
     /// <returns>True when the text was copied; false when the browser refused.</returns>
