@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.5.0](https://github.com/toeck98/QoffeeAutomat/compare/v0.4.0...v0.5.0) (2026-12-19)
+
+
+### Features
+
+* **agent:** expose audio and keep-awake controls without duplicate sensors (T719) ([#161](https://github.com/toeck98/QoffeeAutomat/issues/161)) ([60e5ad9](https://github.com/toeck98/QoffeeAutomat/commit/60e5ad9c51b3840c2bccd2256845f20869afae4f))
+* **core:** add managed apps with start/stop switch in Home Assistant (T721) ([#160](https://github.com/toeck98/QoffeeAutomat/issues/160)) ([1813a2f](https://github.com/toeck98/QoffeeAutomat/commit/1813a2f2094ba7fc178ffc69793c6e9794a22932))
+* **core:** enforce PC-side opt-in for privacy metrics (T718) ([#159](https://github.com/toeck98/QoffeeAutomat/issues/159)) ([ea7d443](https://github.com/toeck98/QoffeeAutomat/commit/ea7d44305d366b36ee2dabf69791120e6e114387))
+* **integration:** add central command launcher select entity (T720) ([#158](https://github.com/toeck98/QoffeeAutomat/issues/158)) ([5fc0e3b](https://github.com/toeck98/QoffeeAutomat/commit/5fc0e3b2538a70b8ae771e91a4814cc836929a80))
+
+
+### Bug Fixes
+
+* **core:** avoid transient zero-byte reads in ConfigWatcherTests ([#156](https://github.com/toeck98/QoffeeAutomat/issues/156)) ([fc386b1](https://github.com/toeck98/QoffeeAutomat/commit/fc386b19e0f5a389a6f1d9502ac96de7751c3155))
+
 ## [0.4.0](https://github.com/toeck98/QoffeeAutomat/compare/v0.3.0...v0.4.0) (2026-12-19)
 
 
