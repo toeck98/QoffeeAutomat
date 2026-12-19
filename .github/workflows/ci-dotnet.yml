@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       dotnet: ${{ steps.filter.outputs.dotnet }}
+      windows_packaging: ${{ steps.filter.outputs.windows_packaging }}
+      linux_packaging: ${{ steps.filter.outputs.linux_packaging }}
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,6 +44,8 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
           HEAD_SHA: ${{ github.sha }}
           PATTERN: '^(src/|tests/|protocol/|packaging/|assets/brand/|LICENSE$|Directory\.Build\.props|Directory\.Packages\.props|global\.json|QoffeeAutomat\.slnx|\.editorconfig|\.gitattributes|\.github/workflows/ci-dotnet\.yml)'
+          WIN_PKG_PATTERN: '^(packaging/windows/|assets/brand/|LICENSE$|Directory\.Build\.props|Directory\.Packages\.props|global\.json|\.github/workflows/ci-dotnet\.yml)'
+          LINUX_PKG_PATTERN: '^(packaging/linux/|LICENSE$|Directory\.Build\.props|Directory\.Packages\.props|global\.json|\.github/workflows/ci-dotnet\.yml)'
         run: |
           set -euo pipefail
           base=""
@@ -52,7 +56,11 @@ jobs:
           if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
             || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
             echo "No usable base commit: run everything."
-            echo "dotnet=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "dotnet=true"
+              echo "windows_packaging=true"
+              echo "linux_packaging=true"
+            } >> "$GITHUB_OUTPUT"
             exit 0
           fi
           changed="$(git diff --name-only "$base" "$HEAD_SHA")"
@@ -63,14 +71,24 @@ jobs:
           else
             echo "dotnet=false" >> "$GITHUB_OUTPUT"
           fi
+          if printf '%s\n' "$changed" | grep -Eq "$WIN_PKG_PATTERN"; then
+            echo "windows_packaging=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "windows_packaging=false" >> "$GITHUB_OUTPUT"
+          fi
+          if printf '%s\n' "$changed" | grep -Eq "$LINUX_PKG_PATTERN"; then
+            echo "linux_packaging=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "linux_packaging=false" >> "$GITHUB_OUTPUT"
+          fi
 
   build:
     name: build (${{ matrix.os }})
     needs: changes
     if: needs.changes.outputs.dotnet == 'true'
-    # Heavy Linux builds run on the local Proxmox runner for pushes, manual runs and same-repo PRs;
-    # fork PRs and Windows builds stay on GitHub-hosted runners.
-    runs-on: ${{ matrix.os == 'ubuntu-latest' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "linux", "x64", "proxmox"]') || matrix.os }}
+    # Run PR and push builds on GitHub-hosted runners in parallel so they never queue behind
+    # heavy packaging/benchmark jobs on the single local Proxmox runner.
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -100,9 +118,9 @@ jobs:
       - name: Build with warnings as errors
         run: dotnet build --no-restore --configuration Release -warnaserror
       - name: Test with coverage
+        if: matrix.os == 'ubuntu-latest'
         # The browser smoke test (Category=E2E) needs the published agent and Chromium; the ui-e2e job runs it.
-        # Hang timeout is 360s because QoffeeAutomat.Hub.Tests disables parallelization and MetricLoadTests
-        # simulates 2 hours (162k samples / 1,560 SQLite commits) under Coverlet on windows-latest.
+        # Coverage is collected on ubuntu-latest only to keep windows-latest fast (Coverlet roughly doubles Windows runtime).
         run: >-
           dotnet test --no-build --configuration Release
           -p:ExcludeE2E=true
@@ -110,8 +128,16 @@ jobs:
           --collect:"XPlat Code Coverage"
           --results-directory TestResults
           --logger "trx;LogFileName=test-results.trx"
+      - name: Test
+        if: matrix.os != 'ubuntu-latest'
+        run: >-
+          dotnet test --no-build --configuration Release
+          -p:ExcludeE2E=true
+          --blame-hang-timeout 360s
+          --results-directory TestResults
+          --logger "trx;LogFileName=test-results.trx"
       - name: Coverage summary
-        if: always()
+        if: always() && matrix.os == 'ubuntu-latest'
         shell: bash
         run: |
           {
@@ -226,7 +252,7 @@ jobs:
     # uninstall with /PURGEDATA (packaging/windows/test-installer.ps1). The arm64 package is built but cannot run here.
     name: installer (${{ matrix.arch }})
     needs: changes
-    if: needs.changes.outputs.dotnet == 'true'
+    if: needs.changes.outputs.dotnet == 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.windows_packaging == 'true')
     runs-on: windows-latest
     timeout-minutes: 45
     strategy:
@@ -308,7 +334,7 @@ jobs:
     # The scripts are checked with shellcheck. The packages are tested in the job linux-package-test.
     name: linux package (${{ matrix.arch }})
     needs: changes
-    if: needs.changes.outputs.dotnet == 'true'
+    if: needs.changes.outputs.dotnet == 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.linux_packaging == 'true')
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "linux", "x64", "proxmox"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
@@ -363,7 +389,7 @@ jobs:
     # (packaging/linux/test-packages.sh). The arm64 packages are built but cannot run on the x64 runner.
     name: linux package test (${{ matrix.image }})
     needs: [changes, linux-package]
-    if: needs.changes.outputs.dotnet == 'true'
+    if: needs.changes.outputs.dotnet == 'true' && (github.event_name != 'pull_request' || needs.changes.outputs.linux_packaging == 'true')
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted", "linux", "x64", "proxmox"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
