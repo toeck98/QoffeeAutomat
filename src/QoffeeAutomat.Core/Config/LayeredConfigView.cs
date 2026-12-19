@@ -60,6 +60,7 @@ internal sealed class LayeredConfigView : IConfigView
                     SensorDocument sensor => sensor.Id,
                     ModeGroupDocument mode => mode.Id,
                     AppDocument app => app.Id,
+                    DisplayProfileDocument display => display.Id,
                     MetricOverridesDocument => ConfigIds.MetricOverrides,
                     AgentSettingsDocument => ConfigIds.Settings,
                     _ => null,

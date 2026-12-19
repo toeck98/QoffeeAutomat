@@ -19,6 +19,9 @@ public enum LocalConfigArea
     /// <summary>A managed application; the route value <c>id</c> is the app id.</summary>
     App,
 
+    /// <summary>A display profile; the route value <c>id</c> is the profile id.</summary>
+    Display,
+
     /// <summary>A script file; the route value <c>name</c> is the file name.</summary>
     Script,
 
@@ -98,6 +101,8 @@ public static class LocalConfigGuard
                 return RouteTarget(context, ConfigKind.Sensor, "id");
             case LocalConfigArea.App:
                 return RouteTarget(context, ConfigKind.App, "id");
+            case LocalConfigArea.Display:
+                return RouteTarget(context, ConfigKind.Display, "id");
             case LocalConfigArea.Script:
                 return RouteTarget(context, ConfigKind.Script, "name");
             case LocalConfigArea.Revision:

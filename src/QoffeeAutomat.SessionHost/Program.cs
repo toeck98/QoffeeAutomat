@@ -76,7 +76,9 @@ public static class Program
             time: null,
             log,
             new AudioDeviceMetricProbe(new MediaMetricProbe(new WindowsUserMetricProbe(), mediaSession), audioDevices),
-            changes: audioDevices);
+            changes: audioDevices,
+            // The monitor topology for the display profiles (T727): the CCD API is called only when the agent asks.
+            displays: new WindowsDisplayConfig());
         using var notifications = new NotificationCoordinator(client, toasts, log);
 
         log.Info($"Started in session {options.SessionId}.");

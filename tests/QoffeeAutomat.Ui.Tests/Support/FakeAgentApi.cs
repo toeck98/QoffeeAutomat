@@ -320,6 +320,108 @@ internal sealed class FakeAgentApi : IAgentApi
         Clients = new LinkClientList([.. Clients.Clients, new LinkClientInfo("new-client", name, "homeassistant", DateTimeOffset.UtcNow, null, 0)]);
     }
 
+    public DisplayTopologySnapshot CurrentDisplays { get; set; } = new(
+        [
+            new DisplayMonitorLive(@"\\?\DISPLAY#DEL0001#1", "Dell U2723QE", 1, 0x10AC, 0xA001, true, true, 0, 0, 2560, 1440, 144, 0, 100, true, null, [100, 125, 150, 175, 200], true),
+            new DisplayMonitorLive(@"\\?\DISPLAY#SAM0002#2", "Samsung S24", 2, 0x4C2D, 0xB002, true, false, 2560, 0, 1920, 1080, 60, 0, 100, null, null, [100, 125, 150], false),
+            new DisplayMonitorLive(@"\\?\DISPLAY#LGD0003#3", "LG OLED TV", 3, 0x1E6D, 0xC003, false, false, 0, 0, 3840, 2160, 60, 0, 150, false, null, [100, 150, 200, 250, 300], true),
+        ],
+        null,
+        false,
+        null,
+        true);
+
+    public List<DisplayProfileDocument> DisplayProfiles { get; } = [];
+
+    public List<DisplayProfileDocument> SavedDisplayProfiles { get; } = [];
+
+    public List<string> DeletedDisplayProfiles { get; } = [];
+
+    public List<(string Id, int? ConfirmSeconds)> AppliedDisplayProfiles { get; } = [];
+
+    public int DisplayConfirmCalls { get; private set; }
+
+    public int DisplayRevertCalls { get; private set; }
+
+    public ApiException? DisplayFailure { get; set; }
+
+    public Task<DisplayTopologySnapshot> GetCurrentDisplaysAsync(CancellationToken cancellationToken = default)
+    {
+        if (DisplayFailure is not null)
+        {
+            return Task.FromException<DisplayTopologySnapshot>(DisplayFailure);
+        }
+
+        return Task.FromResult(CurrentDisplays);
+    }
+
+    public Task<DisplayProfileList> GetDisplayProfilesAsync(CancellationToken cancellationToken = default)
+    {
+        if (DisplayFailure is not null)
+        {
+            return Task.FromException<DisplayProfileList>(DisplayFailure);
+        }
+
+        return Task.FromResult(new DisplayProfileList(
+            [.. DisplayProfiles.OrderBy(p => p.Id, StringComparer.Ordinal)],
+            CurrentDisplays.ActiveProfileId,
+            CurrentDisplays.PendingConfirmation,
+            CurrentDisplays.RevertInSeconds));
+    }
+
+    public Task<DisplayProfileDocument> PutDisplayProfileAsync(DisplayProfileDocument profile, CancellationToken cancellationToken = default)
+    {
+        if (DisplayFailure is not null)
+        {
+            return Task.FromException<DisplayProfileDocument>(DisplayFailure);
+        }
+
+        DisplayProfileDocument saved = profile with { Revision = (profile.Revision ?? 0) + 1, UpdatedAt = DateTimeOffset.UtcNow };
+        SavedDisplayProfiles.Add(saved);
+        DisplayProfiles.RemoveAll(p => string.Equals(p.Id, saved.Id, StringComparison.Ordinal));
+        DisplayProfiles.Add(saved);
+        return Task.FromResult(saved);
+    }
+
+    public Task DeleteDisplayProfileAsync(string id, CancellationToken cancellationToken = default)
+    {
+        if (DisplayFailure is not null)
+        {
+            return Task.FromException(DisplayFailure);
+        }
+
+        DeletedDisplayProfiles.Add(id);
+        DisplayProfiles.RemoveAll(p => string.Equals(p.Id, id, StringComparison.Ordinal));
+        return Task.CompletedTask;
+    }
+
+    public Task<DisplayApplyResult> ApplyDisplayProfileAsync(string id, int? confirmSeconds = null, CancellationToken cancellationToken = default)
+    {
+        if (DisplayFailure is not null)
+        {
+            return Task.FromException<DisplayApplyResult>(DisplayFailure);
+        }
+
+        AppliedDisplayProfiles.Add((id, confirmSeconds));
+        bool pending = confirmSeconds is > 0;
+        CurrentDisplays = CurrentDisplays with { ActiveProfileId = id, PendingConfirmation = pending, RevertInSeconds = pending ? confirmSeconds : null };
+        return Task.FromResult(new DisplayApplyResult(true, $"Applied '{id}'.", pending, pending ? confirmSeconds : null));
+    }
+
+    public Task<DisplayApplyResult> ConfirmDisplayChangeAsync(CancellationToken cancellationToken = default)
+    {
+        DisplayConfirmCalls++;
+        CurrentDisplays = CurrentDisplays with { PendingConfirmation = false, RevertInSeconds = null };
+        return Task.FromResult(new DisplayApplyResult(true, "Display settings kept.", false, null));
+    }
+
+    public Task<DisplayApplyResult> RevertDisplayChangeAsync(CancellationToken cancellationToken = default)
+    {
+        DisplayRevertCalls++;
+        CurrentDisplays = CurrentDisplays with { ActiveProfileId = null, PendingConfirmation = false, RevertInSeconds = null };
+        return Task.FromResult(new DisplayApplyResult(true, "Display settings reverted.", false, null));
+    }
+
     public Task<SetupState?> GetSetupStateAsync(CancellationToken cancellationToken = default) => Task.FromResult(Setup);
 
     public Task<AuthMeResponse> SetUpAsync(SetupRequest request, CancellationToken cancellationToken = default)

@@ -494,6 +494,73 @@ public class AgentApiClient : IAgentApi
     }
 
     /// <inheritdoc />
+    public Task<DisplayTopologySnapshot> GetCurrentDisplaysAsync(CancellationToken cancellationToken = default)
+    {
+        return GetAsync("displays/current", ApiJsonContext.Default.DisplayTopologySnapshot, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<DisplayProfileList> GetDisplayProfilesAsync(CancellationToken cancellationToken = default)
+    {
+        return GetAsync("displays/profiles", ApiDocumentJsonContext.Default.DisplayProfileList, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<DisplayProfileDocument> PutDisplayProfileAsync(DisplayProfileDocument profile, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentException.ThrowIfNullOrEmpty(profile.Id);
+
+        return SendJsonAsync(
+            HttpMethod.Put,
+            "displays/profiles/" + Uri.EscapeDataString(profile.Id),
+            profile,
+            ApiDocumentJsonContext.Default.DisplayProfileDocument,
+            ApiDocumentJsonContext.Default.DisplayProfileDocument,
+            cancellationToken,
+            profile.Revision);
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteDisplayProfileAsync(string id, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+
+        using HttpResponseMessage response = await SendAsync(
+            HttpMethod.Delete,
+            "displays/profiles/" + Uri.EscapeDataString(id),
+            null,
+            HttpCompletionOption.ResponseContentRead,
+            streaming: false,
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<DisplayApplyResult> ApplyDisplayProfileAsync(string id, int? confirmSeconds = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+
+        return PostAsync(
+            "displays/profiles/" + Uri.EscapeDataString(id) + "/apply",
+            new DisplayApplyRequest(confirmSeconds),
+            ApiJsonContext.Default.DisplayApplyRequest,
+            ApiJsonContext.Default.DisplayApplyResult,
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<DisplayApplyResult> ConfirmDisplayChangeAsync(CancellationToken cancellationToken = default)
+    {
+        return PostEmptyAsync("displays/confirm", ApiJsonContext.Default.DisplayApplyResult, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<DisplayApplyResult> RevertDisplayChangeAsync(CancellationToken cancellationToken = default)
+    {
+        return PostEmptyAsync("displays/revert", ApiJsonContext.Default.DisplayApplyResult, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<ModeGroupDocument> CreateModeGroupAsync(ModeGroupDocument group, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(group);
@@ -915,6 +982,13 @@ public class AgentApiClient : IAgentApi
         where T : class
     {
         using HttpResponseMessage response = await SendAsync(HttpMethod.Get, path, null, HttpCompletionOption.ResponseContentRead, streaming: false, cancellationToken);
+        return await ReadAsync(response, typeInfo, cancellationToken);
+    }
+
+    private async Task<T> PostEmptyAsync<T>(string path, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
+        where T : class
+    {
+        using HttpResponseMessage response = await SendAsync(HttpMethod.Post, path, null, HttpCompletionOption.ResponseContentRead, streaming: false, cancellationToken);
         return await ReadAsync(response, typeInfo, cancellationToken);
     }
 

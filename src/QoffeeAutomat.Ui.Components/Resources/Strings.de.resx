@@ -1047,4 +1047,60 @@
   <data name="IconPicker.Category.Light" xml:space="preserve"><value>Licht</value></data>
   <data name="IconPicker.Category.Files" xml:space="preserve"><value>Dateien</value></data>
   <data name="IconPicker.Category.Actions" xml:space="preserve"><value>Aktionen</value></data>
-</root>
+
+  <data name="Nav.Displays" xml:space="preserve"><value>Anzeigen</value></data>
+  <data name="Displays.Title" xml:space="preserve"><value>Anzeigen</value></data>
+  <data name="Displays.Intro" xml:space="preserve"><value>Monitor-Konfigurationen nativ ohne externes Tool speichern, bearbeiten und umschalten. Aktivierte Profile erscheinen auch als Auswahl-Entität in Home Assistant.</value></data>
+  <data name="Displays.Refresh" xml:space="preserve"><value>Aktualisieren</value></data>
+  <data name="Displays.CaptureNew" xml:space="preserve"><value>Aktuelle Ansicht speichern</value></data>
+  <data name="Displays.Current.Title" xml:space="preserve"><value>Aktuelle Anzeigekonfiguration</value></data>
+  <data name="Displays.Profile.Custom" xml:space="preserve"><value>Benutzerdefiniert</value></data>
+  <data name="Displays.Unsupported" xml:space="preserve"><value>Die Anzeigekonfiguration ist auf dieser Plattform oder ohne aktive Desktop-Sitzung nicht verfügbar.</value></data>
+  <data name="Displays.Profiles.Title" xml:space="preserve"><value>Gespeicherte Profile</value></data>
+  <data name="Displays.None" xml:space="preserve"><value>Noch keine Anzeigeprofile gespeichert. Speichere deine aktuelle Monitorkonfiguration, um ein Profil anzulegen.</value></data>
+  <data name="Displays.Active" xml:space="preserve"><value>Aktiv</value></data>
+  <data name="Displays.Apply" xml:space="preserve"><value>Anwenden</value></data>
+  <data name="Displays.Overwrite" xml:space="preserve"><value>Mit aktueller Ansicht überschreiben</value></data>
+  <data name="Displays.Edit" xml:space="preserve"><value>Bearbeiten</value></data>
+  <data name="Displays.EditTitle" xml:space="preserve"><value>„{0}“ bearbeiten</value></data>
+  <data name="Displays.Delete" xml:space="preserve"><value>Löschen</value></data>
+  <data name="Displays.Delete.Confirm" xml:space="preserve"><value>Anzeigeprofil „{0}“ wirklich löschen?</value></data>
+  <data name="Displays.Enabled" xml:space="preserve"><value>Aktiviert</value></data>
+  <data name="Displays.Disabled" xml:space="preserve"><value>Deaktiviert</value></data>
+  <data name="Displays.ExposeToHa" xml:space="preserve"><value>In Home Assistant anbieten</value></data>
+  <data name="Displays.Exposed" xml:space="preserve"><value>In Home Assistant</value></data>
+  <data name="Displays.Pending.Message" xml:space="preserve"><value>Anzeigeeinstellungen geändert. Beibehalten? Automatisches Zurücksetzen in {0} s.</value></data>
+  <data name="Displays.Pending.Keep" xml:space="preserve"><value>Beibehalten</value></data>
+  <data name="Displays.Pending.Revert" xml:space="preserve"><value>Sofort zurücksetzen</value></data>
+  <data name="Displays.Preview.Label" xml:space="preserve"><value>Vorschau der Monitoranordnung</value></data>
+  <data name="Displays.Preview.Empty" xml:space="preserve"><value>Keine aktiven Monitore.</value></data>
+  <data name="Displays.Field.Id" xml:space="preserve"><value>Profil-ID</value></data>
+  <data name="Displays.Field.Id.Help" xml:space="preserve"><value>Kleinbuchstaben, Ziffern und Unterstriche (z. B. gaming, arbeit_3_monitore).</value></data>
+  <data name="Displays.Field.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Displays.Field.Icon" xml:space="preserve"><value>Symbol</value></data>
+  <data name="Displays.Field.Icon.Help" xml:space="preserve"><value>Optionales mdi:-Symbol (Standard: mdi:monitor-multiple).</value></data>
+  <data name="Displays.Field.Description" xml:space="preserve"><value>Beschreibung</value></data>
+  <data name="Displays.Monitors.Title" xml:space="preserve"><value>Monitore</value></data>
+  <data name="Displays.Monitor.Enabled" xml:space="preserve"><value>Aktiv</value></data>
+  <data name="Displays.Monitor.Off" xml:space="preserve"><value>aus</value></data>
+  <data name="Displays.Monitor.Primary" xml:space="preserve"><value>Primär</value></data>
+  <data name="Displays.Monitor.MakePrimary" xml:space="preserve"><value>Als Primär</value></data>
+  <data name="Displays.Monitor.Width" xml:space="preserve"><value>Breite</value></data>
+  <data name="Displays.Monitor.Height" xml:space="preserve"><value>Höhe</value></data>
+  <data name="Displays.Monitor.RefreshHz" xml:space="preserve"><value>Bildrate (Hz)</value></data>
+  <data name="Displays.Monitor.Rotation" xml:space="preserve"><value>Ausrichtung</value></data>
+  <data name="Displays.Monitor.Dpi" xml:space="preserve"><value>Skalierung (DPI)</value></data>
+  <data name="Displays.Monitor.Hdr" xml:space="preserve"><value>HDR</value></data>
+  <data name="Displays.Monitor.Unchanged" xml:space="preserve"><value>Unverändert</value></data>
+  <data name="Displays.Validation.Required" xml:space="preserve"><value>Profil-ID und Name sind erforderlich.</value></data>
+  <data name="Displays.Validation.OneEnabled" xml:space="preserve"><value>Mindestens ein Monitor muss aktiv sein.</value></data>
+  <data name="Displays.Validation.OnePrimary" xml:space="preserve"><value>Genau ein aktiver Monitor muss als Primär markiert sein.</value></data>
+  <data name="Displays.Saved" xml:space="preserve"><value>Anzeigeprofil „{0}“ gespeichert.</value></data>
+  <data name="Displays.Overwritten" xml:space="preserve"><value>„{0}“ mit der aktuellen Ansicht überschrieben.</value></data>
+  <data name="Displays.Deleted" xml:space="preserve"><value>„{0}“ gelöscht.</value></data>
+  <data name="Displays.SaveFailed" xml:space="preserve"><value>„{0}“ konnte nicht gespeichert werden.</value></data>
+  <data name="Displays.ApplyFailed" xml:space="preserve"><value>„{0}“ konnte nicht angewendet werden.</value></data>
+  <data name="Displays.ConfirmFailed" xml:space="preserve"><value>Die Anzeigeänderung konnte nicht bestätigt werden.</value></data>
+  <data name="Displays.RevertFailed" xml:space="preserve"><value>Die Anzeigeänderung konnte nicht zurückgesetzt werden.</value></data>
+  <data name="Displays.DeleteFailed" xml:space="preserve"><value>„{0}“ konnte nicht gelöscht werden.</value></data>
+></root>

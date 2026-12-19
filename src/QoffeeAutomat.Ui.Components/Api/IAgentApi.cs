@@ -291,6 +291,45 @@ public interface IAgentApi
     /// <returns>The accepted run.</returns>
     Task<AppControlStarted> ControlAppAsync(string id, bool running, CancellationToken cancellationToken = default);
 
+    /// <summary>Reads the live display topology and safety-net state (<c>GET /displays/current</c>, D-054, T727).</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The live display snapshot.</returns>
+    Task<DisplayTopologySnapshot> GetCurrentDisplaysAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Lists all saved display profiles (<c>GET /displays/profiles</c>).</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The profiles and active profile id.</returns>
+    Task<DisplayProfileList> GetDisplayProfilesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Creates or replaces a display profile (<c>PUT /displays/profiles/{id}</c>).</summary>
+    /// <param name="profile">The display profile document.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The saved document.</returns>
+    Task<DisplayProfileDocument> PutDisplayProfileAsync(DisplayProfileDocument profile, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes a display profile (<c>DELETE /displays/profiles/{id}</c>).</summary>
+    /// <param name="id">The profile id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>A task that completes when the profile is deleted.</returns>
+    Task DeleteDisplayProfileAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>Applies a saved display profile (<c>POST /displays/profiles/{id}/apply</c>).</summary>
+    /// <param name="id">The profile id.</param>
+    /// <param name="confirmSeconds">Optional auto-revert timeout in seconds (5..120), or null to apply without reverting.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The apply outcome.</returns>
+    Task<DisplayApplyResult> ApplyDisplayProfileAsync(string id, int? confirmSeconds = null, CancellationToken cancellationToken = default);
+
+    /// <summary>Confirms a pending display change (<c>POST /displays/confirm</c>).</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The confirmation outcome.</returns>
+    Task<DisplayApplyResult> ConfirmDisplayChangeAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Reverts a pending display change (<c>POST /displays/revert</c>).</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The revert outcome.</returns>
+    Task<DisplayApplyResult> RevertDisplayChangeAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Creates a mode group (<c>POST /modes</c>); answers 409 when the id exists and 422 for an invalid group.</summary>
     /// <param name="group">The new group.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

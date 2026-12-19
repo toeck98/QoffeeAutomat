@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.EventLog;
 using QoffeeAutomat.Contracts.Session;
 using QoffeeAutomat.Core.Commands;
 using QoffeeAutomat.Core.Config;
+using QoffeeAutomat.Core.Displays;
 using QoffeeAutomat.Core.Events;
 using QoffeeAutomat.Core.Execution.PowerShell;
 using QoffeeAutomat.Core.Metrics;
@@ -273,6 +274,10 @@ public static class WindowsPlatformServices
             provider.GetRequiredService<WindowsSessionBridge>(),
             provider.GetRequiredService<INotificationImageFetcher>(),
             provider.GetRequiredService<PowerActionScheduler>()));
+
+        // Display profiles (D-054, T727): the CCD API runs in the SessionHost of the logged-in user, the service asks it over the pipe.
+        services.RemoveAll<IDisplayConfigProvider>();
+        services.AddSingleton<IDisplayConfigProvider>(provider => new WindowsDisplayConfigProvider(provider.GetRequiredService<WindowsSessionBridge>()));
 
         // Commands with runAs: user_elevated (T311, D-036).
         services.TryAddSingleton<IElevatedNativeApi, WindowsElevatedNativeApi>();

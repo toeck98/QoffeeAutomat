@@ -31,6 +31,7 @@ public sealed class SimulatedPlatform : IDisposable
         Processes = new SimulatedProcessTracker();
         Metrics = new SimulatedMetricProvider(time);
         Actions = new SimulatedBuiltinActions(Processes);
+        Displays = new SimulatedDisplayConfigProvider();
         Session = new SimulatedSessionBridge(time, processes: Processes);
         Power = new SimulatedPowerEvents();
         Advertiser = new SimulatedServiceAdvertiser();
@@ -49,6 +50,9 @@ public sealed class SimulatedPlatform : IDisposable
 
     /// <summary>The built-in actions.</summary>
     public SimulatedBuiltinActions Actions { get; }
+
+    /// <summary>The in-memory display configuration (T727).</summary>
+    public SimulatedDisplayConfigProvider Displays { get; }
 
     /// <summary>The session bridge.</summary>
     public SimulatedSessionBridge Session { get; }

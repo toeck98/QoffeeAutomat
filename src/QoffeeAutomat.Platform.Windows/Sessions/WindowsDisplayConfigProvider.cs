@@ -1,0 +1,98 @@
+using QoffeeAutomat.Contracts.Api;
+using QoffeeAutomat.Contracts.Config;
+using QoffeeAutomat.Contracts.Link;
+using QoffeeAutomat.Contracts.Session;
+using QoffeeAutomat.Core.Displays;
+using QoffeeAutomat.Core.Platform;
+
+namespace QoffeeAutomat.Platform.Windows.Sessions;
+
+/// <summary>
+/// The <see cref="IDisplayConfigProvider"/> of the Windows agent (PLAN.md S11, D-054, T727). The CCD API needs the desktop of a user, so the
+/// service asks the SessionHost of the active console session (<c>query_displays_request</c>, <c>apply_display_config_request</c>). While
+/// nobody is logged in the topology reads as unsupported and a change fails with <see cref="ErrorCodes.NoSession"/>; the agent never fails
+/// because of it.
+/// </summary>
+public sealed class WindowsDisplayConfigProvider : IDisplayConfigProvider
+{
+    /// <summary>The default time that a topology query may take.</summary>
+    public static readonly TimeSpan DefaultQueryTimeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>The default time that applying a topology may take; Windows can need several seconds to switch the modes.</summary>
+    public static readonly TimeSpan DefaultApplyTimeout = TimeSpan.FromSeconds(45);
+
+    private readonly WindowsSessionBridge _bridge;
+    private readonly TimeSpan _queryTimeout;
+    private readonly TimeSpan _applyTimeout;
+
+    /// <summary>Creates the provider.</summary>
+    /// <param name="bridge">Knows the connection of the SessionHost of the active console session.</param>
+    /// <param name="queryTimeout">How long a query may take; null uses <see cref="DefaultQueryTimeout"/>.</param>
+    /// <param name="applyTimeout">How long applying may take; null uses <see cref="DefaultApplyTimeout"/>.</param>
+    public WindowsDisplayConfigProvider(WindowsSessionBridge bridge, TimeSpan? queryTimeout = null, TimeSpan? applyTimeout = null)
+    {
+        ArgumentNullException.ThrowIfNull(bridge);
+
+        _bridge = bridge;
+        _queryTimeout = queryTimeout ?? DefaultQueryTimeout;
+        _applyTimeout = applyTimeout ?? DefaultApplyTimeout;
+    }
+
+    /// <inheritdoc />
+    public bool Supported => true;
+
+    /// <inheritdoc />
+    public async Task<DisplayTopologySnapshot> QueryAsync(CancellationToken cancellationToken)
+    {
+        SessionConnection? connection = _bridge.ActiveConnection;
+        if (connection is null)
+        {
+            return Unavailable();
+        }
+
+        try
+        {
+            SessionQueryDisplaysResponseMessage answer = await connection.QueryDisplaysAsync(_queryTimeout, cancellationToken).ConfigureAwait(false);
+            return new DisplayTopologySnapshot(answer.Monitors, null, false, null, answer.Supported);
+        }
+        catch (Exception exception) when (exception is TimeoutException or IOException or ObjectDisposedException or InvalidOperationException)
+        {
+            return Unavailable();
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<ExecutionResult> ApplyAsync(IReadOnlyList<DisplayMonitorConfig> monitors, bool validateOnly, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(monitors);
+
+        SessionConnection? connection = _bridge.ActiveConnection;
+        if (connection is null)
+        {
+            return ExecutionResult.Failure(ErrorCodes.NoSession, "No session helper is connected, so the display configuration cannot be changed.");
+        }
+
+        try
+        {
+            SessionApplyDisplayConfigResponseMessage answer = await connection
+                .ApplyDisplayConfigAsync(monitors, validateOnly, _applyTimeout, cancellationToken)
+                .ConfigureAwait(false);
+            return answer.Success
+                ? new ExecutionResult(0, answer.Message, string.Empty)
+                : ExecutionResult.Failure(answer.ErrorCode ?? ErrorCodes.Internal, answer.Message);
+        }
+        catch (TimeoutException)
+        {
+            return ExecutionResult.Failure(ErrorCodes.Timeout, "The session helper did not answer the display request in time.");
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException)
+        {
+            return ExecutionResult.Failure(ErrorCodes.NoSession, "The session helper disconnected: " + exception.Message);
+        }
+    }
+
+    private static DisplayTopologySnapshot Unavailable()
+    {
+        return new DisplayTopologySnapshot([], null, false, null, Supported: false);
+    }
+}

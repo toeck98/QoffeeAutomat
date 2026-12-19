@@ -420,6 +420,18 @@ internal sealed class FileConfigLayer : ILocalConfigLayer, IDisposable
                 [new ValidationError("/id", ValidationCodes.Conflict, $"This id is used by the command that the application '{shadowedApp}' provides.")]);
         }
 
+        // The generated select command of the display profiles (T727) has the fixed id agent_display_profile; a stored command must
+        // not shadow it while a profile exists.
+        if (descriptor.Kind == ConfigKind.Command
+            && string.Equals(id, DisplayNames.CommandId, StringComparison.Ordinal)
+            && _entries.Keys.Any(entryKey => entryKey.Kind == ConfigKind.Display))
+        {
+            return Rejected<T>(
+                ChangeStatus.Invalid,
+                null,
+                [new ValidationError("/id", ValidationCodes.Conflict, "This id is used by the command that the display profiles provide.")]);
+        }
+
         var key = new EntryKey(descriptor.Kind, id);
         T? existing = _entries.TryGetValue(key, out Entry? entry) ? entry.Document as T : null;
         int storedRevision = existing?.Revision ?? 0;

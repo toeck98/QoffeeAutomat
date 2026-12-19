@@ -94,6 +94,7 @@ public sealed class ConfigStore : IConfigStore, IDisposable
         PublishLocal<SensorDocument>(ConfigKind.Sensor, type);
         PublishLocal<ModeGroupDocument>(ConfigKind.Mode, type);
         PublishLocal<AppDocument>(ConfigKind.App, type);
+        PublishLocal<DisplayProfileDocument>(ConfigKind.Display, type);
         PublishLocal<MetricOverridesDocument>(ConfigKind.MetricOverrides, type);
         foreach (ScriptInfo script in _local.ListScriptsAsync(CancellationToken.None).GetAwaiter().GetResult())
         {
@@ -112,6 +113,7 @@ public sealed class ConfigStore : IConfigStore, IDisposable
                 SensorDocument sensor => sensor.Id,
                 ModeGroupDocument mode => mode.Id,
                 AppDocument app => app.Id,
+                DisplayProfileDocument display => display.Id,
                 _ => ConfigIds.MetricOverrides,
             };
             _broadcaster.Publish(new ConfigChange(FileConfigLayer.LayerName, kind, id, type, ConfigChangeSource.Hub, document.Revision));

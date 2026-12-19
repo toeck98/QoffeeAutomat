@@ -24,6 +24,9 @@ public sealed class CommandRegistry : IDisposable
     private IReadOnlyList<AppDocument> _apps = [];
     private IReadOnlyList<CommandDocument> _appCommands = [];
     private Dictionary<string, CommandDocument> _appById = new(StringComparer.Ordinal);
+    private IReadOnlyList<DisplayProfileDocument> _displayProfiles = [];
+    private IReadOnlyList<CommandDocument> _displayCommands = [];
+    private IReadOnlyList<CommandDocument> _generatedCommands = [];
     private bool _notifyPending;
     private Task? _pump;
 
@@ -87,7 +90,40 @@ public sealed class CommandRegistry : IDisposable
         }
     }
 
-    /// <summary>Finds a command: a stored one, the command of a mode group, the command of a managed app, or one of the <see cref="SystemCommands"/>.</summary>
+    /// <summary>
+    /// The command that the display profiles provide (<c>agent_display_profile</c>, PLAN.md S06, D-054, T727): empty while no profile is
+    /// enabled and exposed, otherwise one entry. Derived from <see cref="DisplayProfileDocument"/> entries, not stored, and not part of
+    /// <see cref="Commands"/>.
+    /// </summary>
+    public IReadOnlyList<CommandDocument> DisplayCommands
+    {
+        get
+        {
+            Refresh(markPending: true);
+            lock (_gate)
+            {
+                return _displayCommands;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The generated commands that the manifest announces next to the stored ones: <see cref="AppCommands"/> and <see cref="DisplayCommands"/>.
+    /// The list is replaced, never changed, so a reader can compare it by reference to find out whether anything changed.
+    /// </summary>
+    public IReadOnlyList<CommandDocument> GeneratedCommands
+    {
+        get
+        {
+            Refresh(markPending: true);
+            lock (_gate)
+            {
+                return _generatedCommands;
+            }
+        }
+    }
+
+    /// <summary>Finds a command: a stored one, the command of a mode group, the command of a managed app, the display profile command, or one of the <see cref="SystemCommands"/>.</summary>
     /// <param name="id">The command id.</param>
     /// <returns>The document, or null when there is no such command.</returns>
     public CommandDocument? TryGet(string id)
@@ -100,7 +136,11 @@ public sealed class CommandRegistry : IDisposable
         Refresh(markPending: true);
         lock (_gate)
         {
-            return _byId.GetValueOrDefault(id) ?? _modeById.GetValueOrDefault(id) ?? _appById.GetValueOrDefault(id) ?? SystemCommands.TryGet(id);
+            return _byId.GetValueOrDefault(id)
+                ?? _modeById.GetValueOrDefault(id)
+                ?? _appById.GetValueOrDefault(id)
+                ?? _displayCommands.FirstOrDefault(command => string.Equals(command.Id, id, StringComparison.Ordinal))
+                ?? SystemCommands.TryGet(id);
         }
     }
 
@@ -168,7 +208,7 @@ public sealed class CommandRegistry : IDisposable
         {
             await foreach (ConfigChange change in _subscription.Changes.ReadAllAsync(cancellationToken))
             {
-                if (change.Kind is not (ConfigKind.Command or ConfigKind.Mode or ConfigKind.App))
+                if (change.Kind is not (ConfigKind.Command or ConfigKind.Mode or ConfigKind.App or ConfigKind.Display))
                 {
                     continue;
                 }
@@ -198,12 +238,14 @@ public sealed class CommandRegistry : IDisposable
         IReadOnlyList<CommandDocument> current = _config.Effective.List<CommandDocument>();
         IReadOnlyList<ModeGroupDocument> groups = _config.Effective.List<ModeGroupDocument>();
         IReadOnlyList<AppDocument> apps = _config.Effective.List<AppDocument>();
+        IReadOnlyList<DisplayProfileDocument> displays = _config.Effective.List<DisplayProfileDocument>();
         lock (_gate)
         {
             bool commandsChanged = !SameDocuments(_commands, current);
             bool groupsChanged = !SameDocuments(_groups, groups);
             bool appsChanged = !SameDocuments(_apps, apps);
-            if (!commandsChanged && !groupsChanged && !appsChanged)
+            bool displaysChanged = !SameDocuments(_displayProfiles, displays);
+            if (!commandsChanged && !groupsChanged && !appsChanged && !displaysChanged)
             {
                 return;
             }
@@ -231,6 +273,17 @@ public sealed class CommandRegistry : IDisposable
                     .Where(command => !_byId.ContainsKey(command.Id) && !_modeById.ContainsKey(command.Id)),
             ];
             _appById = _appCommands.ToDictionary(command => command.Id, StringComparer.Ordinal);
+
+            // The command of the display profiles (T727); a stored command, a mode or an app with the id wins.
+            _displayProfiles = displays;
+            CommandDocument? displayCommand = Displays.DisplayProfileCommands.Generate(displays);
+            _displayCommands = displayCommand is not null
+                && !_byId.ContainsKey(displayCommand.Id)
+                && !_modeById.ContainsKey(displayCommand.Id)
+                && !_appById.ContainsKey(displayCommand.Id)
+                    ? [displayCommand]
+                    : [];
+            _generatedCommands = [.. _appCommands, .. _displayCommands];
             _notifyPending |= markPending;
         }
     }

@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using QoffeeAutomat.Contracts.Api;
+using QoffeeAutomat.Contracts.Config;
 
 namespace QoffeeAutomat.Contracts.Session;
 
@@ -9,7 +11,9 @@ namespace QoffeeAutomat.Contracts.Session;
 /// message type; the members use snake_case like the QoffeeLink frames. The messages are:
 /// <c>hello</c>, <c>run</c>, <c>run_output</c>, <c>run_result</c>, <c>cancel</c>, <c>metrics_subscribe</c>,
 /// <c>metrics_state</c>, <c>metric_options</c> (T713), <c>notify</c>, <c>event</c>, <c>shutdown</c>, <c>tray_state</c>, <c>set_pause</c>,
-/// <c>login_token_request</c>, <c>login_token</c> (T711), <c>hotkeys</c> and <c>hotkey_state</c> (T708). A notification from
+/// <c>login_token_request</c>, <c>login_token</c> (T711), <c>hotkeys</c> and <c>hotkey_state</c> (T708), and
+/// <c>query_displays_request</c>, <c>query_displays_response</c>, <c>apply_display_config_request</c> and
+/// <c>apply_display_config_response</c> (T727, D-054). A notification from
 /// Home Assistant is a <c>run</c> of the built-in action <c>notify.toast</c>; the press of one of its buttons comes back as the
 /// <c>event</c> <c>notification_action</c> (T702).
 /// </summary>
@@ -31,6 +35,10 @@ namespace QoffeeAutomat.Contracts.Session;
 [JsonDerivedType(typeof(SessionLoginTokenMessage), "login_token")]
 [JsonDerivedType(typeof(SessionHotkeysMessage), "hotkeys")]
 [JsonDerivedType(typeof(SessionHotkeyStateMessage), "hotkey_state")]
+[JsonDerivedType(typeof(SessionQueryDisplaysRequestMessage), "query_displays_request")]
+[JsonDerivedType(typeof(SessionQueryDisplaysResponseMessage), "query_displays_response")]
+[JsonDerivedType(typeof(SessionApplyDisplayConfigRequestMessage), "apply_display_config_request")]
+[JsonDerivedType(typeof(SessionApplyDisplayConfigResponseMessage), "apply_display_config_response")]
 public abstract record SessionMessage;
 
 /// <summary>
@@ -327,6 +335,47 @@ public sealed record SessionHotkeyStatus(string Name, string Keys, string State,
 /// </summary>
 /// <param name="Hotkeys">The status of every hotkey of the last list.</param>
 public sealed record SessionHotkeyStateMessage(IReadOnlyList<SessionHotkeyStatus> Hotkeys) : SessionMessage;
+
+/// <summary>
+/// Agent to SessionHost: read the display topology of the session (T727, D-054). The SessionHost answers with exactly one
+/// <c>query_displays_response</c> that carries the same <see cref="RequestId"/>. Additive: protocol version 1 stays.
+/// </summary>
+/// <param name="RequestId">An id chosen by the agent; the answer carries it.</param>
+public sealed record SessionQueryDisplaysRequestMessage(string RequestId) : SessionMessage;
+
+/// <summary>SessionHost to agent: the answer to <c>query_displays_request</c>.</summary>
+/// <param name="RequestId">The id of the request.</param>
+/// <param name="Supported">False when the session cannot read the display configuration.</param>
+/// <param name="Monitors">All monitors that the graphics driver knows.</param>
+/// <param name="Error">Why the query failed; absent on success.</param>
+public sealed record SessionQueryDisplaysResponseMessage(
+    string RequestId,
+    bool Supported,
+    IReadOnlyList<DisplayMonitorLive> Monitors,
+    string? Error = null) : SessionMessage;
+
+/// <summary>
+/// Agent to SessionHost: validate or apply a display configuration (T727, D-054). The SessionHost maps the monitors to the live
+/// adapters itself, so no adapter LUID travels over the pipe. It answers with exactly one <c>apply_display_config_response</c>.
+/// </summary>
+/// <param name="RequestId">An id chosen by the agent; the answer carries it.</param>
+/// <param name="Monitors">The wanted configuration.</param>
+/// <param name="ValidateOnly">True checks that Windows accepts the configuration without changing anything.</param>
+public sealed record SessionApplyDisplayConfigRequestMessage(
+    string RequestId,
+    IReadOnlyList<DisplayMonitorConfig> Monitors,
+    bool ValidateOnly = false) : SessionMessage;
+
+/// <summary>SessionHost to agent: the answer to <c>apply_display_config_request</c>.</summary>
+/// <param name="RequestId">The id of the request.</param>
+/// <param name="Success">Whether the configuration was valid (validate only) or applied.</param>
+/// <param name="Message">What happened, or why it failed.</param>
+/// <param name="ErrorCode">A QoffeeLink error code when it failed; absent on success.</param>
+public sealed record SessionApplyDisplayConfigResponseMessage(
+    string RequestId,
+    bool Success,
+    string Message,
+    string? ErrorCode = null) : SessionMessage;
 
 /// <summary>The values of <see cref="SessionLoginTokenMessage.Reason"/>.</summary>
 public static class SessionLoginDenials

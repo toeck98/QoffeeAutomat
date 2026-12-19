@@ -1047,4 +1047,60 @@
   <data name="IconPicker.Category.Light" xml:space="preserve"><value>Light</value></data>
   <data name="IconPicker.Category.Files" xml:space="preserve"><value>Files</value></data>
   <data name="IconPicker.Category.Actions" xml:space="preserve"><value>Actions</value></data>
-</root>
+
+  <data name="Nav.Displays" xml:space="preserve"><value>Displays</value></data>
+  <data name="Displays.Title" xml:space="preserve"><value>Displays</value></data>
+  <data name="Displays.Intro" xml:space="preserve"><value>Save, edit and switch monitor configurations natively without external tools. Enabled profiles also appear as a select entity in Home Assistant.</value></data>
+  <data name="Displays.Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Displays.CaptureNew" xml:space="preserve"><value>Save current setup</value></data>
+  <data name="Displays.Current.Title" xml:space="preserve"><value>Current display setup</value></data>
+  <data name="Displays.Profile.Custom" xml:space="preserve"><value>Custom</value></data>
+  <data name="Displays.Unsupported" xml:space="preserve"><value>Display configuration is not available on this platform or while no interactive desktop session is active.</value></data>
+  <data name="Displays.Profiles.Title" xml:space="preserve"><value>Saved profiles</value></data>
+  <data name="Displays.None" xml:space="preserve"><value>No display profiles saved yet. Capture your current monitor setup to create one.</value></data>
+  <data name="Displays.Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Displays.Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="Displays.Overwrite" xml:space="preserve"><value>Overwrite with current setup</value></data>
+  <data name="Displays.Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Displays.EditTitle" xml:space="preserve"><value>Edit "{0}"</value></data>
+  <data name="Displays.Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Displays.Delete.Confirm" xml:space="preserve"><value>Delete display profile "{0}"?</value></data>
+  <data name="Displays.Enabled" xml:space="preserve"><value>Enabled</value></data>
+  <data name="Displays.Disabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="Displays.ExposeToHa" xml:space="preserve"><value>Expose in Home Assistant</value></data>
+  <data name="Displays.Exposed" xml:space="preserve"><value>In Home Assistant</value></data>
+  <data name="Displays.Pending.Message" xml:space="preserve"><value>Display settings changed. Keep these settings? Automatically reverting in {0} s.</value></data>
+  <data name="Displays.Pending.Keep" xml:space="preserve"><value>Keep settings</value></data>
+  <data name="Displays.Pending.Revert" xml:space="preserve"><value>Revert now</value></data>
+  <data name="Displays.Preview.Label" xml:space="preserve"><value>Monitor layout preview</value></data>
+  <data name="Displays.Preview.Empty" xml:space="preserve"><value>No active monitors.</value></data>
+  <data name="Displays.Field.Id" xml:space="preserve"><value>Profile ID</value></data>
+  <data name="Displays.Field.Id.Help" xml:space="preserve"><value>Lowercase letters, digits and underscores (e.g. gaming, work_3_monitors).</value></data>
+  <data name="Displays.Field.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Displays.Field.Icon" xml:space="preserve"><value>Icon</value></data>
+  <data name="Displays.Field.Icon.Help" xml:space="preserve"><value>Optional mdi: icon (defaults to mdi:monitor-multiple).</value></data>
+  <data name="Displays.Field.Description" xml:space="preserve"><value>Description</value></data>
+  <data name="Displays.Monitors.Title" xml:space="preserve"><value>Monitors</value></data>
+  <data name="Displays.Monitor.Enabled" xml:space="preserve"><value>Active</value></data>
+  <data name="Displays.Monitor.Off" xml:space="preserve"><value>off</value></data>
+  <data name="Displays.Monitor.Primary" xml:space="preserve"><value>Primary</value></data>
+  <data name="Displays.Monitor.MakePrimary" xml:space="preserve"><value>Set primary</value></data>
+  <data name="Displays.Monitor.Width" xml:space="preserve"><value>Width</value></data>
+  <data name="Displays.Monitor.Height" xml:space="preserve"><value>Height</value></data>
+  <data name="Displays.Monitor.RefreshHz" xml:space="preserve"><value>Refresh (Hz)</value></data>
+  <data name="Displays.Monitor.Rotation" xml:space="preserve"><value>Rotation</value></data>
+  <data name="Displays.Monitor.Dpi" xml:space="preserve"><value>DPI scale</value></data>
+  <data name="Displays.Monitor.Hdr" xml:space="preserve"><value>HDR</value></data>
+  <data name="Displays.Monitor.Unchanged" xml:space="preserve"><value>Unchanged</value></data>
+  <data name="Displays.Validation.Required" xml:space="preserve"><value>Profile ID and name are required.</value></data>
+  <data name="Displays.Validation.OneEnabled" xml:space="preserve"><value>At least one monitor must be active.</value></data>
+  <data name="Displays.Validation.OnePrimary" xml:space="preserve"><value>Exactly one active monitor must be marked as primary.</value></data>
+  <data name="Displays.Saved" xml:space="preserve"><value>Saved display profile "{0}".</value></data>
+  <data name="Displays.Overwritten" xml:space="preserve"><value>Updated "{0}" from the current display setup.</value></data>
+  <data name="Displays.Deleted" xml:space="preserve"><value>Deleted "{0}".</value></data>
+  <data name="Displays.SaveFailed" xml:space="preserve"><value>Could not save "{0}".</value></data>
+  <data name="Displays.ApplyFailed" xml:space="preserve"><value>Could not apply "{0}".</value></data>
+  <data name="Displays.ConfirmFailed" xml:space="preserve"><value>Could not confirm the display change.</value></data>
+  <data name="Displays.RevertFailed" xml:space="preserve"><value>Could not revert the display change.</value></data>
+  <data name="Displays.DeleteFailed" xml:space="preserve"><value>Could not delete "{0}".</value></data>
+></root>

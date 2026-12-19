@@ -130,7 +130,7 @@ public sealed class AppsPageTests : BunitContext, IAsyncLifetime
         IRenderedComponent<MudDialogProvider> dialogs = OpenNewAppDialog();
 
         dialogs.Find("[data-testid=app-field-id]").Change("spotify");
-        dialogs.Find("[data-testid=app-field-name]").Change("Spotify");
+        dialogs.Find("[data-testid=app-field-name]").Input("Spotify");
         dialogs.Find("[data-testid=app-field-executable]").Input("\"C:\\Program Files\\Spotify\\Spotify.exe\"");
         dialogs.Find("[data-testid=app-field-process-name]").Input("\"Spotify.EXE\"");
         dialogs.Find("[data-testid=app-dialog-save]").Click();
