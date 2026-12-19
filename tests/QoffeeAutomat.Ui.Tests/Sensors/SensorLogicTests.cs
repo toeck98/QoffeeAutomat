@@ -350,6 +350,8 @@ public sealed class SensorLogicTests
     {
         Assert.True(MetricCatalogView.IsSensitive(Samples.Metric("window.title", "Active window")));
         Assert.True(MetricCatalogView.IsSensitive(Samples.Metric("window.process", "Active process")));
+        Assert.True(MetricCatalogView.IsSensitive(Samples.Metric("privacy.microphone_in_use", "Microphone in use")));
+        Assert.True(MetricCatalogView.IsSensitive(Samples.Metric("privacy.webcam_in_use", "Webcam in use")));
         Assert.True(MetricCatalogView.IsSensitive(Samples.Metric("session.user", "User")));
         Assert.True(MetricCatalogView.IsSensitive(Samples.Metric("audio.app", "App") with { Context = "user", EnabledDefault = false }));
         Assert.False(MetricCatalogView.IsSensitive(Samples.Metric("cpu.usage", "CPU usage")));

@@ -2353,6 +2353,37 @@ tasks:
       - "dotnet test tests/QoffeeAutomat.Ui.Tests --filter Category=Modes"
     status: todo
 
+  - id: T718
+    title: Enforce PC-side opt-in for privacy-sensitive metrics
+    milestone: M7
+    area: [contracts, core, ui, docs]
+    size: S
+    actor: agent
+    platform: any
+    depends_on: [T205, T209, T305, T405, T407]
+    requirements: [R-08, R-09]
+    spec: [S03, S06, S07, S08]
+    description: >-
+      Move privacy consent to the PC (D-049): window.title, window.process,
+      privacy.microphone_in_use and privacy.webcam_in_use default to enabled=false and
+      exposeToHa=false in MetricCatalogBuilder unless explicitly overridden in
+      config/metrics.json. While off they are neither sampled nor announced in the
+      QoffeeLink manifest. Once opted in and exposed on the PC, announce them with
+      enabled_default=true so Home Assistant activates them immediately without a
+      second opt-in. Add a dedicated Privacy card with direct toggles on Settings and
+      update the privacy hint and user documentation.
+    deliverables: [src/QoffeeAutomat.Contracts/Session/SessionMetrics.cs, src/QoffeeAutomat.Core/Metrics/MetricCatalogBuilder.cs, src/QoffeeAutomat.Ui.Components/Pages/Settings/, docs/user/sensors.md]
+    acceptance:
+      - "All four privacy metrics (window.title, window.process, privacy.microphone_in_use, privacy.webcam_in_use) default to enabled=false and exposeToHa=false without an override."
+      - "While off on the PC, they are not sampled and omitted from the QoffeeLink manifest."
+      - "When opted in (exposeToHa=true), the manifest announces them with enabled_default=true."
+      - "Settings page shows a Privacy card with direct toggles saving metric overrides immediately."
+      - "QoffeeLink v1 wire schema remains unchanged."
+    verify:
+      - "dotnet test tests/QoffeeAutomat.Core.Tests --filter Category=Metrics"
+      - "dotnet test tests/QoffeeAutomat.Ui.Tests --filter 'Category=Settings|Category=Sensors'"
+    status: done
+
   - id: T720
     title: Add central command launcher select entity in Home Assistant
     milestone: M7

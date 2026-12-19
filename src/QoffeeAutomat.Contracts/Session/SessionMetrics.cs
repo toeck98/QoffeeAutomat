@@ -33,10 +33,10 @@ public static class SessionMetricIds
     /// <summary>Binary sensor: the default playback device is muted.</summary>
     public const string Muted = "audio.muted";
 
-    /// <summary>Binary sensor: an application uses the microphone.</summary>
+    /// <summary>Binary sensor: an application uses the microphone (off by default on the PC, privacy, D-049).</summary>
     public const string MicrophoneInUse = "privacy.microphone_in_use";
 
-    /// <summary>Binary sensor: an application uses the webcam.</summary>
+    /// <summary>Binary sensor: an application uses the webcam (off by default on the PC, privacy, D-049).</summary>
     public const string WebcamInUse = "privacy.webcam_in_use";
 
     /// <summary>
@@ -121,6 +121,32 @@ public static class DynamicSessionMetrics
 }
 
 /// <summary>
+/// The privacy-sensitive session metrics that are off by default on the PC until the owner opts in (PLAN.md D-049, T718).
+/// While off on the PC they are neither sampled nor announced in the QoffeeLink manifest; once the owner enables and exposes
+/// one on the PC, the manifest announces it with <c>EnabledDefault: true</c> so Home Assistant activates it right away.
+/// </summary>
+public static class PrivacyMetrics
+{
+    /// <summary>The ids of the privacy-sensitive metrics.</summary>
+    public static IReadOnlyList<string> Ids { get; } =
+    [
+        SessionMetricIds.WindowTitle,
+        SessionMetricIds.WindowProcess,
+        SessionMetricIds.MicrophoneInUse,
+        SessionMetricIds.WebcamInUse,
+    ];
+
+    /// <summary>Tells whether a metric requires PC-side opt-in for privacy.</summary>
+    /// <param name="metricId">The metric id.</param>
+    /// <returns>True for the ids in <see cref="Ids"/>.</returns>
+    public static bool IsPrivacySensitive(string metricId)
+    {
+        ArgumentNullException.ThrowIfNull(metricId);
+        return Ids.Contains(metricId, StringComparer.Ordinal);
+    }
+}
+
+/// <summary>
 /// The descriptors of the session metrics, shared by the agent (which announces them in the manifest) and the SessionHost
 /// (which samples the ones in <see cref="SessionHostSide"/> at the intervals given here).
 /// </summary>
@@ -163,7 +189,7 @@ public static class SessionMetricCatalog
             Context: "user"),
     ];
 
-    /// <summary>The metrics that the SessionHost samples. Window title and process are off by default (PLAN.md S06).</summary>
+    /// <summary>The metrics that the SessionHost samples. Privacy-sensitive metrics are off by default on the PC (PLAN.md S06, D-049).</summary>
     public static IReadOnlyList<MetricDescriptor> SessionHostSide { get; } =
     [
         new MetricDescriptor(
@@ -253,7 +279,7 @@ public static class SessionMetricCatalog
             "bool",
             TranslationKey: "privacy_microphone_in_use",
             Icon: "mdi:microphone",
-            EnabledDefault: true,
+            EnabledDefault: false,
             IntervalSeconds: 5,
             Context: "user"),
         new MetricDescriptor(
@@ -263,7 +289,7 @@ public static class SessionMetricCatalog
             "bool",
             TranslationKey: "privacy_webcam_in_use",
             Icon: "mdi:webcam",
-            EnabledDefault: true,
+            EnabledDefault: false,
             IntervalSeconds: 5,
             Context: "user"),
         new MetricDescriptor(

@@ -183,11 +183,13 @@ public sealed partial class SessionMetricsTests
             ],
             all.Select(descriptor => descriptor.Id));
 
-        // The window metrics reveal what the user does; the media metrics are optional and only used by the media player (T716).
+        // The privacy metrics are off by default on the PC (D-049); the media metrics are optional and only used by the media player (T716).
         Assert.Equal(
             [
                 SessionMetricIds.WindowTitle,
                 SessionMetricIds.WindowProcess,
+                SessionMetricIds.MicrophoneInUse,
+                SessionMetricIds.WebcamInUse,
                 SessionMetricIds.MediaState,
                 SessionMetricIds.MediaTitle,
                 SessionMetricIds.MediaArtist,

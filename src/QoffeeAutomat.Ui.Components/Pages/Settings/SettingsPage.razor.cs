@@ -1,7 +1,9 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using MudBlazor;
 using QoffeeAutomat.Contracts.Api;
 using QoffeeAutomat.Contracts.Config;
+using QoffeeAutomat.Contracts.Session;
 using QoffeeAutomat.Ui.Components.Api;
 using QoffeeAutomat.Ui.Components.Services;
 
@@ -43,6 +45,13 @@ public partial class SettingsPage
     private bool _checkingUpdates;
     private HardwareSensorStatus? _hardwareStatus;
 
+    private readonly List<MetricInfo> _privacyMetrics = [];
+    private readonly Dictionary<string, bool> _privacyPending = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _privacyVersions = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _privacyBusy = new(StringComparer.Ordinal);
+    private ApiException? _privacyError;
+    private string _privacyFailure = string.Empty;
+
     private string? _currentPassword;
     private string? _newPassword;
     private string? _repeatPassword;
@@ -74,6 +83,7 @@ public partial class SettingsPage
         await LoadHotkeyStatusAsync();
         await LoadHardwareStatusAsync();
         await LoadUpdateStatusAsync();
+        await LoadPrivacyMetricsAsync();
         _loading = false;
     }
 
@@ -84,7 +94,96 @@ public partial class SettingsPage
         await LoadHotkeyStatusAsync();
         await LoadHardwareStatusAsync();
         await LoadUpdateStatusAsync();
+        await LoadPrivacyMetricsAsync();
         _loading = false;
+    }
+
+    /// <summary>Loads the privacy-sensitive built-in metrics (D-049) so the owner can opt in right on the settings page.</summary>
+    private async Task LoadPrivacyMetricsAsync()
+    {
+        try
+        {
+            MetricList list = await Api.GetMetricsAsync();
+            _privacyError = null;
+            _privacyMetrics.Clear();
+            foreach (string id in PrivacyMetrics.Ids)
+            {
+                MetricInfo? metric = list.Metrics.FirstOrDefault(candidate => string.Equals(candidate.Id, id, StringComparison.Ordinal));
+                if (metric is not null)
+                {
+                    _privacyMetrics.Add(metric);
+                }
+            }
+        }
+        catch (ApiException exception) when (exception.IsUnauthorized)
+        {
+            Session.MarkSignedOut();
+        }
+        catch (ApiException exception)
+        {
+            _privacyError = exception;
+            _privacyFailure = L["Settings.Privacy.LoadFailed"];
+        }
+    }
+
+    private bool IsPrivacyOptedIn(MetricInfo metric)
+    {
+        return _privacyPending.TryGetValue(metric.Id, out bool pending)
+            ? pending
+            : metric.Enabled && metric.ExposeToHa;
+    }
+
+    private string PrivacyKey(MetricInfo metric)
+    {
+        return "privacy-" + metric.Id + "-" + _privacyVersions.GetValueOrDefault(metric.Id).ToString(CultureInfo.InvariantCulture);
+    }
+
+    private string PrivacyLabel(MetricInfo metric) => L.Find("Settings.Privacy.Metric." + metric.Id) ?? metric.Name;
+
+    private string PrivacyHelp(MetricInfo metric) => L.Find("Settings.Privacy.Metric." + metric.Id + ".Help") ?? metric.Id;
+
+    private async Task SetPrivacyMetricAsync(MetricInfo metric, bool enabled)
+    {
+        if (!_privacyBusy.Add(metric.Id))
+        {
+            return;
+        }
+
+        _privacyError = null;
+        _privacyPending[metric.Id] = enabled;
+        var change = new MetricOverride(
+            Enabled: enabled,
+            ExposeToHa: enabled,
+            IntervalSeconds: metric.IntervalSeconds,
+            Deadband: metric.Deadband);
+        try
+        {
+            await Api.PutMetricOverrideAsync(metric.Id, change);
+            int index = _privacyMetrics.FindIndex(existing => string.Equals(existing.Id, metric.Id, StringComparison.Ordinal));
+            if (index >= 0)
+            {
+                _privacyMetrics[index] = _privacyMetrics[index] with
+                {
+                    Enabled = enabled,
+                    ExposeToHa = enabled,
+                };
+            }
+        }
+        catch (ApiException exception) when (exception.IsUnauthorized)
+        {
+            Session.MarkSignedOut();
+        }
+        catch (ApiException exception)
+        {
+            _privacyError = exception;
+            _privacyFailure = L.Format("Metrics.SaveFailed", PrivacyLabel(metric));
+        }
+        finally
+        {
+            _privacyPending.Remove(metric.Id);
+            _privacyBusy.Remove(metric.Id);
+            _privacyVersions[metric.Id] = _privacyVersions.GetValueOrDefault(metric.Id) + 1;
+        }
     }
 
     private async Task LoadUpdateStatusAsync()

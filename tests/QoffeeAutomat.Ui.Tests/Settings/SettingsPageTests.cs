@@ -292,6 +292,49 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
         Assert.Contains("1.2.0", cut.Find("[data-testid=updates-available]").TextContent, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_privacy_card_explains_when_no_privacy_metrics_are_supported()
+    {
+        IRenderedComponent<SettingsPage> cut = RenderPage();
+
+        Assert.NotNull(cut.Find("[data-testid=privacy-card]"));
+        Assert.NotNull(cut.Find("[data-testid=privacy-unsupported]"));
+    }
+
+    [Fact]
+    public void The_privacy_card_toggles_save_enabled_and_expose_immediately_and_spring_back_on_error()
+    {
+        _api.Catalog = new MetricList(
+        [
+            .. _api.Catalog.Metrics,
+            Samples.Metric("window.title", "Active window title", enabled: false) with { ExposeToHa = false, EnabledDefault = false, Context = "user" },
+            Samples.Metric("window.process", "Active window process", enabled: false) with { ExposeToHa = false, EnabledDefault = false, Context = "user" },
+            Samples.Metric("privacy.microphone_in_use", "Microphone in use", enabled: true) with { ExposeToHa = false, EnabledDefault = false, Context = "user" },
+            Samples.Metric("privacy.webcam_in_use", "Webcam in use", enabled: false) with { ExposeToHa = false, EnabledDefault = false, Context = "user" },
+        ]);
+
+        IRenderedComponent<SettingsPage> cut = RenderPage();
+
+        Assert.Equal("false", cut.Find("[data-testid='privacy-toggle-window.title']").GetAttribute("data-checked"));
+        Assert.Equal("false", cut.Find("[data-testid='privacy-toggle-privacy.microphone_in_use']").GetAttribute("data-checked"));
+        Assert.NotNull(cut.Find("[data-testid='privacy-local-only-privacy.microphone_in_use']"));
+
+        cut.Find("[data-testid='privacy-toggle-window.title'] input").Change(true);
+
+        cut.WaitForAssertion(() => Assert.Single(_api.Overrides), Patience);
+        (string id, MetricOverride saved) = _api.Overrides[0];
+        Assert.Equal("window.title", id);
+        Assert.True(saved.Enabled);
+        Assert.True(saved.ExposeToHa);
+        Assert.Equal("true", cut.Find("[data-testid='privacy-toggle-window.title']").GetAttribute("data-checked"));
+
+        _api.OverrideFailure = new ApiException(500, Samples.Problem(500, "internal_error", "Failed."));
+        cut.Find("[data-testid='privacy-toggle-privacy.webcam_in_use'] input").Change(true);
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=privacy-failed]")), Patience);
+        Assert.Equal("false", cut.Find("[data-testid='privacy-toggle-privacy.webcam_in_use']").GetAttribute("data-checked"));
+    }
+
     private IRenderedComponent<SettingsPage> RenderPage()
     {
         Render<MudPopoverProvider>();
