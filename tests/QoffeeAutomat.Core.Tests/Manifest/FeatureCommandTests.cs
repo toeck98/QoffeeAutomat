@@ -1,5 +1,6 @@
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Contracts.Link;
+using QoffeeAutomat.Contracts.Session;
 using QoffeeAutomat.Core.Commands;
 using QoffeeAutomat.Core.Events;
 using QoffeeAutomat.Core.Manifest;
@@ -133,6 +134,9 @@ public sealed class FeatureCommandTests
     [InlineData("agent_media_control")]
     [InlineData("agent_media_volume")]
     [InlineData("agent_media_mute")]
+    [InlineData("agent_keep_awake")]
+    [InlineData("agent_audio_output_device")]
+    [InlineData("agent_audio_input_device")]
     public void The_ids_of_the_system_commands_are_reserved(string id)
     {
         Assert.NotNull(SystemCommands.TryGet(id));
@@ -168,8 +172,131 @@ public sealed class FeatureCommandTests
                 Assert.Equal(RunAsValues.User, command.RunAs);
                 Assert.True(command.ExposeToHa);
                 Assert.True(command.Enabled);
-                Assert.Null(command.HaControl);
             });
+
+        Assert.Null(SystemCommands.Notify.HaControl);
+        Assert.Null(SystemCommands.MediaControl.HaControl);
+        Assert.Equal(new HaControl(HaControlTypes.Number, "Level", SessionMetricIds.Volume), SystemCommands.MediaVolume.HaControl);
+        Assert.Equal(new HaControl(HaControlTypes.Switch, "Muted", SessionMetricIds.Muted), SystemCommands.MediaMute.HaControl);
+    }
+
+    [Fact]
+    public void Action_gated_system_commands_are_announced_only_when_the_platform_provides_their_actions()
+    {
+        Assert.Equal(PowerActionSpec.KeepAwake, SystemCommands.RequiredAction(SystemCommands.KeepAwake));
+        Assert.Equal(AudioDeviceSpec.SetDefaultOutput, SystemCommands.RequiredAction(SystemCommands.AudioOutputDevice));
+        Assert.Equal(AudioDeviceSpec.SetDefaultInput, SystemCommands.RequiredAction(SystemCommands.AudioInputDevice));
+        Assert.Null(SystemCommands.RequiredAction(SystemCommands.Maintenance));
+
+        Assert.Equal(
+            [SystemCommands.MaintenanceId],
+            Ids(SystemCommands.Announced(null, new ActionList("power.shutdown"))));
+        Assert.Equal(
+            [SystemCommands.MaintenanceId, SystemCommands.KeepAwakeId],
+            Ids(SystemCommands.Announced(null, new ActionList(PowerActionSpec.KeepAwake))));
+        Assert.Equal(
+            [SystemCommands.MaintenanceId, SystemCommands.AudioOutputDeviceId, SystemCommands.AudioInputDeviceId],
+            Ids(SystemCommands.Announced(null, new ActionList(AudioDeviceSpec.SetDefaultOutput, AudioDeviceSpec.SetDefaultInput))));
+        Assert.Equal(
+            [SystemCommands.MaintenanceId, SystemCommands.KeepAwakeId, SystemCommands.AudioOutputDeviceId, SystemCommands.AudioInputDeviceId],
+            Ids(SystemCommands.Announced(null, new ActionList(PowerActionSpec.KeepAwake, AudioDeviceSpec.SetDefaultOutput, AudioDeviceSpec.SetDefaultInput))));
+    }
+
+    [Fact]
+    public void Keep_awake_and_audio_device_system_commands_expose_live_controls_and_resolve_options()
+    {
+        Assert.Equal(RunAsValues.System, SystemCommands.KeepAwake.RunAs);
+        Assert.Equal(new HaControl(HaControlTypes.Switch, PowerActionSpec.On, PowerActionSpec.KeepAwakeMetric), SystemCommands.KeepAwake.HaControl);
+        Assert.Equal(RunAsValues.User, SystemCommands.AudioOutputDevice.RunAs);
+        Assert.Equal(new HaControl(HaControlTypes.Select, AudioDeviceSpec.Device, SessionMetricIds.AudioOutputDevice), SystemCommands.AudioOutputDevice.HaControl);
+        Assert.Equal(RunAsValues.User, SystemCommands.AudioInputDevice.RunAs);
+        Assert.Equal(new HaControl(HaControlTypes.Select, AudioDeviceSpec.Device, SessionMetricIds.AudioInputDevice), SystemCommands.AudioInputDevice.HaControl);
+
+        var options = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            [SessionMetricIds.AudioOutputDevice] = ["Speakers", "Headphones"],
+            [SessionMetricIds.AudioInputDevice] = ["USB Mic"],
+        };
+        CommandDescriptor output = ManifestBuilder.Describe(SystemCommands.AudioOutputDevice, options);
+        CommandDescriptor input = ManifestBuilder.Describe(SystemCommands.AudioInputDevice, options);
+
+        Assert.Equal(["Speakers", "Headphones"], Assert.Single(output.Vars!).Options);
+        Assert.Equal(["USB Mic"], Assert.Single(input.Vars!).Options);
+        Assert.Equal(new ControlDescriptor(HaControlTypes.Select, AudioDeviceSpec.Device, SessionMetricIds.AudioOutputDevice), output.Control);
+        Assert.Equal(new ControlDescriptor(HaControlTypes.Select, AudioDeviceSpec.Device, SessionMetricIds.AudioInputDevice), input.Control);
+    }
+
+    [Fact]
+    public void Volume_and_mute_controls_are_described_in_the_manifest_and_valid_against_the_schema()
+    {
+        CommandDocument[] commands =
+        [
+            .. SystemCommands.Announced(
+                [AgentFeatures.Media],
+                new ActionList(PowerActionSpec.KeepAwake, AudioDeviceSpec.SetDefaultOutput, AudioDeviceSpec.SetDefaultInput)),
+        ];
+        LinkManifest manifest = ManifestBuilder.Build(
+            ManifestTestSupport.Agent(),
+            [
+                ManifestTestSupport.Metric(SessionMetricIds.Volume),
+                ManifestTestSupport.Metric(SessionMetricIds.Muted),
+                ManifestTestSupport.Metric(PowerActionSpec.KeepAwakeMetric),
+                new MetricDescriptor(SessionMetricIds.AudioOutputDevice, "Audio output device", "sensor", "enum", Options: ["Speakers"], EnabledDefault: true, IntervalSeconds: 30, Context: "user") is var outputMetric
+                    ? new MetricCatalogEntry(outputMetric, true, true, 30, null, false)
+                    : throw new InvalidOperationException(),
+                new MetricDescriptor(SessionMetricIds.AudioInputDevice, "Audio input device", "sensor", "enum", Options: ["Mic"], EnabledDefault: true, IntervalSeconds: 30, Context: "user") is var inputMetric
+                    ? new MetricCatalogEntry(inputMetric, true, true, 30, null, false)
+                    : throw new InvalidOperationException(),
+            ],
+            commands,
+            EventCatalog.Types,
+            [AgentFeatures.Media]);
+
+        Assert.Empty(ManifestTestSupport.SchemaErrors(manifest));
+        Assert.Equal(
+            new ControlDescriptor(HaControlTypes.Number, "Level", SessionMetricIds.Volume),
+            manifest.Commands.Single(c => c.Id == SystemCommands.MediaVolumeId).Control);
+        Assert.Equal(
+            new ControlDescriptor(HaControlTypes.Switch, "Muted", SessionMetricIds.Muted),
+            manifest.Commands.Single(c => c.Id == SystemCommands.MediaMuteId).Control);
+        Assert.Equal(
+            new ControlDescriptor(HaControlTypes.Switch, PowerActionSpec.On, PowerActionSpec.KeepAwakeMetric),
+            manifest.Commands.Single(c => c.Id == SystemCommands.KeepAwakeId).Control);
+        Assert.Equal(
+            ["Speakers"],
+            Assert.Single(manifest.Commands.Single(c => c.Id == SystemCommands.AudioOutputDeviceId).Vars!).Options);
+        Assert.Equal(
+            ["Mic"],
+            Assert.Single(manifest.Commands.Single(c => c.Id == SystemCommands.AudioInputDeviceId).Vars!).Options);
+    }
+
+    [Fact]
+    public async Task The_manifest_service_announces_action_gated_system_commands_and_updates_rev_when_actions_change()
+    {
+        await using ManifestHarness harness = await ManifestHarness.CreateAsync();
+        IBuiltinActionProvider actions = new ActionList("power.shutdown");
+        using var service = new ManifestService(
+            harness.Registry,
+            harness.Engine,
+            () => ManifestTestSupport.Agent(),
+            includeSystemCommands: true,
+            builtinActions: () => actions);
+
+        string before = service.Rev;
+        Assert.Equal([SystemCommands.MaintenanceId], service.Current.Commands.Select(command => command.Id));
+
+        actions = new ActionList(PowerActionSpec.KeepAwake, AudioDeviceSpec.SetDefaultOutput, AudioDeviceSpec.SetDefaultInput);
+        LinkManifest refreshed = service.Refresh();
+
+        Assert.NotEqual(before, refreshed.Rev);
+        Assert.Equal(
+            [
+                SystemCommands.AudioInputDeviceId,
+                SystemCommands.AudioOutputDeviceId,
+                SystemCommands.KeepAwakeId,
+                SystemCommands.MaintenanceId,
+            ],
+            refreshed.Commands.Select(command => command.Id));
     }
 
     [Fact]

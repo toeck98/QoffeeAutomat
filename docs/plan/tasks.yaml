@@ -2384,6 +2384,45 @@ tasks:
       - "dotnet test tests/QoffeeAutomat.Ui.Tests --filter 'Category=Settings|Category=Sensors'"
     status: done
 
+  - id: T719
+    title: Expose audio and keep-awake controls without duplicate read-only sensors
+    milestone: M7
+    area: [core, agent, windows, integration, docs]
+    size: M
+    actor: agent
+    platform: any
+    depends_on: [T504, T505]
+    requirements: [R-03, R-05, R-06]
+    spec: [S03, S06, S10, S11]
+    description: >-
+      Expose live controls for media volume (number), mute (switch), keep-awake (switch)
+      and audio output/input devices (select) as system commands without breaking QoffeeLink v1.
+      Attach HaControl mappings to agent_media_volume and agent_media_mute while keeping
+      media_player working by id. Add reserved system commands agent_keep_awake,
+      agent_audio_output_device and agent_audio_input_device announced whenever the platform
+      provides power.keep_awake, audio.set_default_output or audio.set_default_input, and
+      stop seeding those three disabled in DefaultCommandSeeder. In Home Assistant, mark any
+      metric referenced as control.state_metric by a stateful command control (switch, number,
+      select, text) disabled by default and diagnostic so no active duplicate read-only sensor
+      is created alongside the control.
+    deliverables:
+      - src/QoffeeAutomat.Core/Commands/SystemCommands.cs
+      - src/QoffeeAutomat.Core/Manifest/ManifestService.cs
+      - src/QoffeeAutomat.Platform.Windows/Actions/DefaultCommandSeeder.cs
+      - custom_components/qoffeeautomat/manifest_manager.py
+      - custom_components/qoffeeautomat/entity.py
+      - custom_components/qoffeeautomat/sensor.py
+      - custom_components/qoffeeautomat/binary_sensor.py
+    acceptance:
+      - "agent_media_volume is announced as a number slider (0-100%, step 1) bound to audio.volume and agent_media_mute as a switch bound to audio.muted."
+      - "agent_keep_awake (switch), agent_audio_output_device (select) and agent_audio_input_device (select) are reserved system commands announced only when the platform provides their built-in action, and DefaultCommandSeeder no longer seeds those three."
+      - "In Home Assistant, metrics bound to a stateful command control's state_metric are disabled by default and categorized as diagnostic (never active duplicates), and update dynamically on manifest changes."
+      - "The media_player entity continues to work identically by command id."
+    verify:
+      - "dotnet test tests/QoffeeAutomat.Core.Tests --filter Category=Manifest"
+      - "pytest tests_integration/test_controls.py tests_integration/test_media_player.py tests_integration/test_init.py"
+    status: done
+
   - id: T720
     title: Add central command launcher select entity in Home Assistant
     milestone: M7

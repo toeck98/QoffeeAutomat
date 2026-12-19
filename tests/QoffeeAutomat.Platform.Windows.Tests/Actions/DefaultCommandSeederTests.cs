@@ -24,9 +24,6 @@ public sealed class DefaultCommandSeederTests : IDisposable
         "power_cancel",
         "session_lock",
         "session_logoff",
-        "power_keep_awake",
-        "audio_output_device",
-        "audio_input_device",
     ];
 
     private readonly TempDirectory _temp = new();
@@ -155,23 +152,20 @@ public sealed class DefaultCommandSeederTests : IDisposable
             Assert.True(commands.Single(candidate => candidate.Id == id).TimeoutSeconds > PowerActionSpec.MaxDelaySeconds, id);
         }
 
-        foreach (string id in new[] { "session_lock", "power_cancel", "power_keep_awake" })
+        foreach (string id in new[] { "session_lock", "power_cancel" })
         {
             Assert.Equal(30, commands.Single(candidate => candidate.Id == id).TimeoutSeconds);
         }
     }
 
     [Fact]
-    public async Task The_keep_awake_switch_is_stored_with_its_state_metric_and_the_cancel_button_runs_in_the_service()
+    public async Task The_cancel_button_runs_in_the_service_and_keep_awake_is_no_longer_seeded()
     {
         using ConfigStore store = await OpenStoreAsync();
         await NewSeeder(store).SeedAsync(CancellationToken.None);
         IReadOnlyList<CommandDocument> commands = store.Effective.List<CommandDocument>();
 
-        CommandDocument keepAwake = commands.Single(candidate => candidate.Id == "power_keep_awake");
-        Assert.Equal(HaControlTypes.Switch, keepAwake.HaControl!.Type);
-        Assert.Equal("On", keepAwake.HaControl.Parameter);
-        Assert.Equal("power.keep_awake", keepAwake.HaControl.StateMetric);
+        Assert.DoesNotContain(commands, candidate => candidate.Id is "power_keep_awake" or "audio_output_device" or "audio_input_device");
 
         CommandDocument cancel = commands.Single(candidate => candidate.Id == "power_cancel");
         Assert.Equal(HaControlTypes.Button, cancel.HaControl!.Type);
@@ -316,9 +310,6 @@ public sealed class DefaultCommandSeederTests : IDisposable
             "power_hibernate",
             "power_cancel",
             "session_logoff",
-            "power_keep_awake",
-            "audio_output_device",
-            "audio_input_device",
         ];
         Assert.Equal(expectedCreated, outcome.Created);
         Assert.Equal(DefaultIds.Order(StringComparer.Ordinal), Ids(store));

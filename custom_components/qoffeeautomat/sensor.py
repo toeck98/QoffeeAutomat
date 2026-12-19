@@ -23,7 +23,7 @@ from .entity import (
     async_setup_agents,
     parse_known,
 )
-from .manifest_manager import ManifestDiff
+from .manifest_manager import ManifestDiff, controlled_metrics
 from .protocol import MetricDescriptor, MetricValue
 from .runtime import (
     POWER_STATE_OPTIONS,
@@ -178,10 +178,13 @@ async def async_setup_entry(
                 if entity := entities.pop(removed.id, None):
                     await entity.async_discard()
             created: list[QoffeeAutomatSensor] = []
+            controlled = controlled_metrics(runtime.manifest_manager.manifest)
             for added in diff.added_metrics:
                 if added.kind != "sensor" or added.id in entities:
                     continue
-                entities[added.id] = sensor = QoffeeAutomatSensor(runtime, added)
+                entities[added.id] = sensor = QoffeeAutomatSensor(
+                    runtime, added, controlled=added.id in controlled
+                )
                 created.append(sensor)
             if created:
                 async_add_entities(created)
@@ -195,10 +198,14 @@ class QoffeeAutomatSensor(QoffeeAutomatMetricEntity, SensorEntity):
     """A sensor fed by one metric."""
 
     def __init__(
-        self, runtime: QoffeeAutomatRuntimeData, descriptor: MetricDescriptor
+        self,
+        runtime: QoffeeAutomatRuntimeData,
+        descriptor: MetricDescriptor,
+        *,
+        controlled: bool = False,
     ) -> None:
         """Create the sensor from the metric descriptor."""
-        super().__init__(runtime, descriptor, Platform.SENSOR)
+        super().__init__(runtime, descriptor, Platform.SENSOR, controlled=controlled)
         self._spec = build_spec(descriptor)
         self._attr_device_class = self._spec.device_class
         self._attr_native_unit_of_measurement = self._spec.unit

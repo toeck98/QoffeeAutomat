@@ -14,7 +14,7 @@ from .entity import (
     async_setup_agents,
     parse_known,
 )
-from .manifest_manager import ManifestDiff
+from .manifest_manager import ManifestDiff, controlled_metrics
 from .protocol import MetricDescriptor, MetricValue
 from .runtime import OnUnload, QoffeeAutomatConfigEntry, QoffeeAutomatRuntimeData
 
@@ -54,10 +54,13 @@ async def async_setup_entry(
                 if entity := entities.pop(removed.id, None):
                     await entity.async_discard()
             created: list[QoffeeAutomatBinarySensor] = []
+            controlled = controlled_metrics(runtime.manifest_manager.manifest)
             for added in diff.added_metrics:
                 if added.kind != "binary_sensor" or added.id in entities:
                     continue
-                entities[added.id] = sensor = QoffeeAutomatBinarySensor(runtime, added)
+                entities[added.id] = sensor = QoffeeAutomatBinarySensor(
+                    runtime, added, controlled=added.id in controlled
+                )
                 created.append(sensor)
             if created:
                 async_add_entities(created)
@@ -71,10 +74,16 @@ class QoffeeAutomatBinarySensor(QoffeeAutomatMetricEntity, BinarySensorEntity):
     """A binary sensor fed by one metric."""
 
     def __init__(
-        self, runtime: QoffeeAutomatRuntimeData, descriptor: MetricDescriptor
+        self,
+        runtime: QoffeeAutomatRuntimeData,
+        descriptor: MetricDescriptor,
+        *,
+        controlled: bool = False,
     ) -> None:
         """Create the binary sensor from the metric descriptor."""
-        super().__init__(runtime, descriptor, Platform.BINARY_SENSOR)
+        super().__init__(
+            runtime, descriptor, Platform.BINARY_SENSOR, controlled=controlled
+        )
         self._attr_device_class = parse_known(
             BinarySensorDeviceClass,
             descriptor.device_class,

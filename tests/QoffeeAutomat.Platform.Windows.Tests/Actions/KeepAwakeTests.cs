@@ -1,5 +1,6 @@
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Contracts.Link;
+using QoffeeAutomat.Core.Commands;
 using QoffeeAutomat.Core.Platform;
 using QoffeeAutomat.Platform.Windows.Actions;
 using QoffeeAutomat.Platform.Windows.Actions.Power;
@@ -352,9 +353,9 @@ public sealed class KeepAwakeTests
     }
 
     [Fact]
-    public void The_default_command_is_a_switch_on_On_whose_state_is_the_keep_awake_metric()
+    public void The_system_command_is_a_switch_on_On_whose_state_is_the_keep_awake_metric()
     {
-        CommandDocument command = DefaultCommandSeeder.DefaultCommands.Single(candidate => candidate.Id == "power_keep_awake");
+        CommandDocument command = SystemCommands.KeepAwake;
 
         Assert.Equal(RunAsValues.System, command.RunAs);
         Assert.Equal(WindowsActionNames.KeepAwake, Assert.IsType<BuiltinAction>(command.Action).Name);
@@ -362,7 +363,7 @@ public sealed class KeepAwakeTests
         Assert.Equal("On", command.HaControl.Parameter);
         Assert.Equal("power.keep_awake", command.HaControl.StateMetric);
         Assert.Contains(command.Parameters!, parameter => parameter.Name == "On" && parameter.Type == ParameterTypes.Flag);
-        Assert.False(command.Enabled);
-        Assert.False(command.ExposeToHa);
+        Assert.True(command.Enabled);
+        Assert.True(command.ExposeToHa);
     }
 }

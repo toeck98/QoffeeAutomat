@@ -127,8 +127,20 @@ async def test_setup_creates_entities_of_the_manifest(
     )
     assert device is not None
     registry = er.async_get(hass)
+    # ``audio.volume`` is bound to ``set_volume`` (state_metric), so its read-only
+    # sensor is disabled by default and diagnostic (not an active duplicate, D-050).
+    volume_sensor = registry.async_get(
+        entity_id_of(hass, "sensor", agent_id, "audio.volume")
+    )
+    assert volume_sensor is not None
+    assert volume_sensor.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert volume_sensor.entity_category == "diagnostic"
+    assert hass.states.get(volume_sensor.entity_id) is None
     assert {
-        entity.unique_id for entity in er.async_entries_for_device(registry, device.id)
+        entity.unique_id
+        for entity in er.async_entries_for_device(
+            registry, device.id, include_disabled_entities=True
+        )
     } == {
         f"{agent_id}_{key}"
         for key in (
@@ -236,11 +248,11 @@ async def test_added_and_removed_metric_changes_entities_without_reload(
     entry = await entry_factory()
     runtime = runtime_of(entry)
     agent_id = fake_agent.agent_id
-    removed_entity_id = entity_id_of(hass, "sensor", agent_id, "audio.volume")
+    removed_entity_id = entity_id_of(hass, "sensor", agent_id, "cpu.usage")
 
     fake_agent.set_manifest(
         changed_manifest(
-            fake_agent, add_metrics=[MEMORY_METRIC], remove_metrics=["audio.volume"]
+            fake_agent, add_metrics=[MEMORY_METRIC], remove_metrics=["cpu.usage"]
         )
     )
     await fake_agent.send_manifest_changed()
@@ -249,7 +261,7 @@ async def test_added_and_removed_metric_changes_entities_without_reload(
     )
     await hass.async_block_till_done()
 
-    assert find_entity_id(hass, "sensor", agent_id, "audio.volume") is None
+    assert find_entity_id(hass, "sensor", agent_id, "cpu.usage") is None
     assert hass.states.get(removed_entity_id) is None
     new_entity_id = entity_id_of(hass, "sensor", agent_id, "memory.used")
     assert hass.states.get(new_entity_id) is not None
@@ -343,24 +355,24 @@ async def test_changed_descriptor_keeps_the_entity_customisations(
     entry = await entry_factory()
     registry = er.async_get(hass)
     agent_id = fake_agent.agent_id
-    entity_id = entity_id_of(hass, "sensor", agent_id, "audio.volume")
-    registry.async_update_entity(entity_id, name="Speaker volume")
+    entity_id = entity_id_of(hass, "sensor", agent_id, "cpu.usage")
+    registry.async_update_entity(entity_id, name="Processor load")
     await hass.async_block_till_done()
 
     manifest = changed_manifest(fake_agent)
     for metric in manifest["metrics"]:
-        if metric["id"] == "audio.volume":
-            metric["unit"] = "dB"
+        if metric["id"] == "cpu.usage":
+            metric["unit"] = "kHz"
     fake_agent.set_manifest(manifest)
     await fake_agent.send_manifest_changed()
     await fake_agent.wait_for(
-        lambda: attribute_of(hass, entity_id, "unit_of_measurement") == "dB"
+        lambda: attribute_of(hass, entity_id, "unit_of_measurement") == "kHz"
     )
 
-    assert entity_id_of(hass, "sensor", agent_id, "audio.volume") == entity_id
+    assert entity_id_of(hass, "sensor", agent_id, "cpu.usage") == entity_id
     entry = registry.async_get(entity_id)
     assert entry is not None
-    assert entry.name == "Speaker volume"
+    assert entry.name == "Processor load"
 
 
 async def test_manifest_is_only_fetched_for_a_new_revision(

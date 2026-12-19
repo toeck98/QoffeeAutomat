@@ -3,7 +3,6 @@ using System.Text.Json;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using QoffeeAutomat.Contracts.Config;
-using QoffeeAutomat.Contracts.Session;
 using QoffeeAutomat.Core.Config;
 using QoffeeAutomat.Core.IO;
 using QoffeeAutomat.Core.Platform;
@@ -68,6 +67,10 @@ public sealed class DefaultCommandSeeder
     }
 
     /// <summary>The default commands: the power actions run in the service, the session actions in the session of the user.</summary>
+    /// <remarks>
+    /// Keep awake and the audio output/input device selectors are exposed automatically as system commands
+    /// (<c>agent_keep_awake</c>, <c>agent_audio_output_device</c>, <c>agent_audio_input_device</c>; T719, D-050) and are no longer seeded here.
+    /// </remarks>
     public static IReadOnlyList<CommandDocument> DefaultCommands { get; } =
     [
         // The commands that can wait (T715) carry all variables of their action (Force, DelaySeconds, Message), so an automation can pass a
@@ -79,29 +82,6 @@ public sealed class DefaultCommandSeeder
         Command(WindowsActionNames.CancelPending, "power_cancel", "Cancel pending power action", "Cancels the delayed shutdown, restart, sleep, hibernate or log off that is waiting.", "mdi:cancel", RunAsValues.System, withParameters: false),
         Command(WindowsActionNames.LockSession, "session_lock", "Lock", "Locks the session of the logged-in user.", "mdi:lock", RunAsValues.User, withParameters: false),
         Command(WindowsActionNames.Logoff, "session_logoff", "Log off", "Logs the logged-in user off.", "mdi:logout", RunAsValues.User, withParameters: true),
-
-        // The keep-awake switch (T715): a switch in Home Assistant whose state is the real one, the metric power.keep_awake, so it turns
-        // off by itself when the time is over. Like the others it is disabled and not exposed until the user switches it on.
-        KeepAwakeSwitch(),
-
-        // The audio device switches (T713): a select in Home Assistant that lists the active devices (optionsFrom) and shows the
-        // current default device (the state metric). Like the others they are disabled and not exposed until the user switches them on.
-        DeviceSelect(
-            WindowsActionNames.SetDefaultOutput,
-            "audio_output_device",
-            "Audio output device",
-            "Switches the default audio playback device. The options are the active playback devices.",
-            "mdi:speaker",
-            SessionMetricIds.AudioOutputDevice,
-            "playback"),
-        DeviceSelect(
-            WindowsActionNames.SetDefaultInput,
-            "audio_input_device",
-            "Audio input device",
-            "Switches the default audio recording device. The options are the active recording devices.",
-            "mdi:microphone-settings",
-            SessionMetricIds.AudioInputDevice,
-            "recording"),
     ];
 
     /// <summary>Creates the default commands when this is the first start with an empty configuration.</summary>
@@ -149,30 +129,6 @@ public sealed class DefaultCommandSeeder
         return new SeedOutcome(SeedStatus.Seeded, created);
     }
 
-    /// <summary>The command <c>power_keep_awake</c>: a switch on the variable <c>On</c> whose state is the metric <c>power.keep_awake</c>.</summary>
-    private static CommandDocument KeepAwakeSwitch()
-    {
-        BuiltinActionDescriptor descriptor = WindowsActionCatalog.Find(WindowsActionNames.KeepAwake)
-            ?? throw new InvalidOperationException($"The built-in action '{WindowsActionNames.KeepAwake}' is not in the catalog.");
-        return new CommandDocument(
-            DocumentSchema.CommandVersion,
-            "power_keep_awake",
-            "Keep awake",
-            Enabled: false,
-            ExposeToHa: false,
-            RunAsValues.System,
-            new BuiltinAction(WindowsActionNames.KeepAwake),
-            "Keeps the computer from going to sleep while the switch is on. The request ends with the agent and is not restored after a restart.",
-            "mdi:coffee",
-            Parameters: descriptor.Parameters,
-            HaControl: new HaControl(HaControlTypes.Switch, PowerActionSpec.On, PowerActionSpec.KeepAwakeMetric),
-            TimeoutSeconds: 30,
-            Concurrency: ConcurrencyModes.Exclusive,
-            CooldownSeconds: 0,
-            CaptureOutput: true,
-            Origin: DocumentOrigins.Local);
-    }
-
     private static CommandDocument Command(string action, string id, string name, string description, string icon, string runAs, bool withParameters)
     {
         BuiltinActionDescriptor descriptor = WindowsActionCatalog.Find(action)
@@ -192,39 +148,6 @@ public sealed class DefaultCommandSeeder
             TimeoutSeconds: descriptor.Parameters.Any(parameter => parameter.Name == PowerActionSpec.DelaySeconds)
                 ? PowerActionSpec.MaxDelaySeconds + 60
                 : 30,
-            Concurrency: ConcurrencyModes.Exclusive,
-            CooldownSeconds: 0,
-            CaptureOutput: true,
-            Origin: DocumentOrigins.Local);
-    }
-
-    /// <summary>
-    /// A command that switches an audio device: the variable <c>Device</c> is an enum whose options come from the device metric
-    /// (<c>optionsFrom</c>), the Home Assistant control is a <c>select</c> on that variable, and the same metric reports the state.
-    /// </summary>
-    private static CommandDocument DeviceSelect(string action, string id, string name, string description, string icon, string metricId, string kind)
-    {
-        return new CommandDocument(
-            DocumentSchema.CommandVersion,
-            id,
-            name,
-            Enabled: false,
-            ExposeToHa: false,
-            RunAsValues.User,
-            new BuiltinAction(action),
-            description,
-            icon,
-            Parameters:
-            [
-                new ParameterDefinition(
-                    AudioDeviceSpec.Device,
-                    ParameterTypes.Choice,
-                    Required: true,
-                    OptionsFrom: metricId,
-                    Description: "The " + kind + " device that becomes the default."),
-            ],
-            HaControl: new HaControl(HaControlTypes.Select, AudioDeviceSpec.Device, metricId),
-            TimeoutSeconds: 30,
             Concurrency: ConcurrencyModes.Exclusive,
             CooldownSeconds: 0,
             CaptureOutput: true,
