@@ -24,7 +24,7 @@ public sealed class ConfigWatcherTests
 
         string path = CommandPath(temp, "my_command");
         string text = await File.ReadAllTextAsync(path);
-        await File.WriteAllTextAsync(path, text.Replace("Before", "Edited by hand", StringComparison.Ordinal));
+        await WriteExternallyAsync(temp, path, text.Replace("Before", "Edited by hand", StringComparison.Ordinal));
 
         ConfigChange change = await NextAsync(subscription);
 
@@ -114,7 +114,7 @@ public sealed class ConfigWatcherTests
         string path = CommandPath(temp, "my_command");
         string good = await File.ReadAllTextAsync(path);
 
-        await File.WriteAllTextAsync(path, "{ definitely not json");
+        await WriteExternallyAsync(temp, path, "{ definitely not json");
         await WaitUntilAsync(() =>
         {
             if (store.Problems.Count != 1)
@@ -138,7 +138,7 @@ public sealed class ConfigWatcherTests
         Assert.False(subscription.Changes.TryRead(out _));
         Assert.Equal("{ definitely not json", await File.ReadAllTextAsync(path)); // never rewritten
 
-        await File.WriteAllTextAsync(path, good.Replace("Good", "Fixed", StringComparison.Ordinal));
+        await WriteExternallyAsync(temp, path, good.Replace("Good", "Fixed", StringComparison.Ordinal));
         ConfigChange change = await NextAsync(subscription);
 
         Assert.Equal(ConfigChangeType.Updated, change.Type);
@@ -155,7 +155,7 @@ public sealed class ConfigWatcherTests
         using ConfigSubscription subscription = store.Subscribe();
 
         string path = temp.Combine("scripts", "hand_made.ps1");
-        await File.WriteAllTextAsync(path, "Write-Output 1");
+        await WriteExternallyAsync(temp, path, "Write-Output 1");
         ConfigChange added = await NextAsync(subscription);
 
         Assert.Equal(ConfigKind.Script, added.Kind);
@@ -165,7 +165,7 @@ public sealed class ConfigWatcherTests
         Assert.Equal("Write-Output 1", (await store.Effective.GetScriptAsync("hand_made.ps1", CancellationToken.None))!.Content);
         await AssertNoFurtherChangeAsync(subscription);
 
-        await File.WriteAllTextAsync(path, "Write-Output 2");
+        await WriteExternallyAsync(temp, path, "Write-Output 2");
         ConfigChange updated = await NextAsync(subscription);
         Assert.Equal(ConfigChangeType.Updated, updated.Type);
         await AssertNoFurtherChangeAsync(subscription);
@@ -185,7 +185,7 @@ public sealed class ConfigWatcherTests
         using ConfigSubscription subscription = store.Subscribe();
         string path = CommandPath(temp, "my_command");
 
-        await File.WriteAllTextAsync(path, await File.ReadAllTextAsync(path));
+        await WriteExternallyAsync(temp, path, await File.ReadAllTextAsync(path));
 
         await AssertNoFurtherChangeAsync(subscription);
     }
@@ -202,6 +202,17 @@ public sealed class ConfigWatcherTests
         await File.WriteAllTextAsync(HistoryPath(temp, "commands", "my_command", 99), "{}");
 
         await AssertNoFurtherChangeAsync(subscription);
+    }
+
+    // Stage outside the watched directories and move atomically so Linux inotify never sees a
+    // transient 0-byte file between open(O_CREAT | O_TRUNC) and write().
+    private static async Task WriteExternallyAsync(TempDirectory temp, string targetPath, string content)
+    {
+        string stagingDirectory = temp.Combine("staging");
+        Directory.CreateDirectory(stagingDirectory);
+        string stagedPath = Path.Combine(stagingDirectory, Guid.NewGuid().ToString("N"));
+        await File.WriteAllTextAsync(stagedPath, content);
+        File.Move(stagedPath, targetPath, overwrite: true);
     }
 
     private static async Task<ConfigChange> NextAsync(ConfigSubscription subscription)
