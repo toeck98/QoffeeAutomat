@@ -144,6 +144,7 @@ public sealed class ManifestService : IManifestSource, IDisposable
         IBuiltinActionProvider? builtinActions = _builtinActions?.Invoke();
         IReadOnlyList<string>? systemActions = MatchingSystemActions(builtinActions);
         IReadOnlyList<CommandDocument> commands = _commands.Commands;
+        IReadOnlyList<CommandDocument> appCommands = _commands.AppCommands;
         IReadOnlyList<MetricCatalogEntry> catalog = _metrics.Catalog;
 
         ManifestChangedEventArgs? change = null;
@@ -152,6 +153,7 @@ public sealed class ManifestService : IManifestSource, IDisposable
         {
             Snapshot cached = _snapshot;
             if (ReferenceEquals(cached.Commands, commands)
+                && ReferenceEquals(cached.AppCommands, appCommands)
                 && ReferenceEquals(cached.Catalog, catalog)
                 && SameAgent(cached.Agent, agent)
                 && SameList(cached.Features, features)
@@ -160,7 +162,7 @@ public sealed class ManifestService : IManifestSource, IDisposable
                 return cached.Manifest;
             }
 
-            Snapshot rebuilt = BuildSnapshot(agent, features, builtinActions, systemActions, commands, catalog);
+            Snapshot rebuilt = BuildSnapshot(agent, features, builtinActions, systemActions, commands, appCommands, catalog);
             _snapshot = rebuilt;
             result = rebuilt.Manifest;
             if (!string.Equals(cached.Manifest.Rev, rebuilt.Manifest.Rev, StringComparison.Ordinal))
@@ -284,7 +286,7 @@ public sealed class ManifestService : IManifestSource, IDisposable
     private Snapshot BuildSnapshot()
     {
         IBuiltinActionProvider? builtinActions = _builtinActions?.Invoke();
-        return BuildSnapshot(_agent(), _features?.Invoke(), builtinActions, MatchingSystemActions(builtinActions), _commands.Commands, _metrics.Catalog);
+        return BuildSnapshot(_agent(), _features?.Invoke(), builtinActions, MatchingSystemActions(builtinActions), _commands.Commands, _commands.AppCommands, _metrics.Catalog);
     }
 
     private Snapshot BuildSnapshot(
@@ -293,17 +295,18 @@ public sealed class ManifestService : IManifestSource, IDisposable
         IBuiltinActionProvider? builtinActions,
         IReadOnlyList<string>? systemActions,
         IReadOnlyList<CommandDocument> commands,
+        IReadOnlyList<CommandDocument> appCommands,
         IReadOnlyList<MetricCatalogEntry> catalog)
     {
         // The system commands (the maintenance mode switch, T705; the commands behind the features notify and media, T702 and
-        // T716; keep-awake and audio device selectors, T719) are announced like stored commands; those of a feature or optional
-        // built-in action only when the agent announces the feature or provides the action.
+        // T716; keep-awake and audio device selectors, T719) and generated app commands (D-052, T721) are announced like stored
+        // commands; those of a feature or optional built-in action only when the agent announces the feature or provides the action.
         IEnumerable<CommandDocument> supported = _platformSupport is { } support ? commands.Where(support.IsSupported) : commands;
         IEnumerable<CommandDocument> announced = _includeSystemCommands
-            ? [.. supported, .. SystemCommands.Announced(features, builtinActions)]
-            : supported;
+            ? [.. supported, .. appCommands, .. SystemCommands.Announced(features, builtinActions)]
+            : [.. supported, .. appCommands];
         LinkManifest manifest = ManifestBuilder.Build(agent, catalog, announced, EventCatalog.Types, features);
-        return new Snapshot(agent, features, systemActions, commands, catalog, manifest);
+        return new Snapshot(agent, features, systemActions, commands, appCommands, catalog, manifest);
     }
 
     private void OnSourceChanged(object? sender, EventArgs e)
@@ -361,6 +364,7 @@ public sealed class ManifestService : IManifestSource, IDisposable
         IReadOnlyList<string>? Features,
         IReadOnlyList<string>? SystemActions,
         IReadOnlyList<CommandDocument> Commands,
+        IReadOnlyList<CommandDocument> AppCommands,
         IReadOnlyList<MetricCatalogEntry> Catalog,
         LinkManifest Manifest);
 }

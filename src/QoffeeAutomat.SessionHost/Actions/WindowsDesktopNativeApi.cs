@@ -209,4 +209,130 @@ public sealed class SystemProcessControl : IProcessControl
             return exception.Message;
         }
     }
+
+    /// <inheritdoc />
+    public async Task<ProcessStopOutcome> StopAsync(IReadOnlyList<int> processIds, string stopMode, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(processIds);
+
+        if (processIds.Count == 0)
+        {
+            return new ProcessStopOutcome(0, 0, 0, 0);
+        }
+
+        int graceful = 0;
+        int killed = 0;
+        int remaining = 0;
+        string? firstError = null;
+        var pending = new List<int>(processIds);
+
+        var waitTargets = new List<int>();
+        var immediateKill = new List<int>();
+        if (stopMode is not "kill")
+        {
+            foreach (int pid in pending)
+            {
+                try
+                {
+                    using Process process = Process.GetProcessById(pid);
+                    if (process.HasExited)
+                    {
+                        graceful++;
+                        continue;
+                    }
+
+                    bool requested = process.CloseMainWindow();
+                    if (requested || stopMode == "graceful")
+                    {
+                        waitTargets.Add(pid);
+                    }
+                    else
+                    {
+                        immediateKill.Add(pid);
+                    }
+                }
+                catch (ArgumentException)
+                {
+                    graceful++;
+                }
+                catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or NotSupportedException)
+                {
+                    firstError ??= exception.Message;
+                    immediateKill.Add(pid);
+                }
+            }
+
+            if (waitTargets.Count > 0)
+            {
+                DateTime deadline = DateTime.UtcNow + timeout;
+                while (waitTargets.Count > 0 && DateTime.UtcNow < deadline)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    for (int index = waitTargets.Count - 1; index >= 0; index--)
+                    {
+                        if (HasExited(waitTargets[index]))
+                        {
+                            graceful++;
+                            waitTargets.RemoveAt(index);
+                        }
+                    }
+
+                    if (waitTargets.Count > 0)
+                    {
+                        await Task.Delay(TimeSpan.FromMilliseconds(100), cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                for (int index = waitTargets.Count - 1; index >= 0; index--)
+                {
+                    if (HasExited(waitTargets[index]))
+                    {
+                        graceful++;
+                        waitTargets.RemoveAt(index);
+                    }
+                }
+            }
+
+            pending = [.. immediateKill, .. waitTargets];
+        }
+
+        if (stopMode == "graceful")
+        {
+            remaining = pending.Count;
+            return new ProcessStopOutcome(processIds.Count, graceful, killed, remaining, firstError);
+        }
+
+        foreach (int pid in pending)
+        {
+            string? failure = await KillTreeAsync(pid, cancellationToken).ConfigureAwait(false);
+            if (failure is null)
+            {
+                killed++;
+            }
+            else
+            {
+                remaining++;
+                firstError ??= failure;
+            }
+        }
+
+        return new ProcessStopOutcome(processIds.Count, graceful, killed, remaining, firstError);
+    }
+
+    private static bool HasExited(int processId)
+    {
+        try
+        {
+            using Process process = Process.GetProcessById(processId);
+            return process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        {
+            return false;
+        }
+    }
 }

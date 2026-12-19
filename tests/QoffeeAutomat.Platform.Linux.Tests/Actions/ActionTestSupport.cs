@@ -78,12 +78,22 @@ internal sealed class FakeUserProcesses : IUserProcesses
 {
     public List<string> Killed { get; } = [];
 
+    public List<(string Name, string StopMode, TimeSpan Timeout)> Stopped { get; } = [];
+
     public int Count { get; set; } = 1;
 
     public int Kill(string name)
     {
         Killed.Add(name);
         return Count;
+    }
+
+    public Task<LinuxProcessStopOutcome> StopAsync(string name, string stopMode, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        Stopped.Add((name, stopMode, timeout));
+        int graceful = stopMode == "kill" ? 0 : Count;
+        int killed = stopMode == "kill" ? Count : 0;
+        return Task.FromResult(new LinuxProcessStopOutcome(Count, graceful, killed, 0));
     }
 }
 

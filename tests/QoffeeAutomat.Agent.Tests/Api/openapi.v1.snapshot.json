@@ -30,6 +30,322 @@
         ]
       }
     },
+    "/api/v1/apps": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "Lists all managed applications with their live running state.",
+        "operationId": "listApps",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/apps/{id}": {
+      "get": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "Reads a managed application with its live running state; the ETag is its revision.",
+        "operationId": "getApp",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppItem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "Creates or replaces a managed application.",
+        "operationId": "putApp",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The ETag of the document as read; a stale value is refused with 412.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppDocument"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "Deletes a managed application; its earlier revisions are kept.",
+        "operationId": "deleteApp",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The ETag of the document as read; a stale value is refused with 412.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/apps/{id}/control": {
+      "post": {
+        "tags": [
+          "Apps"
+        ],
+        "summary": "Starts or stops a managed application through its generated command.",
+        "operationId": "controlApp",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppControlRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppControlStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -4393,6 +4709,397 @@
           "type",
           "title",
           "status"
+        ]
+      },
+      "AppControlRequest": {
+        "type": "object",
+        "properties": {
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "running"
+        ]
+      },
+      "AppControlStarted": {
+        "type": "object",
+        "properties": {
+          "runId": {
+            "type": "string"
+          },
+          "appId": {
+            "type": "string"
+          },
+          "running": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "runId",
+          "appId",
+          "running"
+        ]
+      },
+      "AppDocument": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "exposeToHa": {
+            "type": "boolean"
+          },
+          "executable": {
+            "type": "string"
+          },
+          "args": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "default": null
+          },
+          "workingDirectory": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "processName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "runAs": {
+            "type": "string",
+            "default": "user"
+          },
+          "stopMode": {
+            "type": "string",
+            "default": "graceful_then_kill"
+          },
+          "stopTimeoutSeconds": {
+            "type": "integer",
+            "default": 5
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "revision": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "updatedAt": {
+            "default": null
+          },
+          "origin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "id",
+          "name",
+          "enabled",
+          "exposeToHa",
+          "executable"
+        ]
+      },
+      "AppItem": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "object",
+            "properties": {
+              "schemaVersion": {
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "exposeToHa": {
+                "type": "boolean"
+              },
+              "executable": {
+                "type": "string"
+              },
+              "args": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "string"
+                },
+                "default": null
+              },
+              "workingDirectory": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "processName": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "runAs": {
+                "type": "string",
+                "default": "user"
+              },
+              "stopMode": {
+                "type": "string",
+                "default": "graceful_then_kill"
+              },
+              "stopTimeoutSeconds": {
+                "type": "integer",
+                "default": 5
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "icon": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "revision": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "updatedAt": {
+                "default": null
+              },
+              "origin": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "schemaVersion",
+              "id",
+              "name",
+              "enabled",
+              "exposeToHa",
+              "executable"
+            ]
+          },
+          "state": {
+            "type": "object",
+            "properties": {
+              "appId": {
+                "type": "string"
+              },
+              "running": {
+                "type": "boolean"
+              },
+              "effectiveProcessName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "appId",
+              "running",
+              "effectiveProcessName"
+            ]
+          }
+        },
+        "required": [
+          "app",
+          "state"
+        ]
+      },
+      "AppList": {
+        "type": "object",
+        "properties": {
+          "apps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "app": {
+                  "type": "object",
+                  "properties": {
+                    "schemaVersion": {
+                      "type": "integer"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "exposeToHa": {
+                      "type": "boolean"
+                    },
+                    "executable": {
+                      "type": "string"
+                    },
+                    "args": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "string"
+                      },
+                      "default": null
+                    },
+                    "workingDirectory": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "processName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "runAs": {
+                      "type": "string",
+                      "default": "user"
+                    },
+                    "stopMode": {
+                      "type": "string",
+                      "default": "graceful_then_kill"
+                    },
+                    "stopTimeoutSeconds": {
+                      "type": "integer",
+                      "default": 5
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "icon": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "revision": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "updatedAt": {
+                      "default": null
+                    },
+                    "origin": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    }
+                  },
+                  "required": [
+                    "schemaVersion",
+                    "id",
+                    "name",
+                    "enabled",
+                    "exposeToHa",
+                    "executable"
+                  ]
+                },
+                "state": {
+                  "type": "object",
+                  "properties": {
+                    "appId": {
+                      "type": "string"
+                    },
+                    "running": {
+                      "type": "boolean"
+                    },
+                    "effectiveProcessName": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "appId",
+                    "running",
+                    "effectiveProcessName"
+                  ]
+                }
+              },
+              "required": [
+                "app",
+                "state"
+              ]
+            }
+          }
+        },
+        "required": [
+          "apps"
         ]
       },
       "AuthMeResponse": {

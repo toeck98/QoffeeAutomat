@@ -47,6 +47,9 @@ public sealed class UserBuiltinActions : IBuiltinActionProvider
     /// <summary>The name of <c>process.kill</c>.</summary>
     public const string ProcessKill = "process.kill";
 
+    /// <summary>The name of <c>process.stop</c>.</summary>
+    public const string ProcessStop = ProcessStopSpec.ActionName;
+
     /// <summary>The name of <c>notify.toast</c>.</summary>
     public const string NotifyToast = NotifyToastSpec.ActionName;
 
@@ -173,6 +176,7 @@ public sealed class UserBuiltinActions : IBuiltinActionProvider
         new(MediaControl, MediaControlSpec.ActionTitle, RunAsValues.User, MediaControlSpec.Parameters, MediaControlSpec.ActionDescription),
         new(SetDefaultOutput, AudioDeviceSpec.OutputTitle, RunAsValues.User, AudioDeviceSpec.OutputParameters, AudioDeviceSpec.OutputDescription),
         new(SetDefaultInput, AudioDeviceSpec.InputTitle, RunAsValues.User, AudioDeviceSpec.InputParameters, AudioDeviceSpec.InputDescription),
+        new(ProcessStop, ProcessStopSpec.ActionTitle, RunAsValues.User, ProcessStopSpec.Parameters, ProcessStopSpec.ActionDescription),
     ];
 
     private readonly IDesktopNativeApi _desktop;
@@ -320,6 +324,8 @@ public sealed class UserBuiltinActions : IBuiltinActionProvider
                 return OpenUrlAction(variables);
             case ProcessKill:
                 return await KillAction(variables, cancellationToken).ConfigureAwait(false);
+            case ProcessStop:
+                return await StopAction(variables, cancellationToken).ConfigureAwait(false);
             case NotifyToast:
                 return NotifyAction(variables);
             case MediaControl:
@@ -566,5 +572,56 @@ public sealed class UserBuiltinActions : IBuiltinActionProvider
         return failures.Count == 0
             ? Done(summary)
             : new ExecutionResult(1, summary, $"{failures.Count.ToString(CultureInfo.InvariantCulture)} process(es) could not be ended: {failures[0]}");
+    }
+
+    private async ValueTask<ExecutionResult> StopAction(IReadOnlyDictionary<string, object> variables, CancellationToken cancellationToken)
+    {
+        string? problem = LaunchPolicy.CheckProcessName(BuiltinActionVariables.GetString(variables, ProcessStopSpec.ProcessName), out string name);
+        if (problem is not null)
+        {
+            return Invalid(problem);
+        }
+
+        string stopMode = BuiltinActionVariables.GetString(variables, ProcessStopSpec.StopMode) ?? AppStopModes.GracefulThenKill;
+        if (!AppStopModes.All.Contains(stopMode, StringComparer.Ordinal))
+        {
+            return Invalid("StopMode must be graceful_then_kill, graceful or kill.");
+        }
+
+        long timeoutSeconds = BuiltinActionVariables.GetLong(variables, ProcessStopSpec.TimeoutSeconds) ?? ProcessStopSpec.DefaultTimeoutSeconds;
+        if (timeoutSeconds is < ProcessStopSpec.MinTimeoutSeconds or > ProcessStopSpec.MaxTimeoutSeconds)
+        {
+            return Invalid($"TimeoutSeconds must be between {ProcessStopSpec.MinTimeoutSeconds} and {ProcessStopSpec.MaxTimeoutSeconds}.");
+        }
+
+        string normalized = AppNames.StripExeExtension(name);
+        int[] targets = [.. _processes.FindByName(normalized).Where(id => id != _processes.CurrentProcessId)];
+        ProcessStopOutcome outcome = await _processes
+            .StopAsync(targets, stopMode, TimeSpan.FromSeconds(timeoutSeconds), cancellationToken)
+            .ConfigureAwait(false);
+
+        string json = FormatStopOutcome(normalized, stopMode, outcome);
+        return outcome.Remaining == 0
+            ? Done(json)
+            : new ExecutionResult(1, json, outcome.Error ?? $"{outcome.Remaining.ToString(CultureInfo.InvariantCulture)} process(es) named '{normalized}' could not be stopped.");
+    }
+
+    private static string FormatStopOutcome(string processName, string stopMode, ProcessStopOutcome outcome)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("processName", processName);
+            writer.WriteString("stopMode", stopMode);
+            writer.WriteNumber("matched", outcome.Matched);
+            writer.WriteNumber("stopped", outcome.Stopped);
+            writer.WriteNumber("graceful", outcome.Graceful);
+            writer.WriteNumber("killed", outcome.Killed);
+            writer.WriteNumber("remaining", outcome.Remaining);
+            writer.WriteEndObject();
+        }
+
+        return System.Text.Encoding.UTF8.GetString(stream.ToArray());
     }
 }

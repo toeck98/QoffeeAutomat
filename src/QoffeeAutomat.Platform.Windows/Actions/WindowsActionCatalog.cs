@@ -52,6 +52,9 @@ public static class WindowsActionNames
     /// <summary>Ends the processes of the user that have a given name.</summary>
     public const string ProcessKill = "process.kill";
 
+    /// <summary>Stops processes matching a name gracefully, forcibly, or gracefully then kill (D-052, T721).</summary>
+    public const string ProcessStop = ProcessStopSpec.ActionName;
+
     /// <summary>Shows a toast notification on the desktop of the user (T702).</summary>
     public const string NotifyToast = "notify.toast";
 
@@ -310,6 +313,12 @@ public static class WindowsActionCatalog
             RunAsValues.User,
             AudioDeviceSpec.InputParameters,
             AudioDeviceSpec.InputDescription),
+        new(
+            WindowsActionNames.ProcessStop,
+            ProcessStopSpec.ActionTitle,
+            RunAsValues.User,
+            ProcessStopSpec.Parameters,
+            ProcessStopSpec.ActionDescription),
     ];
 
     /// <summary>Every action, in the order the editor shows them.</summary>

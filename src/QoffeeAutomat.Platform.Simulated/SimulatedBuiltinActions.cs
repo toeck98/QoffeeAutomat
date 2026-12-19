@@ -43,7 +43,22 @@ public sealed class SimulatedBuiltinActions : IBuiltinActionProvider
                 new ParameterDefinition("ExitCode", ParameterTypes.WholeNumber, Min: 1, Max: 255),
             ],
             "Exits with a non-zero code (1 unless ExitCode is given)."),
+        new(
+            ProcessStopSpec.ActionName,
+            ProcessStopSpec.ActionTitle,
+            RunAsValues.User,
+            ProcessStopSpec.Parameters,
+            ProcessStopSpec.ActionDescription),
     ];
+
+    private readonly SimulatedProcessTracker? _processes;
+
+    /// <summary>Creates the provider.</summary>
+    /// <param name="processes">Optional process tracker used by <c>process.stop</c>.</param>
+    public SimulatedBuiltinActions(SimulatedProcessTracker? processes = null)
+    {
+        _processes = processes;
+    }
 
     /// <inheritdoc />
     public IReadOnlyList<BuiltinActionDescriptor> Actions => Descriptors;
@@ -62,10 +77,53 @@ public sealed class SimulatedBuiltinActions : IBuiltinActionProvider
         {
             EchoName => new ExecutionResult(0, Echo(variables), string.Empty),
             FailName => Fail(variables),
+            ProcessStopSpec.ActionName => StopProcess(variables),
             _ => new ExecutionResult(127, string.Empty, $"Unknown built-in action '{name}'.", ErrorCodes.BadRequest),
         };
 
         return ValueTask.FromResult(result);
+    }
+
+    private ExecutionResult StopProcess(IReadOnlyDictionary<string, object> variables)
+    {
+        string? rawName = BuiltinActionVariables.GetString(variables, ProcessStopSpec.ProcessName);
+        if (string.IsNullOrWhiteSpace(rawName))
+        {
+            return ExecutionResult.Failure(ErrorCodes.InvalidVars, "ProcessName is required.");
+        }
+
+        string stopMode = BuiltinActionVariables.GetString(variables, ProcessStopSpec.StopMode) ?? AppStopModes.GracefulThenKill;
+        if (!AppStopModes.All.Contains(stopMode, StringComparer.Ordinal))
+        {
+            return ExecutionResult.Failure(ErrorCodes.InvalidVars, "StopMode must be graceful_then_kill, graceful or kill.");
+        }
+
+        long timeout = BuiltinActionVariables.GetLong(variables, ProcessStopSpec.TimeoutSeconds) ?? ProcessStopSpec.DefaultTimeoutSeconds;
+        if (timeout is < ProcessStopSpec.MinTimeoutSeconds or > ProcessStopSpec.MaxTimeoutSeconds)
+        {
+            return ExecutionResult.Failure(ErrorCodes.InvalidVars, $"TimeoutSeconds must be between {ProcessStopSpec.MinTimeoutSeconds} and {ProcessStopSpec.MaxTimeoutSeconds}.");
+        }
+
+        string normalized = AppNames.EffectiveProcessName(null, rawName);
+        int stopped = _processes?.MarkStopped(normalized) ?? 0;
+        int graceful = stopped > 0 && stopMode != AppStopModes.Kill ? stopped : 0;
+        int killed = stopped > 0 && stopMode == AppStopModes.Kill ? stopped : 0;
+
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("processName", normalized);
+            writer.WriteString("stopMode", stopMode);
+            writer.WriteNumber("matched", stopped);
+            writer.WriteNumber("stopped", stopped);
+            writer.WriteNumber("graceful", graceful);
+            writer.WriteNumber("killed", killed);
+            writer.WriteNumber("remaining", 0);
+            writer.WriteEndObject();
+        }
+
+        return new ExecutionResult(0, Encoding.UTF8.GetString(stream.ToArray()), string.Empty);
     }
 
     private static ExecutionResult Fail(IReadOnlyDictionary<string, object> variables)

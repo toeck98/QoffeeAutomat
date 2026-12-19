@@ -86,16 +86,19 @@ public sealed class SimulatedServiceAdvertiser : IServiceAdvertiser
 public sealed class SimulatedElevatedLauncher : IElevatedLauncher
 {
     private readonly ISessionBridge _session;
+    private readonly SimulatedProcessTracker? _processes;
     private readonly object _gate = new();
     private readonly List<ProcessLaunchRequest> _launches = [];
     private volatile bool _elevationAvailable = true;
 
     /// <summary>Creates the launcher.</summary>
     /// <param name="session">The session whose user would be elevated.</param>
-    public SimulatedElevatedLauncher(ISessionBridge session)
+    /// <param name="processes">Optional process tracker to mark launched executables as running.</param>
+    public SimulatedElevatedLauncher(ISessionBridge session, SimulatedProcessTracker? processes = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         _session = session;
+        _processes = processes;
     }
 
     /// <summary>Switch: false makes every launch fail with <see cref="ErrorCodes.ElevationUnavailable"/>.</summary>
@@ -140,6 +143,8 @@ public sealed class SimulatedElevatedLauncher : IElevatedLauncher
         {
             _launches.Add(request);
         }
+
+        _processes?.MarkStarted(request.FileName);
 
         return ValueTask.FromResult(new ExecutionResult(0, request.FileName, string.Empty));
     }

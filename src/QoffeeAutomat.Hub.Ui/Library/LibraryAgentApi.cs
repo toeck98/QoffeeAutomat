@@ -234,6 +234,21 @@ public sealed class LibraryAgentApi : IAgentApi
     public Task<ModeGroupList> GetModeGroupsAsync(CancellationToken cancellationToken = default) => throw Unsupported();
 
     /// <inheritdoc />
+    public Task<AppList> GetAppsAsync(CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task<AppItem> GetAppAsync(string id, CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task<AppDocument> PutAppAsync(AppDocument app, CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task DeleteAppAsync(string id, CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task<AppControlStarted> ControlAppAsync(string id, bool running, CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
     public Task<ModeGroupDocument> CreateModeGroupAsync(ModeGroupDocument group, CancellationToken cancellationToken = default) => throw Unsupported();
 
     /// <inheritdoc />

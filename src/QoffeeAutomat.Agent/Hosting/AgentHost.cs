@@ -17,6 +17,7 @@ using QoffeeAutomat.Agent.Security;
 using QoffeeAutomat.Agent.Security.Auth;
 using QoffeeAutomat.Agent.Updates;
 using QoffeeAutomat.Contracts.Config;
+using QoffeeAutomat.Core.Apps;
 using QoffeeAutomat.Core.Commands;
 using QoffeeAutomat.Core.Config;
 using QoffeeAutomat.Core.Events;
@@ -294,6 +295,15 @@ public static class AgentHost
         services.AddSingleton<IActionHandler>(provider => new BuiltinActionHandler(
             provider.GetRequiredService<IBuiltinActionProvider>(),
             provider.GetRequiredService<ISessionBridge>()));
+        // Managed applications (D-052, T721): tracked via IProcessNameSource and controlled as app_<id> switch commands.
+        services.AddSingleton(provider => new AppEngine(
+            provider.GetRequiredService<IConfigStore>(),
+            provider.GetRequiredService<IProcessNameSource>(),
+            provider.GetRequiredService<IBuiltinActionProvider>()));
+        services.AddSingleton<IAppController>(provider => provider.GetRequiredService<AppEngine>());
+        services.AddSingleton<IMetricProvider>(provider => new AppMetricProvider(
+            provider.GetRequiredService<AppEngine>(),
+            provider.GetRequiredService<IProcessNameSource>()));
         services.AddSingleton(provider =>
         {
             IConfigStore config = provider.GetRequiredService<IConfigStore>();
@@ -316,7 +326,8 @@ public static class AgentHost
                 },
                 provider.GetRequiredService<IAgentPause>(),
                 provider.GetRequiredService<ISessionBridge>(),
-                provider.GetRequiredService<INamedSecretStore>());
+                provider.GetRequiredService<INamedSecretStore>(),
+                provider.GetRequiredService<IAppController>());
             ILogger logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("QoffeeAutomat.Commands");
             engine.Faulted += (_, fault) => AgentLog.CommandEngineFault(logger, fault.RunId, fault.Stage, fault.Exception.Message);
             return engine;
@@ -366,6 +377,9 @@ public static class AgentHost
 
             // A value that a script, the UI or the API sets is published at once: the sensor is event-driven (T714).
             provider.GetRequiredService<StateSensorStore>().Changed += (_, change) => engine.RequestSample(change.MetricId);
+
+            // After starting or stopping a managed app, refresh its running state metric immediately (D-052, T721).
+            provider.GetRequiredService<AppEngine>().StateChanged += (_, change) => engine.RequestSample(change.MetricId);
             ILogger logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("QoffeeAutomat.Metrics");
             engine.ProviderFailed += (_, failure) => AgentLog.MetricProviderFailed(logger, failure.MetricIds.Count, failure.Exception.Message, failure.RetryIn.TotalSeconds);
             return engine;
@@ -455,5 +469,6 @@ public static class AgentHost
         services.AddSingleton<IServiceAdvertiser>(provider => provider.GetRequiredService<SimulatedPlatform>().Advertiser);
         services.AddSingleton<IElevatedLauncher>(provider => provider.GetRequiredService<SimulatedPlatform>().ElevatedLauncher);
         services.AddSingleton<IPlatformInfo>(provider => provider.GetRequiredService<SimulatedPlatform>().Info);
+        services.AddSingleton<IProcessNameSource>(provider => provider.GetRequiredService<SimulatedPlatform>().Processes);
     }
 }
