@@ -4,7 +4,7 @@ namespace QoffeeAutomat.Ui.Components.Services;
 
 /// <summary>
 /// The MudBlazor theme: the colours of the brand (<c>assets/brand/README.md</c>) in a light and a dark palette. The app
-/// follows the system setting (<c>prefers-color-scheme</c>); there is no switch of its own. No web font is requested:
+/// follows the system setting (<c>prefers-color-scheme</c>) unless the user picks Light or Dark (<see cref="ThemeState"/>). No web font is requested:
 /// the fonts of the system are used, because the PC may be offline and nothing may leave it (PLAN.md D-015).
 /// </summary>
 public static class UiTheme

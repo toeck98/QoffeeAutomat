@@ -24,6 +24,7 @@ public static class UiServiceCollectionExtensions
         services.AddMudServices();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<Localizer>();
+        services.TryAddScoped<ThemeState>();
         services.TryAddScoped<SessionState>();
         services.TryAddScoped<IBrowserInterop, JsBrowserInterop>();
         services.TryAddScoped<IAppLinks, RootAppLinks>();

@@ -1,0 +1,93 @@
+@using Microsoft.JSInterop
+@implements IDisposable
+@inject IBrowserInterop Browser
+@inject ThemeState Theme
+
+@* The MudBlazor theme provider of both apps (agent UI and hub UI). It shows what ThemeState says: the choice of the user, or the system
+   setting while the choice is "System". The same choice is written to the root element (data-theme, color-scheme), so the page
+   background, the scrollbars and the form controls of the browser match MudBlazor (PLAN.md T722). *@
+<MudThemeProvider @ref="_provider" Theme="_theme" IsDarkMode="Theme.IsDarkMode" />
+
+@code {
+  private readonly MudTheme _theme = UiTheme.Create();
+  private MudThemeProvider? _provider;
+  private bool _disposed;
+
+  protected override void OnInitialized()
+  {
+    Theme.Changed += OnThemeChanged;
+  }
+
+  public void Dispose()
+  {
+    _disposed = true;
+    Theme.Changed -= OnThemeChanged;
+  }
+
+  protected override async Task OnAfterRenderAsync(bool firstRender)
+  {
+    if (!firstRender)
+    {
+      return;
+    }
+
+    // The theme the user chose earlier. A blocked store or a script that is not ready leaves System.
+    try
+    {
+      Theme.SetPreference(ThemeState.ParseStorageValue(await Browser.GetStoredAsync(ThemeSwitch.StorageKey)));
+    }
+    catch (JSException)
+    {
+      // The preference stays System.
+    }
+
+    // The system setting now and whenever it changes. If MudBlazor's script is missing or stale, fall back to light and keep going:
+    // an explicit Light or Dark still works, and the app must not crash.
+    if (_provider is not null)
+    {
+      try
+      {
+        Theme.SetSystemDarkMode(await _provider.GetSystemDarkModeAsync());
+        await _provider.WatchSystemDarkModeAsync(OnSystemDarkModeChangedAsync);
+      }
+      catch (JSException)
+      {
+        // The system setting stays "light"; the page works without it.
+      }
+    }
+
+    await ApplyToPageAsync();
+    StateHasChanged();
+  }
+
+  private async Task OnSystemDarkModeChangedAsync(bool isDark)
+  {
+    // ThemeState ignores it unless the preference is System.
+    Theme.SetSystemDarkMode(isDark);
+    await InvokeAsync(StateHasChanged);
+  }
+
+  private void OnThemeChanged(object? sender, EventArgs e)
+  {
+    if (!_disposed)
+    {
+      _ = InvokeAsync(async () =>
+      {
+        await ApplyToPageAsync();
+        StateHasChanged();
+      });
+    }
+  }
+
+  private async Task ApplyToPageAsync()
+  {
+    try
+    {
+      await Browser.ApplyThemeAsync(Theme.DataTheme);
+    }
+    catch (JSException)
+    {
+      // The root element keeps its colours; MudBlazor still shows the right theme.
+    }
+  }
+}

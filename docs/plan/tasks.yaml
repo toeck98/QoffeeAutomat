@@ -2519,6 +2519,11 @@ tasks:
       the root color-scheme.
     deliverables:
       - src/QoffeeAutomat.Ui.Components/Services/UiTheme.cs
+      - src/QoffeeAutomat.Ui.Components/Services/ThemeState.cs
+      - src/QoffeeAutomat.Ui.Components/Controls/ThemeHost.razor
+      - src/QoffeeAutomat.Ui.Components/Controls/ThemeSwitch.razor
+      - src/QoffeeAutomat.Agent/Hosting/UiHosting.cs
+      - src/QoffeeAutomat.Hub/Hosting/HubUiHosting.cs
       - src/QoffeeAutomat.Ui.Components/App.razor
       - src/QoffeeAutomat.Ui.Components/Layout/MainLayout.razor
       - src/QoffeeAutomat.Hub.Ui/App.razor
@@ -2531,7 +2536,7 @@ tasks:
     verify:
       - "dotnet test tests/QoffeeAutomat.Ui.Tests"
       - "dotnet test tests/QoffeeAutomat.Hub.Ui.Tests"
-    status: todo
+    status: done
 
   - id: T723
     title: Harden managed app process matching and add running-process picker

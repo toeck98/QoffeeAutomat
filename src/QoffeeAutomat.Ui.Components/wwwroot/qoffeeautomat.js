@@ -36,6 +36,20 @@ export function getStored(key) {
   }
 }
 
+// Puts the theme on the root element: data-theme="light"|"dark" for an explicit choice, no attribute for "system". The inline
+// color-scheme makes the page background, scrollbars and form controls of the browser follow the theme (css/app.css uses the same
+// attribute before Blazor has started).
+export function applyTheme(dataTheme) {
+  const root = document.documentElement;
+  if (dataTheme === 'light' || dataTheme === 'dark') {
+    root.setAttribute('data-theme', dataTheme);
+    root.style.colorScheme = dataTheme;
+  } else {
+    root.removeAttribute('data-theme');
+    root.style.colorScheme = 'light dark';
+  }
+}
+
 export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
