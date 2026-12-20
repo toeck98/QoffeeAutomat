@@ -29,7 +29,7 @@
                   data-testid="app-field-name" />
 
     <MudTextField T="string"
-                  @bind-Value="_executable"
+                  @bind-Value="_executable" Immediate="true"
                   Label="@L["Apps.Field.Executable"]"
                   HelperText="@L["Apps.Field.Executable.Help"]"
                   Disabled="@_saving"
