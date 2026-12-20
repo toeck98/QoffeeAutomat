@@ -37,7 +37,7 @@ public sealed class HotkeyService : IHostedService, IHotkeyStatusSource, IDispos
 
     /// <summary>Creates the service.</summary>
     /// <param name="manager">Holds the connections of the SessionHosts.</param>
-    /// <param name="activeConnection">Gives the connection of the active console session; null when there is none.</param>
+    /// <param name="activeConnection">Gives the connection of the active interactive session (console or Remote Desktop); null when there is none.</param>
     /// <param name="config">The settings.</param>
     /// <param name="bus">Receives the <c>hotkey_pressed</c> events.</param>
     /// <param name="logger">The logger.</param>

@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 
 namespace QoffeeAutomat.Platform.Windows.Sessions;
 
-/// <summary>Source-generated log messages of the session manager and the session pipe (event ids 310 to 329).</summary>
+/// <summary>Source-generated log messages of the session manager and the session pipe (event ids 310 to 333).</summary>
 internal static partial class SessionLog
 {
     [LoggerMessage(EventId = 310, Level = LogLevel.Warning, Message = "Security: rejected a connection to the session pipe: {Reason}")]
@@ -73,4 +73,7 @@ internal static partial class SessionLog
 
     [LoggerMessage(EventId = 332, Level = LogLevel.Warning, Message = "The update request from the tray icon ({Action}) failed: {Reason}")]
     public static partial void TrayUpdateFailed(ILogger logger, string action, string reason);
+
+    [LoggerMessage(EventId = 333, Level = LogLevel.Information, Message = "Session {SessionId} changed (logon, connect or unlock); starting its session helper again without waiting for the backoff.")]
+    public static partial void SessionHostWoken(ILogger logger, int sessionId);
 }

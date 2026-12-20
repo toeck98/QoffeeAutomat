@@ -4,12 +4,14 @@ using System.Runtime.InteropServices;
 using System.Security.Principal;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
+using QoffeeAutomat.Platform.Windows.Service;
 
 namespace QoffeeAutomat.Platform.Windows.Sessions;
 
 /// <summary>
 /// The <see cref="IElevatedNativeApi"/> of a Windows computer (PLAN.md S11, D-036, T311): <c>WTSGetActiveConsoleSessionId</c>
-/// and <c>WTSQueryUserToken</c> for the user, <c>GetTokenInformation(TokenLinkedToken)</c> for the elevated token,
+/// and <c>WTSEnumerateSessions</c> for the active interactive session (console or Remote Desktop), <c>WTSQueryUserToken</c> for
+/// the user, <c>GetTokenInformation(TokenLinkedToken)</c> for the elevated token,
 /// <c>CreateEnvironmentBlock</c> for the environment of the user and <c>CreateProcessAsUser</c> on <c>winsta0\default</c>.
 /// Output goes to anonymous pipes that the agent owns, and only the three standard handles are inherited (an inherit list),
 /// so no other handle of the service reaches the process. The process starts suspended, joins a job object and is then
@@ -18,8 +20,6 @@ namespace QoffeeAutomat.Platform.Windows.Sessions;
 /// </summary>
 public sealed class WindowsElevatedNativeApi : IElevatedNativeApi
 {
-    private const uint NoActiveSession = 0xFFFFFFFF;
-
     private const int ErrorInvalidParameter = 87;
     private const int ErrorNoToken = 1008;
     private const int ErrorNotFound = 1168;
@@ -44,11 +44,19 @@ public sealed class WindowsElevatedNativeApi : IElevatedNativeApi
     private const string InteractiveDesktop = "winsta0\\default";
     private const string ProfileVariable = "USERPROFILE";
 
-    /// <inheritdoc />
+    /// <summary>The terminal services queries that find the active interactive session and its user.</summary>
+    private readonly WtsSessionUserLookup _users = new();
+
+    /// <summary>
+    /// Finds the active interactive session (PLAN.md S11): the session of the physical console (<c>WTSGetActiveConsoleSessionId</c>)
+    /// when a user is logged in there, otherwise the lowest active Remote Desktop session with a logged-in user
+    /// (<c>WTSEnumerateSessions</c>); a disconnected session never counts. <c>WTSQueryUserToken</c> in
+    /// <see cref="OpenElevatedToken"/> works for either kind of session.
+    /// </summary>
+    /// <returns>The session id; null when nobody works at the computer.</returns>
     public int? GetActiveConsoleSessionId()
     {
-        uint session = NativeMethods.WTSGetActiveConsoleSessionId();
-        return session == NoActiveSession || session == 0 ? null : (int)session;
+        return _users.GetActiveInteractiveSessionId();
     }
 
     /// <inheritdoc />
@@ -572,10 +580,6 @@ public sealed class WindowsElevatedNativeApi : IElevatedNativeApi
             public uint dwProcessId;
             public uint dwThreadId;
         }
-
-        [DllImport("kernel32.dll")]
-        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern uint WTSGetActiveConsoleSessionId();
 
         [DllImport("wtsapi32.dll", SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

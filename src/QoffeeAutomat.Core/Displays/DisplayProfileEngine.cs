@@ -308,9 +308,15 @@ public sealed class DisplayProfileEngine : IDisplayProfileController, IDisposabl
         return result;
     }
 
-    /// <summary>Starts watching the config store for display profile changes. Calling it twice has no effect.</summary>
+    /// <summary>
+    /// Reads the display profiles that the configuration holds now and starts watching the config store for display profile changes.
+    /// Calling it twice has no effect.
+    /// </summary>
     public void Start()
     {
+        // The DI container creates the engine before ConfigLoadService loads config/displays/*.json, and the initial load raises no
+        // change events: take the loaded profiles now, so that the metric engine started next describes display.profile.
+        Refresh(markPending: false);
         lock (_gate)
         {
             _pump ??= Task.Run(() => PumpAsync(_stop.Token));

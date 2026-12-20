@@ -658,8 +658,8 @@ malicious values arriving from Home Assistant, stolen link tokens.
     as a password login) and answers with a redirect to `/`. The agent decides, not the SessionHost:
     it ignores the administrator flag of the `hello` and reads the token of the user that is logged on
     in the session of the connection (an administrator under User Account Control has an elevated
-    linked token, a standard user has none), and it answers only the SessionHost of the active console
-    session. A standard user, an unknown user and a background session get a reason and never a token,
+    linked token, a standard user has none), and it answers only the SessionHost of the active interactive
+    session (console or Remote Desktop, S11). A standard user, an unknown user and a background session get a reason and never a token,
     and the tray opens the normal login page. With User Account Control switched off there is no
     linked token either, so such an administrator also gets the login page; refusing is the safe side.
     Issued and refused tokens are logged without the token. Attempt limiting and lockout of S09 item 1
@@ -815,11 +815,21 @@ malicious values arriving from Home Assistant, stolen link tokens.
 * Service name `QoffeeAutomat`, account LocalSystem, automatic start,
   recovery action restart. Logs to the Windows Event Log and rolling files.
 * The agent handles session change notifications (logon, logoff, lock,
-  unlock) and power events (suspend, resume). Before suspend or shutdown it
-  sends `bye` to all link clients.
+  unlock, console and Remote Desktop connect and disconnect) and power events
+  (suspend, resume). Before suspend or shutdown it sends `bye` to all link clients.
+* The **active interactive session** is the physical console session when a user
+  is logged in there, or an active Remote Desktop session otherwise (the lowest
+  session id when there are several). A Remote Desktop client that takes over the
+  console session, or logs in while nobody is logged in at the console, leaves
+  only an empty lock screen at the console, so `WTSGetActiveConsoleSessionId`
+  alone is not enough; the sessions are listed with `WTSEnumerateSessions`. A
+  logged-in user at the console always takes precedence, and a disconnected
+  session (fast user switching, a closed Remote Desktop client) is never active
+  and reads as locked. Wherever this section says active console session, it
+  means the active interactive session.
 * SessionHost: started for every interactive session through
   `WTSQueryUserToken` and `CreateProcessAsUser`, restarted when it exits, one
-  instance per session. When the SessionHost of the active console session has
+  instance per session. When the SessionHost of the active interactive session has
   completed its handshake, the metric `session.ready` turns on and the event
   `session_ready` is published; both reset when it disconnects or the user
   logs off. Automations wait for this signal before sending `runAs: user`
@@ -852,16 +862,18 @@ malicious values arriving from Home Assistant, stolen link tokens.
   one `run_result` in the common result shape. `cancel` kills the process tree;
   the timeout is enforced in the session. The agent starts a SessionHost with
   `--session <id>`, restarts it with a backoff of 1 s doubling up to 60 s (reset
-  after 30 s of healthy running), and the SessionHost exits with code 3 when
+  after 30 s of healthy running; a logon, console or Remote Desktop connect or
+  unlock of a session whose SessionHost is not connected ends a pending backoff
+  at once), and the SessionHost exits with code 3 when
   another instance already runs in the session. A SessionHost whose connection
   breaks kills the processes of the runs in flight and connects again.
 * `runAs: user_elevated` (D-036): the agent obtains the token of the active
-  console session, takes its linked elevated token and starts the process
+  interactive session, takes its linked elevated token and starts the process
   with `CreateProcessAsUser` on the user's desktop, capturing output itself.
   No UAC prompt appears. Without a linked token (standard user, or UAC
   switched off) the run fails with `elevation_unavailable`.
 * The command engine routes `runAs: user` commands to the SessionHost of the
-  active console session. The SessionHost runs with the user's standard
+  active interactive session. The SessionHost runs with the user's standard
   (non-elevated) token; commands that need elevation use `runAs: system`.
 * Built-in actions for v1: `power.shutdown`, `power.restart`, `power.sleep`,
   `power.hibernate`, `session.lock`, `session.logoff`, `display.off`,
@@ -905,13 +917,13 @@ malicious values arriving from Home Assistant, stolen link tokens.
   the 127 character limit; the agent name is shortened instead) and the menu offers Check for
   updates (always) and Install update vX.Y.Z (only when `can_install_update` and the user is
   an administrator). The entries send `tray_update_action` with `action` `check` or `install`;
-  the agent accepts either only from the SessionHost of the active console session, and
+  the agent accepts either only from the SessionHost of the active interactive session, and
   `install` only when the operating system confirms that the user of that session is an
   administrator (the same check as the one-time login token); everybody else is refused and
   the refusal is logged. No answer is sent; the effect shows in the next `tray_state`.
   The menu entries Pause commands and Resume commands send `set_pause`; the agent
   applies it to the global pause flag only when it comes from the SessionHost of
-  the active console session. While the flag is set, the command engine rejects
+  the active interactive session. While the flag is set, the command engine rejects
   runs from every source (`ha`, `ui`, `hub`, `cli`, `sequence`, `test`) with the
   error `paused`; runs that already started continue; `/status` reports `paused`.
   The pause is not persisted: it ends when the agent restarts. Open UI opens only a

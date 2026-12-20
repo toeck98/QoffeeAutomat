@@ -390,8 +390,9 @@ public static class AgentHost
             // A value that a script, the UI or the API sets is published at once: the sensor is event-driven (T714).
             provider.GetRequiredService<StateSensorStore>().Changed += (_, change) => engine.RequestSample(change.MetricId);
 
-            // After starting or stopping a managed app, refresh its running state metric immediately (D-052, T721).
-            provider.GetRequiredService<AppEngine>().StateChanged += (_, change) => engine.RequestSample(change.MetricId);
+            // After starting or stopping a managed app, refresh its running state metric immediately (D-052, T721); after an app was
+            // added or edited (for example its process name), refresh the running state metrics of all apps immediately.
+            AppMetricRefresh.Connect(provider.GetRequiredService<AppEngine>(), engine);
 
             // After a display profile was applied, confirmed or reverted, refresh display.profile immediately (D-054, T727).
             provider.GetRequiredService<DisplayProfileEngine>().StateChanged += (_, _) => engine.RequestSample(DisplayNames.MetricId);

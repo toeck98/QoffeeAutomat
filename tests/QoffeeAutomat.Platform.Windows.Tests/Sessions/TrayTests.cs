@@ -204,6 +204,81 @@ public sealed class TrayTests
     }
 
     [Fact]
+    public async Task After_a_remote_desktop_takeover_the_helper_of_the_session_can_pause_and_install_updates()
+    {
+        using var h = new SessionHarness();
+        await h.StartAsync();
+        var pause = new AgentPause();
+        var native = new FakeElevatedNativeApi { TokenStatus = ElevatedTokenStatus.Available };
+        var source = new FakeTrayStatusSource(new TrayStatus("Gaming-PC", 1, 1, true, "http://127.0.0.1:8480/", true, "1.2.0", true));
+        var actions = new RecordingUpdateActions();
+        using var service = new TrayStateService(
+            h.Manager, h.Bridge, pause, source, TimeProvider.System, h.Logger, TimeSpan.FromMilliseconds(50), new FakeUpdateStatusSource(), actions, native);
+        await service.StartAsync(CancellationToken.None);
+        using var shell = new FakeTrayShell();
+        TrayCoordinator? coordinator = null;
+        h.StartHost(beforeStart: client => coordinator = new TrayCoordinator(client, shell, isAdministrator: true));
+        using TrayCoordinator tray = coordinator!;
+        await TestWait.UntilAsync(() => shell.Last is { CanInstallUpdate: true }, "the install entry");
+
+        // The user connects through Remote Desktop; the console shows only an empty lock screen now.
+        RemoteDesktopScenario.TakeOverConsoleSession(h);
+        shell.ChoosePause(true);
+        await TestWait.UntilAsync(() => pause.IsPaused, "the global pause");
+        shell.ChooseUpdateAction(SessionTrayUpdateActions.Install);
+        await TestWait.UntilAsync(() => actions.Installs == 1, "the installation");
+
+        Assert.Equal([SessionHarness.SessionId], native.OpenedSessions);
+        Assert.DoesNotContain(h.Logger.Entries, entry => entry.Message.Contains("not the session of the console", StringComparison.Ordinal));
+
+        await service.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task A_remote_desktop_session_behind_a_user_at_the_console_or_a_disconnected_one_cannot_pause_or_update()
+    {
+        using var h = new SessionHarness();
+        await h.StartAsync();
+        var pause = new AgentPause();
+        var native = new FakeElevatedNativeApi { TokenStatus = ElevatedTokenStatus.Available };
+        var source = new FakeTrayStatusSource(new TrayStatus("Gaming-PC", 1, 1, true, "http://127.0.0.1:8480/", true, "1.2.0", true));
+        var actions = new RecordingUpdateActions();
+        using var service = new TrayStateService(
+            h.Manager, h.Bridge, pause, source, TimeProvider.System, h.Logger, TimeSpan.FromMilliseconds(50), new FakeUpdateStatusSource(), actions, native);
+        await service.StartAsync(CancellationToken.None);
+        using var shell = new FakeTrayShell();
+        TrayCoordinator? coordinator = null;
+        h.StartHost(beforeStart: client => coordinator = new TrayCoordinator(client, shell, isAdministrator: true));
+        using TrayCoordinator tray = coordinator!;
+        await TestWait.UntilAsync(() => shell.Last is { CanInstallUpdate: true }, "the install entry");
+
+        // The Remote Desktop client closed: the session is disconnected and never the active one.
+        RemoteDesktopScenario.TakeOverConsoleSession(h);
+        RemoteDesktopScenario.Disconnect(h);
+        shell.ChoosePause(true);
+        await TestWait.UntilAsync(
+            () => h.Logger.Entries.Any(entry => entry.Message.Contains("not the session of the console", StringComparison.Ordinal)),
+            "the refusal of the disconnected session");
+
+        // Fast user switching: somebody logged in at the console; the remote session is a background session even while active.
+        h.Lookup.Console = 99;
+        h.Lookup.User = "bob";
+        h.Lookup.SetSession(SessionHarness.SessionId, WtsConnectState.Active, "alice");
+        h.Monitor.Handle(System.ServiceProcess.SessionChangeReason.SessionLogon, 99);
+        shell.ChoosePause(true);
+        shell.ChooseUpdateAction(SessionTrayUpdateActions.Install);
+        await TestWait.UntilAsync(
+            () => h.Logger.Entries.Count(entry => entry.Message.Contains("not the session of the console", StringComparison.Ordinal)) >= 3,
+            "the refusals of the background session");
+
+        Assert.False(pause.IsPaused);
+        Assert.Equal(0, actions.Installs);
+        Assert.Empty(native.OpenedSessions);
+
+        await service.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
     public async Task A_request_without_a_connection_to_the_agent_is_not_sent()
     {
         using var h = new SessionHarness();

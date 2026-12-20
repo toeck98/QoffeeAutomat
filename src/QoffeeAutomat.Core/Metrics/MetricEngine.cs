@@ -136,7 +136,13 @@ public sealed class MetricEngine : IAsyncDisposable, IDisposable
                 return;
             }
 
-            // ConfigLoadService loads sensors and metric overrides after DI constructs the engine.
+            // ConfigLoadService loads sensors, metric overrides, apps and display profiles after DI constructs the engine, and the
+            // initial load raises no change events: describe every dynamic provider again (app.<id>.running, display.profile, ...).
+            foreach (IDynamicMetricProvider provider in _dynamicProviders)
+            {
+                RefreshDynamicProviderLocked(provider);
+            }
+
             RebuildCatalog();
             _loop = Task.Run(() => RunAsync(_stop.Token));
         }
@@ -379,30 +385,41 @@ public sealed class MetricEngine : IAsyncDisposable, IDisposable
 
         lock (_gate)
         {
-            if (_disposed)
+            if (_disposed || !RefreshDynamicProviderLocked(provider))
             {
                 return;
             }
 
-            List<(MetricDescriptor Descriptor, IMetricProvider Owner)> fresh;
-            try
-            {
-                fresh = [.. provider.Describe().Select(descriptor => (descriptor, (IMetricProvider)provider))];
-            }
-#pragma warning disable CA1031 // A provider that cannot describe itself keeps its previous metrics; the next change event retries.
-            catch (Exception)
-#pragma warning restore CA1031
-            {
-                return;
-            }
-
-            int index = _builtIns.FindIndex(entry => ReferenceEquals(entry.Owner, provider));
-            _builtIns.RemoveAll(entry => ReferenceEquals(entry.Owner, provider));
-            _builtIns.InsertRange(index < 0 ? _builtIns.Count : index, fresh);
             _catalogDirty = true;
         }
 
         SignalWake();
+    }
+
+    /// <summary>
+    /// Describes a dynamic provider again and replaces its metrics among the provider descriptors, in place. The caller holds
+    /// the lock and rebuilds the catalog.
+    /// </summary>
+    /// <param name="provider">The provider.</param>
+    /// <returns>False when the provider could not describe itself; it then keeps its previous metrics.</returns>
+    private bool RefreshDynamicProviderLocked(IDynamicMetricProvider provider)
+    {
+        List<(MetricDescriptor Descriptor, IMetricProvider Owner)> fresh;
+        try
+        {
+            fresh = [.. provider.Describe().Select(descriptor => (descriptor, (IMetricProvider)provider))];
+        }
+#pragma warning disable CA1031 // A provider that cannot describe itself keeps its previous metrics; the next change event retries.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+            return false;
+        }
+
+        int index = _builtIns.FindIndex(entry => ReferenceEquals(entry.Owner, provider));
+        _builtIns.RemoveAll(entry => ReferenceEquals(entry.Owner, provider));
+        _builtIns.InsertRange(index < 0 ? _builtIns.Count : index, fresh);
+        return true;
     }
 
     private void AddBuiltIns(IMetricProvider provider)
