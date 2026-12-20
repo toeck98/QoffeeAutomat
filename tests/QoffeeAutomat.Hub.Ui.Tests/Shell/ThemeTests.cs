@@ -92,7 +92,7 @@ public sealed class ThemeTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public void The_whole_hub_app_starts_with_the_stored_theme_and_offers_the_switch()
+    public void The_whole_hub_app_starts_with_the_stored_theme_and_keeps_the_switch_out_of_the_app_bar()
     {
         _hub.SignedIn(HubRoleNames.Admin);
         _browser.Storage[ThemeSwitch.StorageKey] = "dark";
@@ -101,7 +101,38 @@ public sealed class ThemeTests : BunitContext, IAsyncLifetime
 
         cut.WaitForAssertion(() => Assert.True(Theme.IsDarkMode), Patience);
         Assert.Contains("dark", _browser.AppliedThemes);
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("[data-theme-option]")), Patience);
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".mud-appbar")), Patience);
+        Assert.Empty(cut.FindAll(".mud-appbar [data-theme-option]"));
+    }
+
+    [Fact]
+    public void The_signed_in_layout_does_not_render_the_switch_in_the_app_bar()
+    {
+        _hub.SignedIn(HubRoleNames.Admin);
+
+        IRenderedComponent<QoffeeAutomat.Hub.Ui.Layout.HubLayout> cut = Render<QoffeeAutomat.Hub.Ui.Layout.HubLayout>();
+
+        Assert.NotEmpty(cut.FindAll(".mud-appbar"));
+        Assert.Empty(cut.FindAll("[data-theme-option]"));
+    }
+
+    [Theory]
+    [InlineData("dark", ThemePreference.Dark)]
+    [InlineData("light", ThemePreference.Light)]
+    [InlineData("system", ThemePreference.System)]
+    public void The_settings_page_offers_the_switch_and_switches_the_theme(string option, ThemePreference expected)
+    {
+        _hub.SignedIn(HubRoleNames.Admin);
+        RenderStartedHost();
+
+        IRenderedComponent<QoffeeAutomat.Hub.Ui.Pages.Settings.HubSettingsPage> cut = Render<QoffeeAutomat.Hub.Ui.Pages.Settings.HubSettingsPage>();
+
+        Assert.Equal(3, cut.FindAll("[data-testid=appearance-card] [data-theme-option]").Count);
+        cut.Find($"[data-testid=appearance-card] [data-theme-option={option}]").Click();
+
+        Assert.Equal(expected, Theme.Preference);
+        Assert.Equal(option, _browser.Storage[ThemeSwitch.StorageKey]);
+        Assert.Equal("true", cut.Find($"[data-theme-option={option}]").GetAttribute("aria-pressed"));
     }
 
     [Fact]

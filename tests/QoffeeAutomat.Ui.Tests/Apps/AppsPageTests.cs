@@ -97,6 +97,16 @@ public sealed class AppsPageTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public void Editor_has_a_single_process_name_input()
+    {
+        IRenderedComponent<MudDialogProvider> dialogs = OpenNewAppDialog();
+
+        Assert.Single(dialogs.FindAll("[data-testid=app-field-process-name]"));
+        Assert.Empty(dialogs.FindAll("[data-testid=app-process-picker]"));
+        Assert.Single(dialogs.FindComponents<MudAutocomplete<string>>());
+    }
+
+    [Fact]
     public async Task Editor_loads_running_processes_and_picking_one_fills_the_process_name()
     {
         _api.RunningProcesses.AddRange(["Alpha", "notepad", "Zeta"]);
@@ -111,6 +121,38 @@ public sealed class AppsPageTests : BunitContext, IAsyncLifetime
             Assert.Equal("notepad", dialogs.Find("[data-testid=app-field-process-name]").GetAttribute("value"));
             Assert.Equal("notepad", dialogs.Find("[data-testid=app-effective-process-name]").GetAttribute("data-value"));
         });
+    }
+
+    [Fact]
+    public void Typing_a_custom_process_name_that_is_not_running_is_saved_as_typed()
+    {
+        _api.RunningProcesses.AddRange(["Alpha", "notepad"]);
+        IRenderedComponent<MudDialogProvider> dialogs = OpenNewAppDialog();
+
+        dialogs.Find("[data-testid=app-field-id]").Change("worker");
+        dialogs.Find("[data-testid=app-field-name]").Input("Worker");
+        dialogs.Find("[data-testid=app-field-executable]").Input(@"C:\Apps\launcher.exe");
+        dialogs.Find("[data-testid=app-field-process-name]").Input("MyCustomWorker");
+        dialogs.Find("[data-testid=app-dialog-save]").Click();
+
+        dialogs.WaitForAssertion(() =>
+        {
+            AppDocument saved = Assert.Single(_api.SavedApps);
+            Assert.Equal("MyCustomWorker", saved.ProcessName);
+        });
+    }
+
+    [Fact]
+    public void Editing_an_app_pre_populates_the_process_name_field()
+    {
+        _api.Apps.Add(new AppDocument(1, "spotify", "Spotify", true, true, @"C:\Apps\Spotify\Spotify.exe", ProcessName: "SpotifyWorker", Revision: 1));
+        IRenderedComponent<AppsPage> cut = RenderPage(out IRenderedComponent<MudDialogProvider> dialogs);
+
+        cut.Find("[data-testid=edit-app-spotify]").Click();
+
+        dialogs.WaitForElement("[data-testid=app-field-process-name]");
+        Assert.Equal("SpotifyWorker", dialogs.Find("[data-testid=app-field-process-name]").GetAttribute("value"));
+        Assert.Equal("SpotifyWorker", dialogs.Find("[data-testid=app-effective-process-name]").GetAttribute("data-value"));
     }
 
     [Fact]

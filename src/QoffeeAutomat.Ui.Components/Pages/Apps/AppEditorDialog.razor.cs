@@ -31,7 +31,6 @@ public partial class AppEditorDialog
     private bool _exposeToHa;
     private bool _saving;
     private bool _loadingProcesses;
-    private string? _pickedProcess;
     private IReadOnlyList<string> _runningProcesses = [];
     private string? _validationMessage;
     private ApiException? _saveError;
@@ -101,15 +100,19 @@ public partial class AppEditorDialog
         return Task.FromResult(matches.Take(100));
     }
 
-    private Task PickProcessAsync(string? name)
+    // Live typing: keep the raw text (normalized on save) so the cursor is never moved while typing.
+    private void OnProcessTextChanged(string? text) => _processName = text ?? string.Empty;
+
+    // A picked entry (or a cleared field) arrives as the value. With CoerceValue the typed text is echoed back as the value too;
+    // that echo equals the current text and is ignored, so "Worker.exe" stays as typed until it is saved.
+    private void OnProcessNameChanged(string? name)
     {
-        if (!string.IsNullOrWhiteSpace(name))
+        if (string.Equals(name ?? string.Empty, _processName, StringComparison.Ordinal))
         {
-            _processName = AppNames.NormalizeProcessName(name);
+            return;
         }
 
-        _pickedProcess = null;
-        return Task.CompletedTask;
+        _processName = AppNames.NormalizeProcessName(name);
     }
 
     private void LoadExisting()
