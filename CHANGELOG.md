@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.6.0](https://github.com/toeck98/QoffeeAutomat/compare/v0.5.0...v0.6.0) (2026-12-20)
+
+
+### Features
+
+* **agent:** add dashboard self-update UX, configurable auto-update and tray update menu/badge (T726) ([#179](https://github.com/toeck98/QoffeeAutomat/issues/179)) ([0a6d16d](https://github.com/toeck98/QoffeeAutomat/commit/0a6d16dfb3d2fc3c0d977fa78bedafe114e353e2))
+* **core:** add native display profiles, Windows CCD switching and WebUI editor (T727) ([#180](https://github.com/toeck98/QoffeeAutomat/issues/180)) ([6deaa6d](https://github.com/toeck98/QoffeeAutomat/commit/6deaa6d914647c85d5fc3d23a2602bde6a3d74d4))
+* **core:** harden app process matching and add running-process picker (T723) ([#176](https://github.com/toeck98/QoffeeAutomat/issues/176)) ([4ba6c83](https://github.com/toeck98/QoffeeAutomat/commit/4ba6c831484ec9cdb042b947c0b776795228c161))
+* **integration:** scale managed apps with central launcher, services, running sensor and opt-in sub-device (T725) ([#178](https://github.com/toeck98/QoffeeAutomat/issues/178)) ([b406cee](https://github.com/toeck98/QoffeeAutomat/commit/b406ceef110dcc8f6fc833a8e22c0493fdf7c497))
+* **ui:** add searchable offline MDI icon picker with smart app suggestions (T724) ([#177](https://github.com/toeck98/QoffeeAutomat/issues/177)) ([d200fff](https://github.com/toeck98/QoffeeAutomat/commit/d200fff0fa2bb32ec694ab17094e541b2ddc78ab))
+
+
+### Bug Fixes
+
+* **ui:** fix MudBlazor 9 dark mode and add theme switcher (T722) ([#175](https://github.com/toeck98/QoffeeAutomat/issues/175)) ([1be385e](https://github.com/toeck98/QoffeeAutomat/commit/1be385e5fa68d0fa41340666926d964a47bb18ad))
+
+
+### Documentation
+
+* **docs:** plan follow-up improvements (T722-T726) ([#168](https://github.com/toeck98/QoffeeAutomat/issues/168)) ([f6d8a6b](https://github.com/toeck98/QoffeeAutomat/commit/f6d8a6b4e4df9b5671831d6694151882adbc35b6))
+
 ## [0.5.0](https://github.com/toeck98/QoffeeAutomat/compare/v0.4.0...v0.5.0) (2026-12-19)
 
 
