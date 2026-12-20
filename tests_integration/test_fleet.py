@@ -506,6 +506,7 @@ async def test_the_client_tells_which_agents_come_and_go(
     client.start()
     try:
         await fake_hub.wait_for(lambda: client.connected)
+        await fake_hub.wait_ready()
         await fake_hub.send_agent_added(fake_hub.add_agent("office", "Office-PC"))
         await fake_hub.send_agent_removed(MEDIA_ID)
         await fake_hub.wait_for(lambda: added and removed)
@@ -544,6 +545,7 @@ async def test_the_client_stops_retrying_when_the_token_is_revoked(
     client.start()
     try:
         await fake_hub.wait_for(lambda: client.connected)
+        await fake_hub.wait_ready()
         fake_hub.token = "B" * 43
         await fake_hub.close_connections(4401)
         await fake_hub.wait_for(lambda: client.auth_failed)
