@@ -151,7 +151,10 @@ public static class ManifestBuilder
 
     private static ControlDescriptor? DescribeControl(HaControl? control)
     {
-        if (control is null || string.Equals(control.Type, HaControlTypes.None, StringComparison.Ordinal))
+        // A control of type none creates no entity. It is only announced when it names a state metric (the generated command of
+        // a managed app without a dedicated switch, T725): the consumer reads the running state from it.
+        if (control is null
+            || (string.Equals(control.Type, HaControlTypes.None, StringComparison.Ordinal) && string.IsNullOrEmpty(control.StateMetric)))
         {
             return null;
         }

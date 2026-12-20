@@ -20,6 +20,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .client import LinkClient, QoffeeLinkError
 from .const import CONF_MACS, DOMAIN, MANUFACTURER, MODEL
+from .managed_apps import apps_device_identifier, is_app_metric
 from .protocol import (
     AgentInfo,
     CommandDescriptor,
@@ -395,6 +396,11 @@ class ManifestManager:
             command.id: command_domain(command) for command in manifest.commands
         }
         registry = er.async_get(self._hass)
+        # The dedicated app switches may sit on the sub-device of the PC (T725).
+        apps_device = dr.async_get(self._hass).async_get_device_by_identifier(
+            apps_device_identifier(manifest.agent.id), self._entry.entry_id
+        )
+        own_devices = {self._device_id, apps_device.id if apps_device else None}
         for registered in list(
             er.async_entries_for_config_entry(registry, self._entry.entry_id)
         ):
@@ -403,7 +409,7 @@ class ManifestManager:
             if (
                 self._device_id is not None
                 and registered.device_id is not None
-                and registered.device_id != self._device_id
+                and registered.device_id not in own_devices
             ):
                 # An entry of a hub holds the PCs of several devices, and the id of one
                 # PC can be the beginning of the id of another.
@@ -414,6 +420,10 @@ class ManifestManager:
             if registered.domain in METRIC_DOMAINS:
                 # The metric kind is the registry domain ("sensor", "binary_sensor").
                 known = metric_kinds.get(key) == registered.domain
+                if registered.domain == "binary_sensor" and is_app_metric(key):
+                    # No binary sensor per app any more (T725): drop what an earlier
+                    # version created.
+                    known = False
             elif registered.domain in COMMAND_DOMAINS:
                 known = command_domains.get(key) == registered.domain
             else:

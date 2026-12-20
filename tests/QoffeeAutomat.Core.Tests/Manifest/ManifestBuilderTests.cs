@@ -156,6 +156,15 @@ public sealed class ManifestBuilderTests
     }
 
     [Fact]
+    public void A_control_none_that_names_a_state_metric_is_announced_with_that_metric()
+    {
+        CommandDescriptor none = Assert.Single(
+            Build(commands: [Command("a", control: new HaControl(HaControlTypes.None, StateMetric: "app.a.running"))]).Commands);
+
+        Assert.Equal(new ControlDescriptor("none", null, "app.a.running"), none.Control);
+    }
+
+    [Fact]
     public void A_command_without_parameters_or_output_leaves_those_members_out()
     {
         CommandDescriptor descriptor = Assert.Single(Build(commands: [Command("lock")]).Commands);

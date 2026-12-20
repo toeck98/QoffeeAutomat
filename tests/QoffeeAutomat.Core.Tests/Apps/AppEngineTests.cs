@@ -145,14 +145,53 @@ public sealed class AppEngineTests : IDisposable
     }
 
     [Fact]
-    public async Task Disabled_or_unexposed_app_is_hidden_from_manifest()
+    public async Task Enabled_app_without_dedicated_switch_is_announced_with_control_none_and_state_metric()
+    {
+        await _config.Local.SaveAsync(SampleApp("quiet_app", enabled: true, exposeToHa: false), 0, CancellationToken.None);
+
+        LinkManifest manifest = await WaitForManifestAsync(m =>
+            m.Commands.Any(c => c.Id == "app_quiet_app") && m.Metrics.Any(metric => metric.Id == "app.quiet_app.running"));
+
+        CommandDescriptor command = Assert.Single(manifest.Commands, c => c.Id == "app_quiet_app");
+        Assert.Equal("Quiet_app", command.Name);
+        Assert.NotNull(command.Control);
+        Assert.Equal(HaControlTypes.None, command.Control.Type);
+        Assert.Null(command.Control.Var);
+        Assert.Equal("app.quiet_app.running", command.Control.StateMetric);
+
+        VariableDescriptor variable = Assert.Single(command.Vars!);
+        Assert.Equal(AppNames.Variable, variable.Name);
+        Assert.True(variable.Required);
+
+        MetricDescriptor metric = Assert.Single(manifest.Metrics, m => m.Id == "app.quiet_app.running");
+        Assert.Equal("binary_sensor", metric.Kind);
+        Assert.Equal("bool", metric.ValueType);
+    }
+
+    [Fact]
+    public async Task Exposed_and_unexposed_apps_are_announced_side_by_side_with_different_controls()
+    {
+        await _config.Local.SaveAsync(SampleApp("with_switch", exposeToHa: true), 0, CancellationToken.None);
+        await _config.Local.SaveAsync(SampleApp("without_switch", exposeToHa: false), 0, CancellationToken.None);
+
+        LinkManifest manifest = await WaitForManifestAsync(m =>
+            m.Commands.Any(c => c.Id == "app_with_switch") && m.Commands.Any(c => c.Id == "app_without_switch"));
+
+        Assert.Equal(HaControlTypes.Switch, Assert.Single(manifest.Commands, c => c.Id == "app_with_switch").Control?.Type);
+        Assert.Equal(HaControlTypes.None, Assert.Single(manifest.Commands, c => c.Id == "app_without_switch").Control?.Type);
+    }
+
+    [Fact]
+    public async Task Disabled_app_is_hidden_from_manifest_whether_or_not_it_is_exposed()
     {
         await _config.Local.SaveAsync(SampleApp("disabled_app", enabled: false, exposeToHa: true), 0, CancellationToken.None);
-        await _config.Local.SaveAsync(SampleApp("hidden_app", enabled: true, exposeToHa: false), 0, CancellationToken.None);
+        await _config.Local.SaveAsync(SampleApp("disabled_quiet", enabled: false, exposeToHa: false), 0, CancellationToken.None);
+        await _config.Local.SaveAsync(SampleApp("visible_app", enabled: true, exposeToHa: false), 0, CancellationToken.None);
 
-        LinkManifest manifest = _manifest.Current;
-        Assert.DoesNotContain(manifest.Commands, c => c.Id is "app_disabled_app" or "app_hidden_app");
-        Assert.DoesNotContain(manifest.Metrics, m => m.Id is "app.disabled_app.running" or "app.hidden_app.running");
+        // Wait for the enabled app so the disabled ones had every chance to show up.
+        LinkManifest manifest = await WaitForManifestAsync(m => m.Commands.Any(c => c.Id == "app_visible_app"));
+        Assert.DoesNotContain(manifest.Commands, c => c.Id is "app_disabled_app" or "app_disabled_quiet");
+        Assert.DoesNotContain(manifest.Metrics, m => m.Id is "app.disabled_app.running" or "app.disabled_quiet.running");
     }
 
     [Fact]

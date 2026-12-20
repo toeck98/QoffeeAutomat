@@ -1,9 +1,11 @@
 """Sensor platform: metric sensors and the power state (PLAN.md S06, S10)."""
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
+from typing import Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -12,18 +14,22 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.components.sensor.const import DEVICE_CLASS_UNITS
 from homeassistant.const import EntityCategory, Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
+from .binary_sensor import convert_state
+from .const import DOMAIN, RUNNING_APPS_KEY
 from .entity import (
     QoffeeAutomatEntity,
     QoffeeAutomatMetricEntity,
     async_setup_agents,
     parse_known,
 )
-from .manifest_manager import ManifestDiff, controlled_metrics
+from .managed_apps import ManagedApp, managed_apps
+from .manifest_manager import ManifestDiff, controlled_metrics, unique_id
 from .protocol import MetricDescriptor, MetricValue
 from .runtime import (
     POWER_STATE_OPTIONS,
@@ -170,8 +176,27 @@ async def async_setup_entry(
     ) -> None:
         async_add_entities([QoffeeAutomatPowerStateSensor(runtime)])
         entities: dict[str, QoffeeAutomatSensor] = {}
+        running_apps: QoffeeAutomatRunningAppsSensor | None = None
 
         async def apply(diff: ManifestDiff) -> None:
+            nonlocal running_apps
+            apps = managed_apps(runtime.manifest_manager.manifest.commands)
+            if apps:
+                if running_apps is None:
+                    running_apps = QoffeeAutomatRunningAppsSensor(runtime, apps)
+                    async_add_entities([running_apps])
+                else:
+                    running_apps.update_apps(apps)
+            else:
+                if running_apps is not None:
+                    await running_apps.async_discard()
+                    running_apps = None
+                # Remove any leftover registry entry when no apps remain.
+                registry = er.async_get(hass)
+                if entity_id := registry.async_get_entity_id(
+                    "sensor", DOMAIN, unique_id(runtime.agent_id, RUNNING_APPS_KEY)
+                ):
+                    registry.async_remove(entity_id)
             for removed in diff.removed_metrics:
                 if removed.kind != "sensor":
                     continue
@@ -216,6 +241,103 @@ class QoffeeAutomatSensor(QoffeeAutomatMetricEntity, SensorEntity):
 
     def _apply_value(self, value: MetricValue) -> None:
         self._attr_native_value = convert_value(self._spec, self.descriptor.id, value)
+
+
+class _AppRunningConsumer:
+    """Passes the running state of one app on to the running-apps sensor."""
+
+    def __init__(
+        self, handle: Callable[[str, MetricValue], None], metric_id: str
+    ) -> None:
+        """Follow ``metric_id`` and call ``handle`` with every value."""
+        self._handle = handle
+        self._metric_id = metric_id
+
+    def handle_value(self, value: MetricValue) -> None:
+        """Take a value of the metric of the app."""
+        self._handle(self._metric_id, value)
+
+
+class QoffeeAutomatRunningAppsSensor(QoffeeAutomatEntity, SensorEntity):
+    """How many managed apps run on the PC, and which ones (T725).
+
+    One sensor per PC replaces a binary sensor per app. It follows the metric
+    ``app.<id>.running`` of every managed app; the apps come and go with the manifest.
+    """
+
+    _attr_translation_key = "running_apps"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+
+    def __init__(
+        self, runtime: QoffeeAutomatRuntimeData, apps: list[ManagedApp]
+    ) -> None:
+        """Create the sensor for ``apps``."""
+        super().__init__(runtime, RUNNING_APPS_KEY)
+        self._apps: dict[str, ManagedApp] = {app.id: app for app in apps}
+        # Running state by metric id; only a boolean is known, anything else is not.
+        self._running: dict[str, bool] = {}
+        self._removers: dict[str, Callable[[], None]] = {}
+
+    @property
+    def native_value(self) -> int:
+        """Return the number of running apps."""
+        return len(self._running_apps())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the running apps (names and ids) and the number of apps."""
+        running = self._running_apps()
+        return {
+            "running_apps": sorted(
+                (app.name for app in running), key=lambda name: (name.casefold(), name)
+            ),
+            "running_app_ids": sorted(app.id for app in running),
+            "total_apps": len(self._apps),
+        }
+
+    def _running_apps(self) -> list[ManagedApp]:
+        return [app for app in self._apps.values() if self._running.get(app.metric_id)]
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the running state of every app."""
+        await super().async_added_to_hass()
+        self._sync_subscriptions()
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Stop following the apps."""
+        self._unsubscribe(set(self._removers))
+        await super().async_will_remove_from_hass()
+
+    def update_apps(self, apps: list[ManagedApp]) -> None:
+        """Take over a new list of apps and write the state again."""
+        self._apps = {app.id: app for app in apps}
+        if self._added:
+            self._sync_subscriptions()
+        self.async_refresh()
+
+    @callback
+    def _sync_subscriptions(self) -> None:
+        """Subscribe the metrics of new apps and drop those of apps that are gone."""
+        wanted = {app.metric_id for app in self._apps.values()}
+        self._unsubscribe(set(self._removers) - wanted)
+        for metric_id in wanted - set(self._removers):
+            self._removers[metric_id] = self._runtime.subscriptions.register(
+                metric_id, _AppRunningConsumer(self._handle_value, metric_id)
+            )
+
+    def _unsubscribe(self, metric_ids: set[str]) -> None:
+        for metric_id in metric_ids:
+            self._removers.pop(metric_id)()
+            self._running.pop(metric_id, None)
+
+    @callback
+    def _handle_value(self, metric_id: str, value: MetricValue) -> None:
+        state = convert_state(metric_id, value)
+        if state is None:
+            self._running.pop(metric_id, None)
+        else:
+            self._running[metric_id] = state
+        self.async_write_ha_state()
 
 
 class QoffeeAutomatPowerStateSensor(QoffeeAutomatEntity, SensorEntity):

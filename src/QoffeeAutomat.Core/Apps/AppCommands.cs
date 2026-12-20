@@ -4,10 +4,13 @@ namespace QoffeeAutomat.Core.Apps;
 
 /// <summary>
 /// Builds the generated command for a managed application (PLAN.md S06, D-052, T721): <c>app_&lt;id&gt;</c> with one
-/// required boolean variable <c>Running</c>, a Home Assistant <c>switch</c> control and the state metric
-/// <c>app.&lt;id&gt;.running</c>. It is not stored as a command document: <see cref="Commands.CommandRegistry"/> derives
-/// it from the app document, the manifest announces it like a stored command, and <see cref="Commands.CommandEngine"/>
-/// delegates its runs to <see cref="AppEngine"/>.
+/// required boolean variable <c>Running</c> and the state metric <c>app.&lt;id&gt;.running</c>. It is not stored as a
+/// command document: <see cref="Commands.CommandRegistry"/> derives it from the app document, the manifest announces it
+/// like a stored command, and <see cref="Commands.CommandEngine"/> delegates its runs to <see cref="AppEngine"/>.
+/// Every enabled app is announced (T725) so Home Assistant can offer it in the central app launcher, the running-apps
+/// sensor and the <c>start_app</c>, <c>stop_app</c> and <c>toggle_app</c> actions. Only an app with
+/// <see cref="AppDocument.ExposeToHa"/> gets the dedicated <c>switch</c> control; every other app has control
+/// <c>none</c>, which still names the state metric but creates no entity of its own.
 /// </summary>
 public static class AppCommands
 {
@@ -19,10 +22,15 @@ public static class AppCommands
 
     /// <summary>Builds the generated command document for a managed application.</summary>
     /// <param name="app">The application document.</param>
-    /// <returns>The generated command document; enabled and exposed exactly when the app is.</returns>
+    /// <returns>The generated command document; enabled exactly when the app is, and always announced to Home Assistant.</returns>
     public static CommandDocument Generate(AppDocument app)
     {
         ArgumentNullException.ThrowIfNull(app);
+
+        string stateMetric = AppNames.MetricId(app.Id);
+        HaControl control = app.ExposeToHa
+            ? new HaControl(HaControlTypes.Switch, AppNames.Variable, stateMetric)
+            : new HaControl(HaControlTypes.None, StateMetric: stateMetric);
 
         int timeout = Math.Max(MinCommandTimeoutSeconds, Math.Clamp(app.StopTimeoutSeconds, AppNames.MinStopTimeoutSeconds, AppNames.MaxStopTimeoutSeconds) + StopTimeoutBufferSeconds);
         return new CommandDocument(
@@ -30,7 +38,7 @@ public static class AppCommands
             AppNames.CommandId(app.Id),
             app.Name,
             app.Enabled,
-            app.ExposeToHa,
+            app.Enabled,
             app.RunAs,
             new BuiltinAction(AppNames.ActionName),
             Description: app.Description,
@@ -43,7 +51,7 @@ public static class AppCommands
                     Required: true,
                     Description: "True starts the application, false stops it."),
             ],
-            HaControl: new HaControl(HaControlTypes.Switch, AppNames.Variable, AppNames.MetricId(app.Id)),
+            HaControl: control,
             TimeoutSeconds: timeout,
             Concurrency: ConcurrencyModes.Exclusive,
             CooldownSeconds: 0,

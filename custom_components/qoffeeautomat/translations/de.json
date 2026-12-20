@@ -160,13 +160,15 @@
   "options": {
     "step": {
       "init": {
-        "title": "Wake-on-LAN",
-        "description": "Die Wake-on-LAN-Taste sendet Magic Packets für die Netzwerkadapter des PCs an diese Adresse. Der PC muss zum Aufwecken eingerichtet sein, siehe die Dokumentation.",
+        "title": "Optionen",
+        "description": "Die Wake-on-LAN-Taste sendet Magic Packets für die Netzwerkadapter des PCs an die Broadcast-Adresse. Der PC muss zum Aufwecken eingerichtet sein, siehe die Dokumentation.",
         "data": {
-          "broadcast": "Broadcast-Adresse"
+          "broadcast": "Broadcast-Adresse",
+          "apps_sub_device": "App-Schalter in einem eigenen Gerät gruppieren"
         },
         "data_description": {
-          "broadcast": "IPv4-Broadcast-Adresse des Netzwerks des PCs, zum Beispiel 192.168.1.255. Der Standard 255.255.255.255 erreicht nur das lokale Netzwerk von Home Assistant."
+          "broadcast": "IPv4-Broadcast-Adresse des Netzwerks des PCs, zum Beispiel 192.168.1.255. Der Standard 255.255.255.255 erreicht nur das lokale Netzwerk von Home Assistant.",
+          "apps_sub_device": "Apps mit eigenem Schalter in Home Assistant bekommen ein eigenes, mit dem PC verknüpftes Gerät, statt das Gerät des PCs zu überladen. Die Integration wird beim Ändern neu geladen. Apps ohne eigenen Schalter sind davon nicht betroffen: Nutze für sie den App-Starter, den Sensor für laufende Apps und die Aktionen zum Starten, Beenden und Umschalten von Apps."
         }
       }
     },
@@ -201,12 +203,14 @@
       "media_player": { "name": "Mediaplayer" }
     },
     "select": {
-      "command_launcher": { "name": "Befehl ausführen" }
+      "command_launcher": { "name": "Befehl ausführen" },
+      "app_launcher": { "name": "App umschalten" }
     },
     "update": {
       "agent": { "name": "Agent" }
     },
     "sensor": {
+      "running_apps": { "name": "Laufende Apps" },
       "cpu_usage": { "name": "CPU-Auslastung" },
       "gpu_usage": { "name": "GPU-Auslastung" },
       "memory_used_percent": { "name": "Arbeitsspeicher-Auslastung" },
@@ -377,6 +381,48 @@
           "description": "Bis zu drei Schaltflächen, jede mit einer Aktion (die Id, die im Ereignis zurückkommt) und einem Titel (der Text auf der Schaltfläche)."
         }
       }
+    },
+    "start_app": {
+      "name": "App starten",
+      "description": "Startet eine verwaltete App auf dem PC. Die App braucht keinen eigenen Schalter.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Der PC, auf dem die App gestartet werden soll."
+        },
+        "app_id": {
+          "name": "App",
+          "description": "Id der App, wie sie in der Weboberfläche des Agents steht."
+        }
+      }
+    },
+    "stop_app": {
+      "name": "App beenden",
+      "description": "Beendet eine verwaltete App auf dem PC. Die App braucht keinen eigenen Schalter.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Der PC, auf dem die App beendet werden soll."
+        },
+        "app_id": {
+          "name": "App",
+          "description": "Id der App, wie sie in der Weboberfläche des Agents steht."
+        }
+      }
+    },
+    "toggle_app": {
+      "name": "App umschalten",
+      "description": "Startet eine verwaltete App auf dem PC, wenn sie beendet ist, und beendet sie, wenn sie läuft. Die App braucht keinen eigenen Schalter.",
+      "fields": {
+        "device_id": {
+          "name": "Gerät",
+          "description": "Der PC, auf dem die App umgeschaltet werden soll."
+        },
+        "app_id": {
+          "name": "App",
+          "description": "Id der App, wie sie in der Weboberfläche des Agents steht."
+        }
+      }
     }
   },
   "selector": {
@@ -406,6 +452,12 @@
     },
     "device_not_found": {
       "message": "Das Gerät {device_id} ist kein QoffeeAutomat-Gerät."
+    },
+    "app_not_found": {
+      "message": "{name} hat keine aktivierte App {app_id}."
+    },
+    "app_state_unknown": {
+      "message": "Der Agent hat nicht gemeldet, ob {name} läuft, daher kann die App nicht umgeschaltet werden."
     },
     "cannot_connect": {
       "message": "Verbindung zum Agent unter {host}:{port} nicht möglich."

@@ -160,13 +160,15 @@
   "options": {
     "step": {
       "init": {
-        "title": "Wake-on-LAN",
-        "description": "The Wake-on-LAN button sends magic packets for the network adapters of the PC to this address. The PC must be set up for waking, see the documentation.",
+        "title": "Options",
+        "description": "The Wake-on-LAN button sends magic packets for the network adapters of the PC to the broadcast address. The PC must be set up for waking, see the documentation.",
         "data": {
-          "broadcast": "Broadcast address"
+          "broadcast": "Broadcast address",
+          "apps_sub_device": "Group app switches in a separate device"
         },
         "data_description": {
-          "broadcast": "IPv4 broadcast address of the network of the PC, for example 192.168.1.255. The default 255.255.255.255 reaches the local network of Home Assistant only."
+          "broadcast": "IPv4 broadcast address of the network of the PC, for example 192.168.1.255. The default 255.255.255.255 reaches the local network of Home Assistant only.",
+          "apps_sub_device": "Apps that have their own switch in Home Assistant get a device of their own, linked to the PC, instead of crowding the device of the PC. The integration reloads when you change this. Apps without their own switch are not affected: use the app launcher, the running apps sensor and the start, stop and toggle app actions for them."
         }
       }
     },
@@ -201,12 +203,14 @@
       "media_player": { "name": "Media player" }
     },
     "select": {
-      "command_launcher": { "name": "Run command" }
+      "command_launcher": { "name": "Run command" },
+      "app_launcher": { "name": "Toggle app" }
     },
     "update": {
       "agent": { "name": "Agent" }
     },
     "sensor": {
+      "running_apps": { "name": "Running apps" },
       "cpu_usage": { "name": "CPU usage" },
       "gpu_usage": { "name": "GPU usage" },
       "memory_used_percent": { "name": "Memory usage" },
@@ -377,6 +381,48 @@
           "description": "Up to three buttons, each with an action (the id that comes back in the event) and a title (the text on the button)."
         }
       }
+    },
+    "start_app": {
+      "name": "Start app",
+      "description": "Starts a managed app on the PC. The app does not need a switch of its own.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The PC on which the app should start."
+        },
+        "app_id": {
+          "name": "App",
+          "description": "Id of the app, as shown in the agent's web interface."
+        }
+      }
+    },
+    "stop_app": {
+      "name": "Stop app",
+      "description": "Stops a managed app on the PC. The app does not need a switch of its own.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The PC on which the app should stop."
+        },
+        "app_id": {
+          "name": "App",
+          "description": "Id of the app, as shown in the agent's web interface."
+        }
+      }
+    },
+    "toggle_app": {
+      "name": "Toggle app",
+      "description": "Starts a managed app on the PC if it is stopped and stops it if it is running. The app does not need a switch of its own.",
+      "fields": {
+        "device_id": {
+          "name": "Device",
+          "description": "The PC on which the app should be toggled."
+        },
+        "app_id": {
+          "name": "App",
+          "description": "Id of the app, as shown in the agent's web interface."
+        }
+      }
     }
   },
   "selector": {
@@ -406,6 +452,12 @@
     },
     "device_not_found": {
       "message": "The device {device_id} is not a QoffeeAutomat device."
+    },
+    "app_not_found": {
+      "message": "{name} has no enabled app {app_id}."
+    },
+    "app_state_unknown": {
+      "message": "The agent did not report whether {name} is running, so it cannot be toggled."
     },
     "cannot_connect": {
       "message": "Cannot connect to the agent at {host}:{port}."
