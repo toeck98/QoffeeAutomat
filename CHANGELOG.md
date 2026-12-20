@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/toeck98/QoffeeAutomat/compare/v0.6.0...v0.6.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **agent:** fix offline WoL start, RDP session tracking, app status and UI polish ([#182](https://github.com/toeck98/QoffeeAutomat/issues/182)) ([7df60e2](https://github.com/toeck98/QoffeeAutomat/commit/7df60e2159ef20c9a627f152eecfa9d3f40c6f3a))
+
 ## [0.6.0](https://github.com/toeck98/QoffeeAutomat/compare/v0.5.0...v0.6.0) (2026-12-20)
 
 
