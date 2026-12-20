@@ -330,6 +330,10 @@ public sealed class ManifestService : IManifestSource, IDisposable
         {
             // Dispose stopped the pump.
         }
+        catch (ObjectDisposedException)
+        {
+            // The host shut down and disposed the service provider while a refresh was running.
+        }
     }
 
     private void RaiseChanged(ManifestChangedEventArgs change)
