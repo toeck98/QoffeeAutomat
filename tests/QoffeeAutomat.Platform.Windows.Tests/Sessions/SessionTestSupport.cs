@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.ServiceProcess;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 using QoffeeAutomat.Contracts.Session;
@@ -28,7 +29,7 @@ internal static class TestWait
         {
             if (DateTime.UtcNow > deadline)
             {
-                throw new TimeoutException("Timed out waiting for " + what + ".");
+                throw new System.TimeoutException("Timed out waiting for " + what + ".");
             }
 
             await Task.Delay(10);
@@ -170,16 +171,99 @@ internal sealed class ConcurrentLogger : ILogger
     }
 }
 
-/// <summary>The console session and its user, as the terminal services would report them.</summary>
+/// <summary>
+/// The console session and its user, plus other sessions (Remote Desktop, background sessions of fast user switching), as the
+/// terminal services would report them. The active interactive session is chosen by the same rule as the real lookup.
+/// </summary>
 internal sealed class FakeSessionLookup : ISessionUserLookup
 {
+    private readonly object _gate = new();
+    private readonly Dictionary<int, (WtsConnectState State, string? User)> _sessions = [];
+
+    /// <summary>The session attached to the physical console; null when there is none.</summary>
     public int? Console { get; set; } = SessionHarness.SessionId;
 
+    /// <summary>The user of the console session; null when the console shows only the lock screen.</summary>
     public string? User { get; set; } = "alice";
+
+    /// <summary>Adds or changes a session that is not the console session, for example a Remote Desktop session.</summary>
+    public void SetSession(int sessionId, WtsConnectState state, string? user)
+    {
+        lock (_gate)
+        {
+            _sessions[sessionId] = (state, user);
+        }
+    }
+
+    /// <summary>Removes a session added with <see cref="SetSession"/>.</summary>
+    public void RemoveSession(int sessionId)
+    {
+        lock (_gate)
+        {
+            _sessions.Remove(sessionId);
+        }
+    }
 
     public int? GetActiveConsoleSessionId() => Console;
 
-    public string? GetUserName(int sessionId) => sessionId == Console ? User : null;
+    public string? GetUserName(int sessionId)
+    {
+        if (sessionId == Console)
+        {
+            return User;
+        }
+
+        lock (_gate)
+        {
+            return _sessions.TryGetValue(sessionId, out (WtsConnectState State, string? User) session) ? session.User : null;
+        }
+    }
+
+    public int? GetActiveInteractiveSessionId() =>
+        WtsSessionUserLookup.SelectActiveInteractiveSession(Console, GetUserName, ListSessions);
+
+    private List<WtsSessionInfo> ListSessions()
+    {
+        lock (_gate)
+        {
+            return [.. _sessions.Select(pair => new WtsSessionInfo(pair.Key, pair.Value.State, pair.Value.User))];
+        }
+    }
+}
+
+/// <summary>
+/// Remote Desktop as the service sees it (PLAN.md S11): the notifications of the control manager in the order Windows sends them,
+/// with the terminal services of <see cref="FakeSessionLookup"/> changed in between.
+/// </summary>
+internal static class RemoteDesktopScenario
+{
+    /// <summary>The new session that shows the empty lock screen at the physical console after a takeover.</summary>
+    public const int EmptyConsoleSessionId = SessionHarness.SessionId + 1;
+
+    /// <summary>
+    /// A Remote Desktop client takes over the console session of the harness: Windows detaches the session from the console
+    /// (<c>ConsoleDisconnect</c>), the console gets a new session without a user, and the session is attached to the Remote
+    /// Desktop client (<c>RemoteConnect</c>).
+    /// </summary>
+    public static void TakeOverConsoleSession(SessionHarness harness, string user = "alice")
+    {
+        int session = SessionHarness.SessionId;
+        harness.Lookup.Console = EmptyConsoleSessionId;
+        harness.Lookup.User = null;
+        harness.Lookup.SetSession(session, WtsConnectState.Disconnected, user);
+        harness.Monitor.Handle(SessionChangeReason.ConsoleDisconnect, session);
+
+        harness.Lookup.SetSession(session, WtsConnectState.Active, user);
+        harness.Monitor.Handle(SessionChangeReason.RemoteConnect, session);
+    }
+
+    /// <summary>The Remote Desktop client of the harness session closes: the session stays logged in, disconnected.</summary>
+    public static void Disconnect(SessionHarness harness, string user = "alice")
+    {
+        int session = SessionHarness.SessionId;
+        harness.Lookup.SetSession(session, WtsConnectState.Disconnected, user);
+        harness.Monitor.Handle(SessionChangeReason.RemoteDisconnect, session);
+    }
 }
 
 /// <summary>Sessions and the processes started in them, without Windows.</summary>

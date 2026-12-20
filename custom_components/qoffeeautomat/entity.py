@@ -215,9 +215,15 @@ class QoffeeAutomatMetricEntity(QoffeeAutomatEntity):
             registry.async_update_entity(
                 self.entity_id, entity_category=self._attr_entity_category
             )
-        self.async_on_remove(
-            self._runtime.subscriptions.register(self.descriptor.id, self)
-        )
+        subscriptions = self._runtime.subscriptions
+        self.async_on_remove(subscriptions.register(self.descriptor.id, self))
+        # Another entity may follow the metric already: the subscription does not
+        # change, so no snapshot comes, and only the known value fills this one.
+        # Home Assistant writes the state right after this method.
+        if subscriptions.has_value(self.descriptor.id):
+            value = subscriptions.last_value(self.descriptor.id)
+            self._has_value = value is not None
+            self._apply_value(value)
 
     @callback
     def handle_value(self, value: MetricValue) -> None:
@@ -262,9 +268,14 @@ class QoffeeAutomatCommandEntity(QoffeeAutomatEntity):
         """Include the state metric in the subscription."""
         await super().async_added_to_hass()
         if self._state_metric is not None:
-            self.async_on_remove(
-                self._runtime.subscriptions.register(self._state_metric, self)
-            )
+            subscriptions = self._runtime.subscriptions
+            self.async_on_remove(subscriptions.register(self._state_metric, self))
+            # As for metric entities: a metric that is followed already sends no
+            # snapshot, so the known value is the starting state.
+            if subscriptions.has_value(self._state_metric):
+                value = subscriptions.last_value(self._state_metric)
+                self._has_value = value is not None
+                self._apply_value(value)
 
     @callback
     def handle_value(self, value: MetricValue) -> None:

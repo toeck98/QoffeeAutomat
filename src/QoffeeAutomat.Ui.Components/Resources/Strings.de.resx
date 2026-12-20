@@ -598,6 +598,8 @@
   <data name="Common.Save" xml:space="preserve"><value>Speichern</value></data>
 
   <data name="Settings.Title" xml:space="preserve"><value>Einstellungen</value></data>
+  <data name="Settings.Appearance.Title" xml:space="preserve"><value>Darstellung</value></data>
+  <data name="Settings.Appearance.Help" xml:space="preserve"><value>Das Farbschema dieses Browsers: dem System folgen oder immer hell oder dunkel. Es gilt sofort und wird nur in diesem Browser gespeichert.</value></data>
   <data name="Settings.Intro" xml:space="preserve"><value>Die Einstellungen dieses Agents. Änderungen an den Ports und an der Remote-Oberfläche gelten erst nach einem Neustart des Agents.</value></data>
   <data name="Settings.Name" xml:space="preserve"><value>Name des Agents</value></data>
   <data name="Settings.Name.Help" xml:space="preserve"><value>Der Name, unter dem Home Assistant diesen PC zeigt.</value></data>
@@ -1015,11 +1017,9 @@
   <data name="Apps.Field.Executable" xml:space="preserve"><value>Programmpfad</value></data>
   <data name="Apps.Field.Executable.Help" xml:space="preserve"><value>Vollständiger Pfad oder Programmname im PATH.</value></data>
   <data name="Apps.Field.ProcessName" xml:space="preserve"><value>Prozessname (optional)</value></data>
-  <data name="Apps.Field.ProcessName.Help" xml:space="preserve"><value>Optional. Wird sonst automatisch aus dem Dateinamen abgeleitet.</value></data>
+  <data name="Apps.Field.ProcessName.Help" xml:space="preserve"><value>Optionale Überschreibung. Leer lassen, um den Namen aus der ausführbaren Datei abzuleiten, einen Prozessnamen eingeben oder einen laufenden Prozess aus der Liste wählen.</value></data>
   <data name="Apps.Field.ProcessName.Effective" xml:space="preserve"><value>Effektiver Prozessname: {0}</value></data>
   <data name="Apps.Field.ProcessName.None" xml:space="preserve"><value>Effektiver Prozessname: noch keiner</value></data>
-  <data name="Apps.Field.PickProcess" xml:space="preserve"><value>Laufenden Prozess auswählen</value></data>
-  <data name="Apps.Field.PickProcess.Help" xml:space="preserve"><value>Tippen, um die gerade laufenden Prozesse zu durchsuchen; die Auswahl füllt den Prozessnamen.</value></data>
   <data name="Apps.Field.PickProcess.Refresh" xml:space="preserve"><value>Prozessliste aktualisieren</value></data>
   <data name="Apps.Field.Args" xml:space="preserve"><value>Argumente</value></data>
   <data name="Apps.Field.Args.Help" xml:space="preserve"><value>Optional. Ein Argument pro Zeile (ohne Shell übergeben).</value></data>

@@ -38,7 +38,8 @@ public sealed class SessionManagerOptions
 /// <summary>
 /// Keeps one SessionHost per interactive session running (PLAN.md D-009, S11): it lists the sessions when the agent
 /// starts, follows logon and logoff notifications of the service control manager, starts the SessionHost of a session
-/// with the token of its user (<see cref="ISessionNativeApi"/>), restarts it with an exponential backoff when it ends and
+/// with the token of its user (<see cref="ISessionNativeApi"/>), restarts it with an exponential backoff when it ends (a logon,
+/// console or Remote Desktop connect or unlock of a session without a connected SessionHost ends that backoff at once) and
 /// keeps the connections that the <see cref="SessionPipeServer"/> accepts. The agent tolerates the absence of any session:
 /// nothing is started while nobody is logged on, and a missing SessionHost executable is logged once.
 /// </summary>
@@ -284,8 +285,20 @@ public sealed class WindowsSessionManager : IHostedService, IDisposable
     {
         lock (_gate)
         {
-            if (!_started || _stopping || _supervisors.ContainsKey(sessionId))
+            if (!_started || _stopping)
             {
+                return;
+            }
+
+            if (_supervisors.TryGetValue(sessionId, out Supervisor? existing))
+            {
+                // A logon, connect or unlock can make a start possible that failed before (for example a Remote Desktop
+                // connect that arrived before the logon was complete): a supervisor that waits in its backoff starts again at once.
+                if (!_connections.ContainsKey(sessionId))
+                {
+                    existing.Wake();
+                }
+
                 return;
             }
 
@@ -331,6 +344,8 @@ public sealed class WindowsSessionManager : IHostedService, IDisposable
         int failures = 0;
         while (!token.IsCancellationRequested)
         {
+            // A wake-up from now on (a logon, connect or unlock while this attempt runs or fails) shortens the backoff after it.
+            Task woken = supervisor.ArmWake();
             TimeSpan delay;
             ISessionProcess? process = null;
             DateTimeOffset started = _time.GetUtcNow();
@@ -388,13 +403,55 @@ public sealed class WindowsSessionManager : IHostedService, IDisposable
 
             try
             {
-                await WaitAsync(delay, token).ConfigureAwait(false);
+                if (await BackoffAsync(delay, woken, token).ConfigureAwait(false))
+                {
+                    // The session changed: the next failure starts the backoff from the beginning again.
+                    SessionLog.SessionHostWoken(_logger, sessionId);
+                    failures = 0;
+                }
             }
             catch (OperationCanceledException)
             {
                 return;
             }
         }
+    }
+
+    /// <summary>Waits out the backoff, unless the supervisor is woken first.</summary>
+    /// <param name="delay">The backoff.</param>
+    /// <param name="woken">Completes when the supervisor is woken.</param>
+    /// <param name="cancellationToken">Ends the supervision.</param>
+    /// <returns>True when the wait ended early because the supervisor was woken.</returns>
+    private async Task<bool> BackoffAsync(TimeSpan delay, Task woken, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (woken.IsCompleted)
+        {
+            return true;
+        }
+
+        // The wait has a token of its own, so a wake-up ends the delay (and its timer) instead of leaving it running.
+        using var wait = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Task elapsed = WaitAsync(delay, wait.Token);
+        if (await Task.WhenAny(elapsed, woken).ConfigureAwait(false) == elapsed)
+        {
+            // Throws when the supervision ended during the wait.
+            await elapsed.ConfigureAwait(false);
+            return false;
+        }
+
+        await wait.CancelAsync().ConfigureAwait(false);
+        try
+        {
+            await elapsed.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // The delay ended because of the wake-up.
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return true;
     }
 
     private Task WaitAsync(TimeSpan delay, CancellationToken cancellationToken)
@@ -468,7 +525,12 @@ public sealed class WindowsSessionManager : IHostedService, IDisposable
 
     private sealed class Supervisor : IDisposable
     {
+        private readonly object _gate = new();
         private readonly CancellationTokenSource _cancel;
+
+        // Completed by Wake. A task completion source needs no disposal, so a wake-up can never meet a disposed object, and its
+        // continuations run asynchronously, so the caller of Wake (which holds the lock of the manager) never runs the loop.
+        private TaskCompletionSource _wake = NewWakeSignal();
 
         public Supervisor(int sessionId, CancellationTokenSource cancel)
         {
@@ -482,6 +544,30 @@ public sealed class WindowsSessionManager : IHostedService, IDisposable
         public CancellationToken Token { get; }
 
         public Task Task { get; set; } = Task.CompletedTask;
+
+        /// <summary>Forgets earlier wake-ups and returns the signal of the next one.</summary>
+        /// <returns>Completes when <see cref="Wake"/> is called.</returns>
+        public Task ArmWake()
+        {
+            lock (_gate)
+            {
+                if (_wake.Task.IsCompleted)
+                {
+                    _wake = NewWakeSignal();
+                }
+
+                return _wake.Task;
+            }
+        }
+
+        /// <summary>Ends the current backoff early, or the next one when the supervisor is not waiting right now.</summary>
+        public void Wake()
+        {
+            lock (_gate)
+            {
+                _wake.TrySetResult();
+            }
+        }
 
         public void Cancel()
         {
@@ -499,5 +585,7 @@ public sealed class WindowsSessionManager : IHostedService, IDisposable
         {
             _cancel.Dispose();
         }
+
+        private static TaskCompletionSource NewWakeSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }

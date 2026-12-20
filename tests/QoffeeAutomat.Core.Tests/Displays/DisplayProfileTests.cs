@@ -400,6 +400,48 @@ public sealed class DisplayProfileTests : IDisposable
         Assert.Contains(saved.Errors, e => e.Code == ValidationCodes.Conflict);
     }
 
+    [Fact]
+    public async Task After_a_restart_the_display_profile_metric_of_profiles_loaded_from_disk_is_in_the_catalog_and_live_at_once()
+    {
+        var options = new ConfigStoreOptions
+        {
+            ConfigDirectory = Path.Combine(_directory, "restart", "config"),
+            ScriptsDirectory = Path.Combine(_directory, "restart", "scripts"),
+        };
+
+        // The previous run of the agent saved config/displays/desk.json.
+        using (var previous = new ConfigStore(options, _clock))
+        {
+            await previous.LoadAsync(CancellationToken.None);
+            Assert.True((await previous.Local.SaveAsync(DeskProfile(), expectedRevision: 0, CancellationToken.None)).IsApplied);
+        }
+
+        // The order of the DI container: the engines exist before ConfigLoadService loads the files, and loading raises no change events.
+        using var config = new ConfigStore(options, _clock);
+        using var displays = new DisplayProfileEngine(config, _platform.Displays, _clock);
+        using var displayMetrics = new DisplayProfileMetricProvider(displays);
+        await using var metrics = new MetricEngine(config, [displayMetrics], _clock);
+        Assert.DoesNotContain(metrics.Catalog, entry => entry.Id == DisplayNames.MetricId);
+
+        // ConfigLoadService, then EngineStartService.
+        await config.LoadAsync(CancellationToken.None);
+        displays.Start();
+        metrics.Start();
+
+        Assert.Contains(metrics.Catalog, entry => entry.Id == DisplayNames.MetricId);
+        using MetricSubscription subscription = metrics.Subscribe(MetricSelection.From([DisplayNames.MetricId]));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        object? value = null;
+        while (!Equals(value, "desk"))
+        {
+            MetricUpdate update = await subscription.Updates.ReadAsync(timeout.Token);
+            if (update.Values.TryGetValue(DisplayNames.MetricId, out object? current))
+            {
+                value = current;
+            }
+        }
+    }
+
     private async Task SaveAsync(DisplayProfileDocument profile)
     {
         SaveResult<DisplayProfileDocument> saved = await _config.Local.SaveAsync(profile, expectedRevision: 0, CancellationToken.None);

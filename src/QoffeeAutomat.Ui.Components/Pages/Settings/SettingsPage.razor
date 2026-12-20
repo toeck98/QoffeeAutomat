@@ -269,6 +269,12 @@ else if (_settings is not null)
   </MudPaper>
 }
 
+<MudPaper Class="pa-4 mb-4 qa-card" Elevation="1" data-testid="appearance-card">
+  <MudText Typo="Typo.h6" Class="mb-1">@L["Settings.Appearance.Title"]</MudText>
+  <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">@L["Settings.Appearance.Help"]</MudText>
+  <ThemeSwitch />
+</MudPaper>
+
 <MudPaper Class="pa-4 mb-4 qa-card" Elevation="1" data-testid="privacy-card">
   <div class="qa-card-header">
     <MudText Typo="Typo.h6" Class="mb-1">@L["Settings.Privacy.Title"]</MudText>

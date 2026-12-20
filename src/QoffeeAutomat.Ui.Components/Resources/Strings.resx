@@ -598,6 +598,8 @@
   <data name="Common.Save" xml:space="preserve"><value>Save</value></data>
 
   <data name="Settings.Title" xml:space="preserve"><value>Settings</value></data>
+  <data name="Settings.Appearance.Title" xml:space="preserve"><value>Appearance</value></data>
+  <data name="Settings.Appearance.Help" xml:space="preserve"><value>The theme of this browser: follow the system, or always light or dark. It applies immediately and is remembered in this browser only.</value></data>
   <data name="Settings.Intro" xml:space="preserve"><value>The settings of this agent. Changes to the ports and to remote UI take effect after the agent restarts.</value></data>
   <data name="Settings.Name" xml:space="preserve"><value>Agent name</value></data>
   <data name="Settings.Name.Help" xml:space="preserve"><value>The name that Home Assistant shows for this PC.</value></data>
@@ -1015,11 +1017,9 @@
   <data name="Apps.Field.Executable" xml:space="preserve"><value>Executable path</value></data>
   <data name="Apps.Field.Executable.Help" xml:space="preserve"><value>Full path or binary name on PATH.</value></data>
   <data name="Apps.Field.ProcessName" xml:space="preserve"><value>Process name override</value></data>
-  <data name="Apps.Field.ProcessName.Help" xml:space="preserve"><value>Optional. Derived from the executable filename if left empty.</value></data>
+  <data name="Apps.Field.ProcessName.Help" xml:space="preserve"><value>Optional override. Leave empty to derive it from the executable, type a process name, or pick a running process from the list.</value></data>
   <data name="Apps.Field.ProcessName.Effective" xml:space="preserve"><value>Effective process name: {0}</value></data>
   <data name="Apps.Field.ProcessName.None" xml:space="preserve"><value>Effective process name: none yet</value></data>
-  <data name="Apps.Field.PickProcess" xml:space="preserve"><value>Pick a running process</value></data>
-  <data name="Apps.Field.PickProcess.Help" xml:space="preserve"><value>Start typing to search the processes running right now; the choice fills the process name.</value></data>
   <data name="Apps.Field.PickProcess.Refresh" xml:space="preserve"><value>Refresh the process list</value></data>
   <data name="Apps.Field.Args" xml:space="preserve"><value>Arguments</value></data>
   <data name="Apps.Field.Args.Help" xml:space="preserve"><value>Optional. One argument per line (passed without a shell).</value></data>

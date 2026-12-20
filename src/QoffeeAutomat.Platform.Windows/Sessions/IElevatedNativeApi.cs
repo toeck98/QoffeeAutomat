@@ -122,15 +122,18 @@ public sealed class ElevatedLaunchException : Exception
 }
 
 /// <summary>
-/// The Windows calls that <see cref="ElevatedLauncher"/> needs (PLAN.md S11, D-036, T311): the active console session, the
+/// The Windows calls that <see cref="ElevatedLauncher"/> needs (PLAN.md S11, D-036, T311): the active interactive session, the
 /// token of its user and the linked elevated token, and <c>CreateProcessAsUser</c> on the interactive desktop with pipes and
 /// a job object. A seam, so that the launcher is tested without being LocalSystem and without a second desktop; the real
 /// implementation is <see cref="WindowsElevatedNativeApi"/>.
 /// </summary>
 public interface IElevatedNativeApi
 {
-    /// <summary>Finds the session of the console.</summary>
-    /// <returns>The session id; null when no session is attached to the console.</returns>
+    /// <summary>
+    /// Finds the active interactive session (PLAN.md S11): the physical console session when a user is logged in there, or an
+    /// active Remote Desktop session with a logged-in user otherwise. The name is historical; a disconnected session never counts.
+    /// </summary>
+    /// <returns>The session id; null when nobody is logged in to an active interactive session.</returns>
     int? GetActiveConsoleSessionId();
 
     /// <summary>Takes the token of the user who is logged on in the session and the elevated token linked to it.</summary>

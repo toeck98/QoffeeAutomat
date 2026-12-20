@@ -52,7 +52,7 @@ public sealed class TrayStateService : BackgroundService
 
     /// <summary>Creates the service.</summary>
     /// <param name="manager">Holds the connections of the SessionHosts.</param>
-    /// <param name="bridge">Knows which connection belongs to the active console session.</param>
+    /// <param name="bridge">Knows which connection belongs to the active interactive session (console or Remote Desktop).</param>
     /// <param name="pause">The global pause flag of the command engine.</param>
     /// <param name="source">Reports the settings and the link status.</param>
     /// <param name="time">The clock of the refresh interval; null uses the system clock.</param>

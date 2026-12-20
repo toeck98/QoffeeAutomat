@@ -163,7 +163,10 @@ public sealed class ElevatedLauncher : IElevatedLauncher
         };
     }
 
-    /// <summary>Finds the console session and its elevated token; returns the failure to report when there is none.</summary>
+    /// <summary>
+    /// Finds the active interactive session (console or Remote Desktop) and its elevated token; returns the failure to report when
+    /// there is none.
+    /// </summary>
     private ExecutionResult? OpenToken(out IElevatedToken? token)
     {
         token = null;
@@ -171,7 +174,9 @@ public sealed class ElevatedLauncher : IElevatedLauncher
         {
             if (_native.GetActiveConsoleSessionId() is not { } sessionId)
             {
-                return ExecutionResult.Failure(ErrorCodes.NoSession, "Nobody is logged in at the console of this computer.");
+                return ExecutionResult.Failure(
+                    ErrorCodes.NoSession,
+                    "Nobody is logged in at the console of this computer or through an active Remote Desktop connection.");
             }
 
             ElevatedTokenResult result = _native.OpenElevatedToken(sessionId);

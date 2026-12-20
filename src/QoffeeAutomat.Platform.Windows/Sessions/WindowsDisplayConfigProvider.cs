@@ -26,7 +26,7 @@ public sealed class WindowsDisplayConfigProvider : IDisplayConfigProvider
     private readonly TimeSpan _applyTimeout;
 
     /// <summary>Creates the provider.</summary>
-    /// <param name="bridge">Knows the connection of the SessionHost of the active console session.</param>
+    /// <param name="bridge">Knows the connection of the SessionHost of the active interactive session (console or Remote Desktop).</param>
     /// <param name="queryTimeout">How long a query may take; null uses <see cref="DefaultQueryTimeout"/>.</param>
     /// <param name="applyTimeout">How long applying may take; null uses <see cref="DefaultApplyTimeout"/>.</param>
     public WindowsDisplayConfigProvider(WindowsSessionBridge bridge, TimeSpan? queryTimeout = null, TimeSpan? applyTimeout = null)

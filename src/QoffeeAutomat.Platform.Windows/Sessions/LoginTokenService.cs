@@ -32,7 +32,7 @@ public sealed class LoginTokenService : IHostedService
 
     /// <summary>Creates the service.</summary>
     /// <param name="manager">Holds the connections of the SessionHosts.</param>
-    /// <param name="activeConnection">Gives the connection of the active console session; null when there is none.</param>
+    /// <param name="activeConnection">Gives the connection of the active interactive session (console or Remote Desktop); null when there is none.</param>
     /// <param name="native">Reads the token of the user of a session.</param>
     /// <param name="issuer">Creates the tokens.</param>
     /// <param name="logger">The logger.</param>
@@ -81,7 +81,10 @@ public sealed class LoginTokenService : IHostedService
         return Task.CompletedTask;
     }
 
-    /// <summary>Decides one request. A token is issued only for an administrator in the active console session.</summary>
+    /// <summary>
+    /// Decides one request. A token is issued only for an administrator in the active interactive session (the console session, or an
+    /// active Remote Desktop session while nobody is logged in at the console); a disconnected or background session gets none.
+    /// </summary>
     /// <param name="connection">The connection that asked.</param>
     /// <param name="requestId">The id of the request, copied into the answer.</param>
     /// <returns>The answer: a token, or the reason why there is none.</returns>

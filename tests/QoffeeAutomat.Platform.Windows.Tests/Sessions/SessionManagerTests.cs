@@ -160,6 +160,79 @@ public sealed class SessionManagerTests
         Assert.Single(harness.Native.Launches);
     }
 
+    [Theory]
+    [InlineData(SessionChangeReason.SessionLogon)]
+    [InlineData(SessionChangeReason.ConsoleConnect)]
+    [InlineData(SessionChangeReason.RemoteConnect)]
+    [InlineData(SessionChangeReason.SessionUnlock)]
+    public async Task A_session_change_wakes_a_supervisor_that_waits_in_its_backoff(SessionChangeReason reason)
+    {
+        using var harness = new SessionHarness();
+        var backoffs = new List<TimeSpan>();
+        var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        harness.Native.SetSessions(new WtsSessionInfo(2, WtsConnectState.Active, "bob"));
+
+        // A Remote Desktop connect that arrives before the logon is complete: the start fails and the supervisor waits.
+        harness.Native.LaunchFailure = new SessionLaunchException("the logon is not complete yet");
+        using var manager = new WindowsSessionManager(
+            harness.Native,
+            harness.Server,
+            new SessionManagerOptions
+            {
+                SessionHostPath = SessionHarness.SessionHostPath,
+                PipeName = harness.PipeName,
+                ShutdownGrace = TimeSpan.FromMilliseconds(100),
+                Delay = (delay, cancellationToken) =>
+                {
+                    lock (backoffs)
+                    {
+                        backoffs.Add(delay);
+                    }
+
+                    waiting.TrySetResult();
+
+                    // Far longer than the test runs: only a wake-up ends it.
+                    return Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+                },
+            },
+            TimeProvider.System,
+            harness.Logger);
+        await manager.StartAsync(CancellationToken.None);
+        await waiting.Task.WaitAsync(TestWait.Patience);
+
+        harness.Native.LaunchFailure = null;
+        manager.Handle(reason, 2);
+
+        await TestWait.UntilAsync(() => harness.Native.Launches.Length >= 1, "the start after the wake-up");
+        lock (backoffs)
+        {
+            Assert.Single(backoffs);
+        }
+
+        Assert.Equal([2], manager.SupervisedSessions.ToArray());
+        Assert.Contains(harness.Logger.Entries, entry => entry.Message.Contains("without waiting for the backoff", StringComparison.Ordinal));
+        await manager.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task A_session_change_does_not_start_a_second_session_host_while_one_runs()
+    {
+        using var harness = new SessionHarness();
+        harness.Native.SetSessions(Alice);
+        await harness.StartAsync();
+        await TestWait.UntilAsync(() => harness.Native.Processes.Length >= 1, "the first start");
+
+        // Woken while its SessionHost runs: the wake-up only shortens the backoff after the SessionHost ended.
+        harness.Manager.Handle(SessionChangeReason.RemoteConnect, 1);
+        await Task.Delay(100);
+        Assert.Single(harness.Native.Launches);
+
+        harness.Native.Processes[0].Exit(1);
+        await TestWait.UntilAsync(() => harness.Native.Processes.Length >= 2, "the second start");
+        Assert.Equal(2, harness.Native.Launches.Length);
+        Assert.Empty(harness.Native.Delays);
+    }
+
     [Fact]
     public async Task The_services_session_never_gets_a_session_host()
     {

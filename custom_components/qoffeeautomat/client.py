@@ -834,6 +834,9 @@ class QoffeeLinkClient(LinkClient):
         self._wake = asyncio.Event()
         self._closing = False
         self._attempt = 0
+        self._protocol_listeners = _Listeners[UnsupportedProtocolError](
+            "unsupported_protocol"
+        )
 
     # -- properties ----------------------------------------------------------
 
@@ -846,6 +849,18 @@ class QoffeeLinkClient(LinkClient):
     def port(self) -> int:
         """The link port."""
         return self._port
+
+    # -- listeners -----------------------------------------------------------
+
+    def add_unsupported_protocol_listener(
+        self, listener: Listener[UnsupportedProtocolError]
+    ) -> Callable[[], None]:
+        """Call ``listener`` when a connection attempt finds no common protocol.
+
+        The error carries the protocol range of the agent. The client keeps retrying
+        with backoff, because an update of either side can make the versions meet.
+        """
+        return self._protocol_listeners.add(listener)
 
     # -- lifecycle -----------------------------------------------------------
 
@@ -955,6 +970,12 @@ class QoffeeLinkClient(LinkClient):
                 self._last_error = err
                 _LOGGER.debug("The hub of the agent denies direct links")
                 self._set_direct_link_denied(True)
+                await self._sleep(self._next_delay())
+                continue
+            except UnsupportedProtocolError as err:
+                self._last_error = err
+                _LOGGER.debug("Connection attempt failed: %s", err)
+                self._protocol_listeners.fire(err)
                 await self._sleep(self._next_delay())
                 continue
             except QoffeeLinkError as err:

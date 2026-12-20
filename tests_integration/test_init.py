@@ -3,23 +3,31 @@
 import asyncio
 import dataclasses
 import logging
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import issue_registry as ir
 
 from custom_components.qoffeeautomat import config_flow
 from custom_components.qoffeeautomat.client import QoffeeLinkClient
-from custom_components.qoffeeautomat.const import CONF_LAST_BOOT_ID, DOMAIN
+from custom_components.qoffeeautomat.const import (
+    CONF_FINGERPRINT,
+    CONF_LAST_BOOT_ID,
+    CONF_MACS,
+    DEFAULT_BROADCAST,
+    DOMAIN,
+)
 from custom_components.qoffeeautomat.manifest_manager import (
     ManifestDiff,
     compute_diff,
     register_device,
 )
 from custom_components.qoffeeautomat.protocol import ProtocolError, parse_manifest
+from custom_components.qoffeeautomat.repairs import protocol_mismatch_issue_id
 from custom_components.qoffeeautomat.runtime import QoffeeAutomatRuntimeData
 from tests_integration.fake_agent import FakeAgent, load_fixture
 from tests_integration.helpers import (
@@ -36,6 +44,8 @@ from tests_integration.helpers import (
 )
 
 RUNTIME_LOGGER = "custom_components.qoffeeautomat.runtime"
+WOL_SEND = "custom_components.qoffeeautomat.button.async_send_magic_packets"
+MAC = "a4:b1:c1:00:11:22"
 
 
 def runtime_of(entry: object) -> QoffeeAutomatRuntimeData:
@@ -161,15 +171,140 @@ async def test_setup_creates_entities_of_the_manifest(
     }
 
 
-async def test_setup_retries_when_the_agent_is_not_reachable(
+async def test_setup_retries_when_an_entry_without_agent_id_is_not_reachable(
     hass: HomeAssistant, fake_agent: FakeAgent, entry_factory: EntryFactory
 ) -> None:
-    """A transient connection error leads to ConfigEntryNotReady."""
+    """Without a known agent id there is no device to offer: ConfigEntryNotReady."""
     await fake_agent.stop()
+    entry = await entry_factory(setup=False)
+    hass.config_entries.async_update_entry(entry, unique_id=None)
 
-    entry = await entry_factory()
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.SETUP_RETRY
+
+
+async def test_setup_retries_when_the_certificate_changed(
+    hass: HomeAssistant, fake_agent: FakeAgent, entry_factory: EntryFactory
+) -> None:
+    """A reachable agent with another certificate is retried, not loaded offline."""
+    entry = await entry_factory(**{CONF_FINGERPRINT: ":".join(["AB"] * 32)})
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert fake_agent.ready_connections == []
+
+
+async def test_setup_loads_offline_when_pc_is_switched_off_and_loads_manifest_on_connect(  # noqa: E501
+    hass: HomeAssistant, fake_agent: FakeAgent, entry_factory: EntryFactory
+) -> None:
+    """A PC that is off: the entry loads, Wake-on-LAN works, the manifest follows.
+
+    Home Assistant starts while the PC is switched off. The entry must not wait in
+    "retrying", or there would be no Wake-on-LAN button to switch the PC on with.
+    """
+    await fake_agent.stop()
+    agent_id = fake_agent.agent_id
+
+    entry = await entry_factory(**{CONF_MACS: [MAC]})
+
+    assert entry.state is ConfigEntryState.LOADED
+    runtime = runtime_of(entry)
+    assert runtime.agent_id == agent_id
+    assert not runtime.client.connected
+    assert not runtime.manifest_manager.loaded
+    # The device exists before any manifest, so the button and the actions have one.
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, agent_id), entry.entry_id
+    )
+    assert device is not None
+    assert device.name == entry.title
+    assert (dr.CONNECTION_NETWORK_MAC, MAC) in device.connections
+    connectivity = entity_id_of(hass, "binary_sensor", agent_id, "_connectivity")
+    power = entity_id_of(hass, "sensor", agent_id, "_power_state")
+    wake = entity_id_of(hass, "button", agent_id, "_wake_on_lan")
+    assert state_of(hass, connectivity) == "off"
+    assert state_of(hass, power) == "unknown"
+    assert state_of(hass, wake) != "unavailable"
+    assert find_entity_id(hass, "sensor", agent_id, "cpu.usage") is None
+    # The client of the loaded entry is the one that zeroconf announcements wake up.
+    assert config_flow._entry_client(entry) is runtime.client
+
+    with patch(WOL_SEND, AsyncMock(return_value=1)) as send:
+        await hass.services.async_call(
+            "button", "press", {"entity_id": wake}, blocking=True
+        )
+    send.assert_awaited_once_with([MAC], DEFAULT_BROADCAST)
+    assert runtime.client.fast_retry_active
+
+    # The PC is up: the client connects, loads the manifest and the platforms add the
+    # entities of the manifest; the entry is not reloaded.
+    await fake_agent.start(fake_agent.port)
+    await fake_agent.wait_for(lambda: runtime.client.connected, limit=6)
+    await fake_agent.wait_for(lambda: runtime.manifest_manager.loaded)
+
+    def cpu_has_a_value() -> bool:
+        cpu = find_entity_id(hass, "sensor", agent_id, "cpu.usage")
+        state = hass.states.get(cpu) if cpu is not None else None
+        return state is not None and state.state not in ("unavailable", "unknown")
+
+    await fake_agent.wait_for(cpu_has_a_value)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert runtime_of(entry) is runtime
+    assert state_of(hass, connectivity) == "on"
+    assert state_of(hass, power) == "running"
+    for domain, key in (
+        ("sensor", "audio.volume"),
+        ("binary_sensor", "session.locked"),
+        ("select", "set_display_profile"),
+        ("number", "set_volume"),
+        ("button", "lock_session"),
+        ("text", "say_text"),
+        ("notify", "_notify"),
+    ):
+        assert find_entity_id(hass, domain, agent_id, key) is not None, key
+    device = dr.async_get(hass).async_get_device_by_identifier(
+        (DOMAIN, agent_id), entry.entry_id
+    )
+    assert device is not None
+    assert device.sw_version == "1.0.0"
+    assert device.configuration_url == "https://gaming-pc.local:8481/"
+
+
+async def test_an_offline_entry_reports_a_protocol_mismatch_on_connect(
+    hass: HomeAssistant, fake_agent: FakeAgent, entry_factory: EntryFactory
+) -> None:
+    """An agent that was off and speaks another version shows the repair issue.
+
+    A connection that works later removes the issue again.
+    """
+    await fake_agent.stop()
+    # With the addresses known, the first manifest does not reload the entry.
+    entry = await entry_factory(**{CONF_MACS: [MAC]})
+    client = runtime_of(entry).client
+    issues = ir.async_get(hass)
+    issue_id = protocol_mismatch_issue_id(entry.entry_id)
+    assert issues.async_get_issue(DOMAIN, issue_id) is None
+
+    fake_agent.protocol_range = (2, 3)
+    await fake_agent.start(fake_agent.port)
+    client.trigger_connect()
+    await fake_agent.wait_for(
+        lambda: issues.async_get_issue(DOMAIN, issue_id) is not None
+    )
+    issue = issues.async_get_issue(DOMAIN, issue_id)
+    assert issue is not None
+    assert issue.translation_placeholders is not None
+    assert issue.translation_placeholders["agent_protocol"] == "2-3"
+    assert entry.state is ConfigEntryState.LOADED
+    assert not client.connected
+
+    fake_agent.protocol_range = (1, 1)
+    client.trigger_connect()
+    await fake_agent.wait_for(lambda: client.connected)
+    await fake_agent.wait_for(lambda: issues.async_get_issue(DOMAIN, issue_id) is None)
 
 
 async def test_setup_starts_reauth_when_the_token_is_rejected(

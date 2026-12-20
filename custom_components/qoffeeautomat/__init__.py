@@ -1,5 +1,6 @@
 """The QoffeeAutomat integration (docs/plan/PLAN.md S07, S10, S20)."""
 
+import logging
 from functools import partial
 
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
@@ -10,12 +11,15 @@ from homeassistant.exceptions import (
     ConfigEntryNotReady,
 )
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
 from .client import (
     AuthenticationError,
+    CannotConnectError,
+    CertificateMismatchError,
     DirectLinkDeniedError,
     QoffeeLinkClient,
     QoffeeLinkError,
@@ -31,6 +35,8 @@ from .const import (
     CONF_REVERSE_TOKEN_HASH,
     CONF_TOKEN,
     DOMAIN,
+    MANUFACTURER,
+    MODEL,
 )
 from .entity import async_load_translation_keys
 from .fleet import async_setup_hub_entry
@@ -54,6 +60,8 @@ from .runtime import (
     entry_macs,
 )
 from .services import async_setup_services
+
+_LOGGER = logging.getLogger(__name__)
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -112,6 +120,54 @@ def _on_direct_link_denied(
         async_delete_direct_link_denied_issue(hass, entry.entry_id)
 
 
+@callback
+def _on_unsupported_protocol(
+    hass: HomeAssistant,
+    entry: QoffeeAutomatConfigEntry,
+    err: UnsupportedProtocolError,
+) -> None:
+    """Show the protocol mismatch issue when a later connection attempt finds one.
+
+    The probe of the setup covers an agent that is reachable then; this covers one
+    that was off at that time (deferred setup) or got another version since.
+    """
+    async_create_protocol_mismatch_issue(
+        hass, entry.entry_id, entry.title, err.agent_range
+    )
+
+
+@callback
+def _on_connection(
+    hass: HomeAssistant, entry: QoffeeAutomatConfigEntry, connected: bool
+) -> None:
+    """Remove the issues that a working connection proves wrong."""
+    if connected:
+        async_delete_protocol_mismatch_issue(hass, entry.entry_id)
+        async_delete_direct_link_denied_issue(hass, entry.entry_id)
+
+
+@callback
+def _ensure_device(
+    hass: HomeAssistant, entry: QoffeeAutomatConfigEntry, agent_id: str
+) -> None:
+    """Make sure the PC has a device before the manifest is known.
+
+    The Wake-on-LAN button and the action ``run_command`` (``wake``) target the device
+    of the PC; on a fresh registry nothing else creates it while the PC is off. The
+    first manifest fills in the rest (version, link to the agent UI).
+    """
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, agent_id)},
+        connections={
+            (dr.CONNECTION_NETWORK_MAC, dr.format_mac(mac)) for mac in entry_macs(entry)
+        },
+        name=entry.title,
+        manufacturer=MANUFACTURER,
+        model=MODEL,
+    )
+
+
 async def _async_apps_option_updated(
     applied: bool, hass: HomeAssistant, entry: QoffeeAutomatConfigEntry
 ) -> None:
@@ -155,8 +211,11 @@ async def async_setup_entry(
         client_version=str(integration.version or "0"),
     )
 
-    # Test the first connection before the setup goes on, so a PC that is switched off
-    # leads to "retrying" instead of an integration without entities.
+    # Test the first connection before the setup goes on, so that a token, a protocol
+    # version, a hub policy or a certificate that cannot work stops the setup. A PC that
+    # is merely switched off does not: with a known agent id the entry loads without
+    # the manifest (like a reverse entry), so Wake-on-LAN works before the PC was on.
+    offline_agent_id: str | None = None
     try:
         await client.probe()
     except AuthenticationError as err:
@@ -178,14 +237,32 @@ async def async_setup_entry(
             translation_key="direct_link_denied",
             translation_placeholders=placeholders,
         ) from err
+    except CertificateMismatchError as err:
+        # Reachable, but not with the pinned certificate: retrying is right, loading
+        # an entry whose client can never connect is not.
+        raise ConfigEntryNotReady(
+            translation_domain=DOMAIN,
+            translation_key="cannot_connect",
+            translation_placeholders=placeholders,
+        ) from err
+    except CannotConnectError as err:
+        if (offline_agent_id := entry.unique_id) is None:
+            raise ConfigEntryNotReady(
+                translation_domain=DOMAIN,
+                translation_key="cannot_connect",
+                translation_placeholders=placeholders,
+            ) from err
+        _LOGGER.debug("%s is not reachable, setting up without it: %s", host, err)
     except QoffeeLinkError as err:
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="cannot_connect",
             translation_placeholders=placeholders,
         ) from err
-    async_delete_protocol_mismatch_issue(hass, entry.entry_id)
-    async_delete_direct_link_denied_issue(hass, entry.entry_id)
+    if offline_agent_id is None:
+        # Offline, the issues stay until a connection proves them wrong.
+        async_delete_protocol_mismatch_issue(hass, entry.entry_id)
+        async_delete_direct_link_denied_issue(hass, entry.entry_id)
 
     manager = ManifestManager(hass, entry, client)
     connection = ConnectionState(
@@ -206,6 +283,19 @@ async def async_setup_entry(
             partial(_on_direct_link_denied, hass, entry)
         )
     )
+    entry.async_on_unload(
+        client.add_unsupported_protocol_listener(
+            partial(_on_unsupported_protocol, hass, entry)
+        )
+    )
+    entry.async_on_unload(
+        client.add_connection_listener(partial(_on_connection, hass, entry))
+    )
+
+    if offline_agent_id is not None:
+        return await _async_setup_offline_entry(
+            hass, entry, offline_agent_id, client, manager, connection, subscriptions
+        )
 
     client.start()
     try:
@@ -247,6 +337,45 @@ async def async_setup_entry(
     entry.async_on_unload(
         client.add_auth_failed_listener(lambda _: entry.async_start_reauth(hass))
     )
+    return True
+
+
+async def _async_setup_offline_entry(
+    hass: HomeAssistant,
+    entry: QoffeeAutomatConfigEntry,
+    agent_id: str,
+    client: QoffeeLinkClient,
+    manager: ManifestManager,
+    connection: ConnectionState,
+    subscriptions: SubscriptionManager,
+) -> bool:
+    """Finish the setup of a direct entry whose PC is switched off (deferred).
+
+    The entry loads like a reverse entry: the entities that do not need the manifest
+    (connectivity, power state, Wake-on-LAN) exist at once, and the first connection
+    loads the manifest and lets the platforms add the rest, without a reload.
+    """
+    manager.start_following()
+    # A hub that served the PC lets go of it; the registry entries come over.
+    await async_adopt_agent(hass, entry)
+    _ensure_device(hass, entry, agent_id)
+    entry.runtime_data = QoffeeAutomatRuntimeData(
+        client=client,
+        manifest_manager=manager,
+        connection=connection,
+        subscriptions=subscriptions,
+        agent_id=agent_id,
+        translation_keys=await async_load_translation_keys(hass),
+        name=entry.title,
+        macs=partial(entry_macs, entry),
+        broadcast=partial(entry_broadcast, entry),
+    )
+    # The first connection comes later, so a rejected token can only show up then.
+    entry.async_on_unload(
+        client.add_auth_failed_listener(lambda _: entry.async_start_reauth(hass))
+    )
+    client.start()
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 

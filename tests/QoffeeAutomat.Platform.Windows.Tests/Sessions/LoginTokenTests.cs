@@ -110,6 +110,55 @@ public sealed class LoginTokenTests
     }
 
     [Fact]
+    public async Task An_administrator_who_took_over_the_console_session_through_remote_desktop_gets_a_token()
+    {
+        using var h = new SessionHarness();
+        var native = new FakeElevatedNativeApi { TokenStatus = ElevatedTokenStatus.Available };
+        var issuer = new FakeIssuer();
+        await h.StartAsync();
+        h.StartHost();
+        await h.NextSessionReadyAsync();
+        SessionConnection connection = h.Bridge.ActiveConnection!;
+        var service = new LoginTokenService(h.Manager, () => h.Bridge.ActiveConnection, native, issuer, h.Logger);
+
+        RemoteDesktopScenario.TakeOverConsoleSession(h);
+        SessionLoginTokenMessage answer = service.Decide(connection, "r5");
+
+        Assert.Equal(FakeIssuer.Token, answer.Token);
+        Assert.Equal([SessionHarness.SessionId], native.OpenedSessions);
+        Assert.Equal(1, issuer.Issued);
+    }
+
+    [Fact]
+    public async Task A_disconnected_remote_desktop_session_or_one_behind_a_user_at_the_console_gets_no_token()
+    {
+        using var h = new SessionHarness();
+        var native = new FakeElevatedNativeApi { TokenStatus = ElevatedTokenStatus.Available };
+        var issuer = new FakeIssuer();
+        await h.StartAsync();
+        h.StartHost();
+        await h.NextSessionReadyAsync();
+        SessionConnection connection = h.Bridge.ActiveConnection!;
+        var service = new LoginTokenService(h.Manager, () => h.Bridge.ActiveConnection, native, issuer, h.Logger);
+        RemoteDesktopScenario.TakeOverConsoleSession(h);
+
+        RemoteDesktopScenario.Disconnect(h);
+        SessionLoginTokenMessage disconnected = service.Decide(connection, "r6");
+
+        h.Lookup.Console = 99;
+        h.Lookup.User = "bob";
+        h.Lookup.SetSession(SessionHarness.SessionId, WtsConnectState.Active, "alice");
+        SessionLoginTokenMessage background = service.Decide(connection, "r7");
+
+        Assert.Equal(SessionLoginDenials.NotConsole, disconnected.Reason);
+        Assert.Equal(SessionLoginDenials.NotConsole, background.Reason);
+        Assert.Null(disconnected.Token);
+        Assert.Null(background.Token);
+        Assert.Empty(native.OpenedSessions);
+        Assert.Equal(0, issuer.Issued);
+    }
+
+    [Fact]
     public async Task Open_ui_for_an_administrator_opens_the_browser_with_the_token()
     {
         using var h = new SessionHarness();

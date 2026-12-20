@@ -8,6 +8,7 @@ and the running-apps sensor, and the actions ``start_app``, ``stop_app`` and
 a device of their own.
 """
 
+import asyncio
 from typing import Any, NamedTuple
 
 import pytest
@@ -603,6 +604,77 @@ async def test_running_apps_sensor_follows_apps_that_come_and_go(
     await fake_agent.wait_for(lambda: sensor_count(hass, fake_agent) == "1")
     assert attribute_of(hass, entity_id, "total_apps") == 1
     assert attribute_of(hass, entity_id, "running_app_ids") == ["obs"]
+
+
+async def test_switch_and_sensor_of_the_same_app_both_get_their_state_at_setup(
+    hass: HomeAssistant, fake_agent: FakeAgent, entry_factory: EntryFactory
+) -> None:
+    """The running-apps sensor and the app switch share the metric from the start."""
+    own_switch = AppSpec("spotify", "Spotify", switch=True)
+    await start_with_apps(
+        fake_agent,
+        entry_factory,
+        [own_switch, OBS],
+        running={"spotify": False, "obs": True},
+    )
+    switch_id = entity_id_of(hass, "switch", fake_agent.agent_id, "app_spotify")
+
+    await fake_agent.wait_for(lambda: state_of(hass, switch_id) == "off")
+    await fake_agent.wait_for(lambda: sensor_count(hass, fake_agent) == "1")
+
+    await fake_agent.send_state({"app.spotify.running": True})
+    await fake_agent.wait_for(lambda: state_of(hass, switch_id) == "on")
+    await fake_agent.wait_for(lambda: sensor_count(hass, fake_agent) == "2")
+    sensor_id = running_apps_id(hass, fake_agent)
+    assert attribute_of(hass, sensor_id, "running_app_ids") == ["obs", "spotify"]
+
+
+@pytest.mark.parametrize(
+    ("running", "expected"),
+    [(True, "on"), (False, "off"), (None, "unavailable")],
+)
+async def test_a_switch_exposed_later_starts_with_the_known_running_state(
+    hass: HomeAssistant,
+    fake_agent: FakeAgent,
+    entry_factory: EntryFactory,
+    running: bool | None,
+    expected: str,
+) -> None:
+    """``ExposeToHa`` turned on for an app the running-apps sensor follows already.
+
+    The metric of the new switch is subscribed already, so the agent sends no new
+    snapshot; the switch starts from the value that arrived before instead of
+    ``unknown``.
+    """
+    await start_with_apps(
+        fake_agent, entry_factory, [SPOTIFY], running={"spotify": True}
+    )
+    await fake_agent.wait_for(lambda: sensor_count(hass, fake_agent) == "1")
+    if running is not True:
+        await fake_agent.send_state({"app.spotify.running": running})
+        await fake_agent.wait_for(lambda: sensor_count(hass, fake_agent) == "0")
+    subscribe_requests = len(fake_agent.subscribed_metrics())
+
+    own_switch = AppSpec("spotify", "Spotify", switch=True)
+    fake_agent.set_manifest(
+        apps_manifest(fake_agent, [own_switch], [SPOTIFY], rev=SECOND_REV)
+    )
+    await fake_agent.send_manifest_changed()
+    agent_id = fake_agent.agent_id
+
+    def switch_added() -> bool:
+        found = find_entity_id(hass, "switch", agent_id, "app_spotify")
+        return found is not None and hass.states.get(found) is not None
+
+    await fake_agent.wait_for(switch_added)
+    await hass.async_block_till_done()
+
+    switch_id = entity_id_of(hass, "switch", agent_id, "app_spotify")
+    assert state_of(hass, switch_id) == expected
+    # Nothing new was subscribed, so nothing else could have filled the switch.
+    await asyncio.sleep(0.3)
+    assert len(fake_agent.subscribed_metrics()) == subscribe_requests
+    assert state_of(hass, switch_id) == expected
 
 
 async def test_running_apps_sensor_is_unavailable_while_the_agent_is_away(

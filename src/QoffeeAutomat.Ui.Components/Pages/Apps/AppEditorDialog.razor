@@ -37,30 +37,27 @@
                   Class="mb-3"
                   data-testid="app-field-executable" />
 
-    <MudTextField T="string"
-                  @bind-Value="_processName"
-                  Label="@L["Apps.Field.ProcessName"]"
-                  HelperText="@L["Apps.Field.ProcessName.Help"]"
-                  Immediate="true"
-                  Disabled="@_saving"
-                  Class="mb-1"
-                  data-testid="app-field-process-name" />
-
-    <MudText Typo="Typo.caption" Class="mb-3" data-testid="app-effective-process-name" data-value="@EffectiveProcessName">@ProcessNameHint</MudText>
-
-    <div class="d-flex align-center gap-2 mb-3">
+    @* One field for the process name: type any name, or pick one of the running processes. Typed text is kept as the value
+       (CoerceValue) and never erased on blur (CoerceText off). *@
+    <div class="d-flex align-center gap-2 mb-1">
       <MudAutocomplete T="string"
-                       Value="@_pickedProcess"
-                       ValueChanged="PickProcessAsync"
+                       Text="@_processName"
+                       TextChanged="OnProcessTextChanged"
+                       Value="@_processName"
+                       ValueChanged="OnProcessNameChanged"
                        SearchFunc="SearchProcessesAsync"
-                       Label="@L["Apps.Field.PickProcess"]"
-                       HelperText="@L["Apps.Field.PickProcess.Help"]"
+                       Label="@L["Apps.Field.ProcessName"]"
+                       HelperText="@L["Apps.Field.ProcessName.Help"]"
                        CoerceText="false"
-                       CoerceValue="false"
+                       CoerceValue="true"
                        ResetValueOnEmptyText="true"
+                       Immediate="true"
+                       DebounceInterval="0"
+                       Clearable="true"
+                       MaxItems="100"
                        Disabled="@_saving"
                        Class="flex-grow-1"
-                       data-testid="app-process-picker" />
+                       data-testid="app-field-process-name" />
       <MudIconButton Icon="@Icons.Material.Filled.Refresh"
                      OnClick="LoadProcessesAsync"
                      Disabled="@(_saving || _loadingProcesses)"
@@ -68,6 +65,8 @@
                      aria-label="@L["Apps.Field.PickProcess.Refresh"]"
                      data-testid="app-process-refresh" />
     </div>
+
+    <MudText Typo="Typo.caption" Class="mb-3" data-testid="app-effective-process-name" data-value="@EffectiveProcessName">@ProcessNameHint</MudText>
 
     <MudTextField T="string"
                   @bind-Value="_argsText"

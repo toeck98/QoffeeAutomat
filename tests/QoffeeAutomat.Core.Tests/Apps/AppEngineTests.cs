@@ -325,6 +325,92 @@ public sealed class AppEngineTests : IDisposable
         Assert.Contains(saved.Errors, e => e.Code == ValidationCodes.Conflict);
     }
 
+    [Fact]
+    public async Task After_a_restart_the_running_metric_of_an_app_loaded_from_disk_is_in_the_catalog_and_live_at_once()
+    {
+        var options = new ConfigStoreOptions
+        {
+            ConfigDirectory = Path.Combine(_directory, "restart", "config"),
+            ScriptsDirectory = Path.Combine(_directory, "restart", "scripts"),
+        };
+
+        // The previous run of the agent saved config/apps/spotify.json.
+        using (var previous = new ConfigStore(options, _clock))
+        {
+            await previous.LoadAsync(CancellationToken.None);
+            Assert.True((await previous.Local.SaveAsync(SampleApp("spotify"), expectedRevision: 0, CancellationToken.None)).IsApplied);
+        }
+
+        Assert.True(File.Exists(Path.Combine(options.ConfigDirectory, "apps", "spotify.json")));
+
+        // The order of the DI container: the engines exist before ConfigLoadService loads the files, and loading raises no change events.
+        using var config = new ConfigStore(options, _clock);
+        using var apps = new AppEngine(config, _platform.Processes, _platform.Actions);
+        using var appMetrics = new AppMetricProvider(apps, _platform.Processes);
+        await using var metrics = new MetricEngine(config, [appMetrics], _clock);
+        Assert.DoesNotContain(metrics.Catalog, entry => entry.Id == "app.spotify.running");
+
+        // ConfigLoadService, then EngineStartService.
+        await config.LoadAsync(CancellationToken.None);
+        apps.Start();
+        metrics.Start();
+
+        Assert.Contains(metrics.Catalog, entry => entry.Id == "app.spotify.running");
+        Assert.Equal(["spotify"], apps.Apps.Select(app => app.Id));
+
+        _platform.Processes.MarkStarted("Spotify");
+        using MetricSubscription subscription = metrics.Subscribe(MetricSelection.From(["app.spotify.running"]));
+        await WaitForValueAsync(subscription, "app.spotify.running", true);
+    }
+
+    [Fact]
+    public async Task Editing_the_process_name_of_an_app_updates_its_running_metric_without_waiting_for_the_next_poll()
+    {
+        AppMetricRefresh.Connect(_apps, _metrics);
+        SaveResult<AppDocument> created = await _config.Local.SaveAsync(
+            SampleApp("editor", executable: @"C:\Tools\launcher.exe"), expectedRevision: 0, CancellationToken.None);
+        Assert.True(created.IsApplied);
+        await WaitUntilAsync(() => _metrics.Catalog.Any(entry => entry.Id == "app.editor.running"));
+        _platform.Processes.MarkStarted("notepad");
+
+        using MetricSubscription subscription = _metrics.Subscribe(MetricSelection.From(["app.editor.running"]));
+        await WaitForValueAsync(subscription, "app.editor.running", false);
+
+        // The fake clock stands still, so the 5 s poll never comes: only the refresh that the edit asks for samples the new state.
+        // The engine publishes it at once; the subscription would only deliver it when its 1 s flush window opens, which a
+        // frozen clock never does, so the test reads the published value of the engine instead of waiting for an update.
+        DateTimeOffset before = _clock.GetUtcNow();
+        AppDocument edited = created.Document! with { ProcessName = "notepad" };
+        Assert.True((await _config.Local.SaveAsync(edited, created.Document!.Revision ?? 1, CancellationToken.None)).IsApplied);
+
+        await WaitUntilAsync(() => _metrics.TryGetCurrentValue("app.editor.running", out object? value) && Equals(value, true));
+        Assert.Equal(before, _clock.GetUtcNow());
+    }
+
+    /// <summary>Reads the updates of a subscription until the metric has the expected value; fails after five seconds.</summary>
+    private static async Task WaitForValueAsync(MetricSubscription subscription, string metricId, object expected)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (true)
+        {
+            MetricUpdate update = await subscription.Updates.ReadAsync(timeout.Token);
+            if (update.Values.TryGetValue(metricId, out object? value) && Equals(value, expected))
+            {
+                return;
+            }
+        }
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        DateTime deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "The condition did not become true in time.");
+            await Task.Delay(15);
+        }
+    }
+
     private async Task<LinkManifest> WaitForManifestAsync(Func<LinkManifest, bool> predicate)
     {
         DateTime deadline = DateTime.UtcNow.AddSeconds(5);

@@ -14,10 +14,13 @@ namespace QoffeeAutomat.Platform.Windows.Sessions;
 
 /// <summary>
 /// The <see cref="ISessionBridge"/> of the Windows agent (PLAN.md D-009, S11). It combines what the service sees of
-/// the console session (the logged-in user and the lock state, from <see cref="WindowsSessionMonitor"/>) with the
+/// the active interactive session (the logged-in user and the lock state, from <see cref="WindowsSessionMonitor"/>) with the
 /// connection of the SessionHost of that session (from <see cref="WindowsSessionManager"/>): the state is ready, and the
 /// event <c>session_ready</c> follows from it (<c>PlatformEventPublisher</c>), exactly while a SessionHost of the
-/// active console session has completed its handshake. Commands of <c>runAs: user</c> go to that SessionHost. Without a
+/// active interactive session has completed its handshake. The active interactive session is the physical console session
+/// when a user is logged in there, or an active Remote Desktop session otherwise
+/// (<see cref="ISessionUserLookup.GetActiveInteractiveSessionId"/>); a disconnected session or a session in the background of
+/// fast user switching never is. Commands of <c>runAs: user</c> go to that SessionHost. Without a
 /// session or a SessionHost every run ends with <see cref="ErrorCodes.NoSession"/>; the agent never fails because of it.
 /// </summary>
 public sealed class WindowsSessionBridge : ISessionBridge, IUserContextPowerShell, IDisposable
@@ -31,9 +34,9 @@ public sealed class WindowsSessionBridge : ISessionBridge, IUserContextPowerShel
     private SessionConnection? _publishedConnection;
 
     /// <summary>Creates the bridge.</summary>
-    /// <param name="monitor">Knows the user and the lock state of the console session.</param>
+    /// <param name="monitor">Knows the user and the lock state of the active interactive session.</param>
     /// <param name="manager">Holds the connections of the SessionHosts.</param>
-    /// <param name="lookup">Finds the active console session.</param>
+    /// <param name="lookup">Finds the active interactive session.</param>
     /// <param name="time">The clock of the user metric subscription; null uses the system clock.</param>
     /// <param name="metrics">The relay of the user metrics; null creates one. The bridge disposes it.</param>
     public WindowsSessionBridge(
@@ -55,6 +58,7 @@ public sealed class WindowsSessionBridge : ISessionBridge, IUserContextPowerShel
         _published = Compute(_publishedConnection);
         _metrics.Attach(_publishedConnection);
         _monitor.StateChanged += OnSourceChanged;
+        _monitor.SessionChanged += OnSourceChanged;
         _manager.ConnectionsChanged += OnSourceChanged;
         _metrics.OptionsChanged += OnOptionsChanged;
     }
@@ -66,18 +70,21 @@ public sealed class WindowsSessionBridge : ISessionBridge, IUserContextPowerShel
     public SessionState State => Compute();
 
     /// <summary>
-    /// True while the SessionHost of the active console session accepts user commands: the ready state that the metric
+    /// True while the SessionHost of the active interactive session accepts user commands: the ready state that the metric
     /// <c>session.ready</c> reports (T305).
     /// </summary>
     public bool IsReady => State.IsReady;
 
-    /// <summary>The connection of the SessionHost of the active console session; null when there is none.</summary>
+    /// <summary>
+    /// The connection of the SessionHost of the active interactive session (the physical console session when a user is
+    /// logged in there, or an active Remote Desktop session otherwise); null when there is none.
+    /// </summary>
     public SessionConnection? ActiveConnection
     {
         get
         {
-            int? console = _lookup.GetActiveConsoleSessionId();
-            return console is { } id ? _manager.GetConnection(id) : null;
+            int? active = _lookup.GetActiveInteractiveSessionId();
+            return active is { } id ? _manager.GetConnection(id) : null;
         }
     }
 
@@ -151,7 +158,7 @@ public sealed class WindowsSessionBridge : ISessionBridge, IUserContextPowerShel
 
         if (fromSession.Count > 0 && state.IsReady)
         {
-            // Normally the events attach the connection; this covers an active console that changed without one.
+            // Normally the events attach the connection; this covers an active session that changed without one.
             _metrics.Attach(ActiveConnection);
             IReadOnlyDictionary<string, object?> sampled = await _metrics.SampleAsync(fromSession, cancellationToken).ConfigureAwait(false);
             foreach ((string id, object? value) in sampled)
@@ -204,6 +211,7 @@ public sealed class WindowsSessionBridge : ISessionBridge, IUserContextPowerShel
     public void Dispose()
     {
         _monitor.StateChanged -= OnSourceChanged;
+        _monitor.SessionChanged -= OnSourceChanged;
         _manager.ConnectionsChanged -= OnSourceChanged;
         _metrics.OptionsChanged -= OnOptionsChanged;
         _metrics.Dispose();
