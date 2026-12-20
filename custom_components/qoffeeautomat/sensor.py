@@ -320,10 +320,17 @@ class QoffeeAutomatRunningAppsSensor(QoffeeAutomatEntity, SensorEntity):
         """Subscribe the metrics of new apps and drop those of apps that are gone."""
         wanted = {app.metric_id for app in self._apps.values()}
         self._unsubscribe(set(self._removers) - wanted)
+        subscriptions = self._runtime.subscriptions
         for metric_id in wanted - set(self._removers):
-            self._removers[metric_id] = self._runtime.subscriptions.register(
+            self._removers[metric_id] = subscriptions.register(
                 metric_id, _AppRunningConsumer(self._handle_value, metric_id)
             )
+            # A metric that a switch follows already sends no snapshot: start from
+            # the known value. The caller writes the state.
+            if subscriptions.has_value(metric_id):
+                state = convert_state(metric_id, subscriptions.last_value(metric_id))
+                if state is not None:
+                    self._running[metric_id] = state
 
     def _unsubscribe(self, metric_ids: set[str]) -> None:
         for metric_id in metric_ids:

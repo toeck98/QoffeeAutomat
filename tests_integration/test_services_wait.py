@@ -186,6 +186,31 @@ async def test_wait_for_connected_does_not_wait_for_the_session(
     assert not watches_session(fake_agent)
 
 
+async def test_wake_works_for_an_entry_set_up_while_the_pc_was_off(
+    hass: HomeAssistant, fake_agent: FakeAgent, entry_factory: EntryFactory
+) -> None:
+    """Home Assistant started while the PC was off: one call wakes it and runs."""
+    await fake_agent.stop()
+    entry = await entry_factory(**{CONF_MACS: [MAC]})
+    client = client_of(entry)
+    assert not client.connected
+
+    with patch(SEND, AsyncMock(return_value=1)) as send:
+        call = hass.async_create_task(
+            run_action(hass, fake_agent, wake=True, wait_for="connected")
+        )
+        await asyncio.sleep(ONLINE_AFTER)
+        assert not call.done()
+        assert fake_agent.runs == []
+        await switch_on(fake_agent, client)
+        async with asyncio.timeout(5):
+            response = await call
+
+    send.assert_awaited_once_with([MAC], DEFAULT_BROADCAST)
+    assert [frame["command"] for frame in fake_agent.runs] == ["lock_session"]
+    assert response["exit_code"] == 0
+
+
 async def test_a_session_that_is_ready_already_does_not_wait(
     hass: HomeAssistant, fake_agent: FakeAgent, entry: MockConfigEntry
 ) -> None:

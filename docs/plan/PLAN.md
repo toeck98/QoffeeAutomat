@@ -757,6 +757,17 @@ malicious values arriving from Home Assistant, stolen link tokens.
   the agent is disconnected. A press sends one magic packet per stored MAC to the
   broadcast address of the options flow (`broadcast`, default `255.255.255.255`,
   UDP port 9).
+* Setup of a direct entry: a probe connection runs first. A rejected token
+  (reauthentication), no common protocol version (error and repair issue), a hub
+  policy that denies direct links and a changed certificate stop the setup ("retrying"
+  for the last two). A PC that is merely unreachable does not: an entry with a known
+  agent id loads in deferred offline mode like a reverse entry. The device is created
+  from the entry, connectivity, power state and the Wake-on-LAN button exist at once
+  (so `run_command` with `wake` works before the PC was ever on), and the first
+  connection loads the manifest and adds the other entities without a reload. Repair
+  issues of a protocol mismatch or a denied direct link stay until a probe or a
+  connection succeeds; a later connection attempt without a common protocol version
+  shows the protocol mismatch issue as well.
 * Reverse entries (D-043, T710): a config entry with `reverse: true` has no host, port, link token or
   fingerprint. The config flow creates the reverse token, shows the enrollment string
   (`qalr1.<base64url JSON {url, token, fp}>`) and waits for the agent to connect with it; the unique id is

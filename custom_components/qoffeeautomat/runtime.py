@@ -256,6 +256,10 @@ class SubscriptionManager:
         """Return the last value of a metric on this connection (``None``: unknown)."""
         return self._values.get(metric_id)
 
+    def has_value(self, metric_id: str) -> bool:
+        """Return whether a value (``None`` too) was received on this connection."""
+        return metric_id in self._values
+
     @property
     def frame_ts(self) -> int | None:
         """Return the ``ts`` (unix ms, clock of the PC) of the last ``state`` frame."""
