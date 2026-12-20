@@ -41,8 +41,13 @@ public partial class SettingsPage
     private bool _hardwareSensors;
     private bool _updateCheck = true;
     private bool _updateCheckOnStart = true;
+    private bool _updateAutoInstall;
     private UpdateStatusResponse? _updateStatus;
     private bool _checkingUpdates;
+    private bool _installingUpdate;
+    private bool _updateInstallStarted;
+    private string? _updateInstallNotice;
+    private ApiException? _updateInstallError;
     private HardwareSensorStatus? _hardwareStatus;
 
     private readonly List<MetricInfo> _privacyMetrics = [];
@@ -229,6 +234,43 @@ public partial class SettingsPage
         }
     }
 
+    /// <summary>Downloads and installs the release that the last check found; the agent restarts when the installer replaces its files.</summary>
+    private async Task InstallUpdateNowAsync()
+    {
+        if (_installingUpdate || _updateInstallStarted)
+        {
+            return;
+        }
+
+        _installingUpdate = true;
+        _updateInstallError = null;
+        _updateInstallNotice = null;
+        try
+        {
+            UpdateInstallResult result = await Api.InstallUpdateAsync();
+            _updateInstallStarted = true;
+            _updateInstallNotice = string.IsNullOrWhiteSpace(result.Message) ? L["Settings.Updates.InstallStarted"] : result.Message;
+        }
+        catch (ApiException exception) when (exception.IsUnauthorized)
+        {
+            Session.MarkSignedOut();
+        }
+        catch (ApiException exception) when (exception.IsNetworkError)
+        {
+            // The agent went down while it answered, which is what an update that replaces its files looks like from here.
+            _updateInstallStarted = true;
+            _updateInstallNotice = L["Settings.Updates.InstallStarted"];
+        }
+        catch (ApiException exception)
+        {
+            _updateInstallError = exception;
+        }
+        finally
+        {
+            _installingUpdate = false;
+        }
+    }
+
     private async Task ReloadHardwareStatusAsync()
     {
         await LoadHardwareStatusAsync();
@@ -347,6 +389,7 @@ public partial class SettingsPage
         _hardwareSensors = settings.EffectiveHardwareSensorsEnabled;
         _updateCheck = settings.EffectiveUpdateCheck;
         _updateCheckOnStart = settings.EffectiveUpdateCheckOnStart;
+        _updateAutoInstall = settings.EffectiveAutoInstallUpdates;
         _hotkeys = [.. (settings.Hotkeys ?? []).Select(hotkey => new HotkeyRow { Name = hotkey.Name, Keys = hotkey.Keys, Enabled = hotkey.EffectiveEnabled })];
     }
 
@@ -365,11 +408,12 @@ public partial class SettingsPage
             ? null
             : _hotkeys.Select(row => new HotkeySettings(row.Name.Trim(), row.Keys.Trim(), row.Enabled ? null : false)).ToList();
 
-        // The interval is not edited here; it stays as it is. Absent members mean "on, every 24 hours, also on startup".
+        // The interval is not edited here; it stays as it is. Absent members mean "on, every 24 hours, also on startup, no automatic installation".
         var updates = new UpdateSettings(
             _updateCheck ? null : false,
             previous.Updates?.IntervalHours,
-            _updateCheckOnStart ? null : false);
+            _updateCheckOnStart ? null : false,
+            _updateAutoInstall ? true : null);
         AgentSettingsDocument draft = previous with
         {
             Name = _name.Trim(),
@@ -381,7 +425,7 @@ public partial class SettingsPage
             Retention = new RetentionSettings(_runHistoryDays, _auditLogDays),
             Hotkeys = hotkeys,
             HardwareSensors = _hardwareSensors ? new HardwareSensorSettings(true) : null,
-            Updates = updates.Check is null && updates.IntervalHours is null && updates.CheckOnStart is null ? null : updates,
+            Updates = updates.Check is null && updates.IntervalHours is null && updates.CheckOnStart is null && updates.AutoInstall is null ? null : updates,
         };
 
         try

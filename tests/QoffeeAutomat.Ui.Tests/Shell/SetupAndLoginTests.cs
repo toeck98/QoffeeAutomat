@@ -268,6 +268,8 @@ public sealed class SetupAndLoginTests : BunitContext, IAsyncLifetime
 
         public Task<UpdateStatusResponse> CheckForUpdatesAsync(CancellationToken cancellationToken = default) => _inner.CheckForUpdatesAsync(cancellationToken);
 
+        public Task<UpdateInstallResult> InstallUpdateAsync(CancellationToken cancellationToken = default) => _inner.InstallUpdateAsync(cancellationToken);
+
         public Task<LinkClientList> GetLinkClientsAsync(CancellationToken cancellationToken = default) => _inner.GetLinkClientsAsync(cancellationToken);
 
         public Task<MetricList> GetMetricsAsync(CancellationToken cancellationToken = default) => _inner.GetMetricsAsync(cancellationToken);

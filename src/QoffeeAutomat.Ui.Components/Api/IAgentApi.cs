@@ -71,6 +71,15 @@ public interface IAgentApi
     /// <returns>The updated status, including any failure message.</returns>
     Task<UpdateStatusResponse> CheckForUpdatesAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Downloads, verifies and installs the newest release (<c>POST /updates/install</c>). The agent restarts when the installer
+    /// replaces its files, so the answer is the last one that this agent gives before it goes away.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>What the agent says about the started update.</returns>
+    /// <exception cref="ApiException">The agent cannot update itself or refused the release (status 409).</exception>
+    Task<UpdateInstallResult> InstallUpdateAsync(CancellationToken cancellationToken = default);
+
     /// <summary>Lists the paired QoffeeLink clients (<c>GET /link/clients</c>).</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The clients.</returns>

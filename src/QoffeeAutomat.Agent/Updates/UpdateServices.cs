@@ -66,6 +66,25 @@ public static class UpdateServices
             provider.GetRequiredService<ILogger<AgentUpdater>>(),
             provider.GetRequiredService<UpdateChecker>()));
 
+        // Automatic installation (T726): off unless the settings say so; it waits until no command run is active. The engine is
+        // registered later by the host, so it is resolved when the service starts.
+        services.AddSingleton(provider => new AutoUpdateService(
+            provider.GetRequiredService<IUpdateStatusSource>(),
+            provider.GetRequiredService<IUpdateSettingsSource>(),
+            provider.GetRequiredService<IAgentUpdater>(),
+            () => provider.GetRequiredService<CommandEngine>().ActiveRuns.Count,
+            provider.GetRequiredService<UpdateOptions>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ILogger<AutoUpdateService>>()));
+        services.AddHostedService(provider => provider.GetRequiredService<AutoUpdateService>());
+
+        // The tray menu entries Check for updates and Install update (T726); only the Windows platform has a tray icon.
+        services.TryAddSingleton<ITrayUpdateActions>(provider => new AgentTrayUpdateActions(
+            provider.GetRequiredService<UpdateChecker>(),
+            provider.GetRequiredService<IAgentUpdater>(),
+            provider.GetRequiredService<UpdateOptions>(),
+            provider.GetRequiredService<ILogger<AgentTrayUpdateActions>>()));
+
         DecorateBuiltinActions(services);
         return services;
     }

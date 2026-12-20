@@ -54,7 +54,8 @@
       "type": "object",
       "properties": {
         "check": { "type": "boolean" },
-        "intervalHours": { "type": "integer", "minimum": 1, "maximum": 720 }
+        "intervalHours": { "type": "integer", "minimum": 1, "maximum": 720 },
+        "autoInstall": { "description": "T726: install a newer release as soon as the check finds one. Off by default; only applies while check is on. The agent waits until no command run is active and retries later.", "type": "boolean" }
       }
     },
     "hotkeys": {

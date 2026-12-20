@@ -17,11 +17,28 @@ public sealed class TrayPauseRequestedEventArgs : EventArgs
     public bool Paused { get; }
 }
 
+/// <summary>Raised by the tray shell when the user chose Check for updates or Install update (T726).</summary>
+public sealed class TrayUpdateActionRequestedEventArgs : EventArgs
+{
+    /// <summary>Creates the arguments.</summary>
+    /// <param name="action">One of <see cref="SessionTrayUpdateActions"/>.</param>
+    public TrayUpdateActionRequestedEventArgs(string action)
+    {
+        Action = action;
+    }
+
+    /// <summary>One of <see cref="SessionTrayUpdateActions"/>.</summary>
+    public string Action { get; }
+}
+
 /// <summary>The part of the tray icon that touches the desktop; <see cref="NotifyIconShell"/> is the real one.</summary>
 public interface ITrayShell : IDisposable
 {
     /// <summary>Raised when the user chose Pause commands or Resume commands. May be raised on any thread.</summary>
     event EventHandler<TrayPauseRequestedEventArgs>? PauseRequested;
+
+    /// <summary>Raised when the user chose Check for updates or Install update (T726). May be raised on any thread.</summary>
+    event EventHandler<TrayUpdateActionRequestedEventArgs>? UpdateActionRequested;
 
     /// <summary>
     /// Raised when the user chose Open UI or double-clicked the icon (T711). The shell does not open anything itself: the
@@ -76,6 +93,7 @@ public sealed class TrayCoordinator : IDisposable
         _client.Disconnected += OnDisconnected;
         _client.TrayStateReceived += OnTrayState;
         _shell.PauseRequested += OnPauseRequested;
+        _shell.UpdateActionRequested += OnUpdateActionRequested;
         _shell.OpenUiRequested += OnOpenUiRequested;
     }
 
@@ -89,7 +107,7 @@ public sealed class TrayCoordinator : IDisposable
         {
             lock (_gate)
             {
-                return TrayPresenter.Present(_state, _connected);
+                return TrayPresenter.Present(_state, _connected, _isAdministrator);
             }
         }
     }
@@ -111,6 +129,7 @@ public sealed class TrayCoordinator : IDisposable
         _client.Disconnected -= OnDisconnected;
         _client.TrayStateReceived -= OnTrayState;
         _shell.PauseRequested -= OnPauseRequested;
+        _shell.UpdateActionRequested -= OnUpdateActionRequested;
         _shell.OpenUiRequested -= OnOpenUiRequested;
     }
 
@@ -200,6 +219,19 @@ public sealed class TrayCoordinator : IDisposable
         }
     }
 
+    private void OnUpdateActionRequested(object? sender, TrayUpdateActionRequestedEventArgs e)
+    {
+        _ = RequestUpdateActionAsync(e.Action);
+    }
+
+    private async Task RequestUpdateActionAsync(string action)
+    {
+        if (!await _client.RequestUpdateActionAsync(action).ConfigureAwait(false))
+        {
+            _log.Warning("The request to " + action + " the update was not sent: no connection to the agent.");
+        }
+    }
+
     // Called with the lock held, so the shell sees the states in the order in which they happened.
     private void Apply()
     {
@@ -208,6 +240,6 @@ public sealed class TrayCoordinator : IDisposable
             return;
         }
 
-        _shell.Update(TrayPresenter.Present(_state, _connected));
+        _shell.Update(TrayPresenter.Present(_state, _connected, _isAdministrator));
     }
 }

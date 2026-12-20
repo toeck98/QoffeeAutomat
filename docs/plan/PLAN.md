@@ -688,6 +688,14 @@ malicious values arriving from Home Assistant, stolen link tokens.
     checksum is as strong as the GitHub release (immutable, S13); the signature is what protects against a
     manipulated release. The action has no parameters, so nothing from Home Assistant reaches the process. A
     refusal is the run result with exit code -1 and the reason as the error text.
+    Since T726 the same updater can also be started without Home Assistant: `POST /api/v1/updates/install`
+    (operation `installUpdate`, answer `{succeeded, message}`, or problem `409` with the code `update_not_supported`
+    or `update_refused`), the Dashboard card and the Settings button **Install now**, and the tray menu entry **Install
+    update** (S11). The setting `updates.autoInstall` (default off, only while `updates.check` is on) installs a
+    newer release by itself: the agent looks at its status whenever the check publishes a change and once a minute,
+    and starts the updater only while **no command run is active** (running or waiting); a busy agent defers and
+    retries, it never interrupts a command. A version that was tried is not tried again for an hour (back-off), so
+    a failing download does not repeat every minute. Outcomes are logged.
 
 ## S10 Home Assistant integration
 
@@ -879,6 +887,17 @@ malicious values arriving from Home Assistant, stolen link tokens.
   status. The agent pushes `tray_state` (agent name, `paused`, paired clients, open
   link connections, `show_tray_icon`, loopback UI address) after the handshake and
   whenever a value changes (the paired and connected counts are re-read every 5 s).
+  Since T726 `tray_state` also carries `update_available`, `latest_version` and
+  `can_install_update` (additive; absent means false and null), pushed at once when the
+  update check publishes a change. While `update_available` is set, the icon gets a blue dot in
+  the upper right corner, the tooltip ends with `- update vX.Y.Z available` (the hint survives
+  the 127 character limit; the agent name is shortened instead) and the menu offers Check for
+  updates (always) and Install update vX.Y.Z (only when `can_install_update` and the user is
+  an administrator). The entries send `tray_update_action` with `action` `check` or `install`;
+  the agent accepts either only from the SessionHost of the active console session, and
+  `install` only when the operating system confirms that the user of that session is an
+  administrator (the same check as the one-time login token); everybody else is refused and
+  the refusal is logged. No answer is sent; the effect shows in the next `tray_state`.
   The menu entries Pause commands and Resume commands send `set_pause`; the agent
   applies it to the global pause flag only when it comes from the SessionHost of
   the active console session. While the flag is set, the command engine rejects

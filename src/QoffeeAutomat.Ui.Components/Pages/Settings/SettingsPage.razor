@@ -135,6 +135,10 @@ else if (_settings is not null)
             <span data-testid="setting-updates-on-start" data-checked="@(_updateCheckOnStart ? "true" : "false")" data-disabled="@(!_updateCheck ? "true" : "false")">
               <MudSwitch T="bool" @bind-Value="_updateCheckOnStart" Disabled="@(!_updateCheck)" Color="Color.Primary" Label="@L["Settings.Updates.CheckOnStart"]" />
             </span>
+            <span data-testid="setting-updates-auto-install" data-checked="@(_updateAutoInstall ? "true" : "false")" data-disabled="@(!_updateCheck ? "true" : "false")">
+              <MudSwitch T="bool" @bind-Value="_updateAutoInstall" Disabled="@(!_updateCheck)" Color="Color.Primary" Label="@L["Settings.Updates.AutoInstall"]" />
+            </span>
+            <MudText Typo="Typo.caption" Color="Color.Secondary" data-testid="setting-updates-auto-install-help">@L["Settings.Updates.AutoInstall.Help"]</MudText>
           </div>
           @if (_updateStatus is not null)
           {
@@ -176,7 +180,28 @@ else if (_settings is not null)
                        data-testid="updates-check">
               @(_checkingUpdates ? L["Settings.Updates.Checking"] : L["Settings.Updates.CheckNow"])
             </MudButton>
+            @if (_updateStatus is { Supported: true, UpdateAvailable: true, LatestVersion: not null })
+            {
+              <MudButton Variant="Variant.Filled"
+                         Color="Color.Primary"
+                         Size="Size.Small"
+                         Class="ml-2"
+                         Disabled="@(_installingUpdate || _updateInstallStarted)"
+                         OnClick="InstallUpdateNowAsync"
+                         data-testid="updates-install">
+                @(_installingUpdate ? L["Settings.Updates.Installing"] : L["Settings.Updates.InstallNow"])
+              </MudButton>
+            }
           </div>
+          @if (_updateInstallNotice is not null)
+          {
+            <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true" Class="mt-2" data-testid="updates-install-started">@_updateInstallNotice</MudAlert>
+          }
+          @if (_updateInstallError is not null)
+          {
+            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Class="mt-2" data-testid="updates-install-failed">@L["Settings.Updates.InstallFailed"]</MudAlert>
+            <ErrorDisplay Error="_updateInstallError" Class="mt-1" />
+          }
         </div>
       </MudItem>
       <MudItem xs="12">

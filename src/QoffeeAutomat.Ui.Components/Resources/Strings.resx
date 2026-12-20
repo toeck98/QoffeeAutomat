@@ -648,6 +648,19 @@
   <data name="Settings.Updates.ReleasePage" xml:space="preserve"><value>Release notes</value></data>
   <data name="Settings.Updates.CheckFailed" xml:space="preserve"><value>Update check failed: {0}</value></data>
   <data name="Settings.Updates.Unsupported" xml:space="preserve"><value>Automatic updates are only available on the Windows agent.</value></data>
+  <data name="Settings.Updates.AutoInstall" xml:space="preserve"><value>Install updates automatically</value></data>
+  <data name="Settings.Updates.AutoInstall.Help" xml:space="preserve"><value>When a newer release is found, the agent downloads and installs it by itself. It waits until no command is running, so a running command is never interrupted. The agent restarts briefly during the installation. Needs the update check to be on.</value></data>
+  <data name="Settings.Updates.InstallNow" xml:space="preserve"><value>Install now</value></data>
+  <data name="Settings.Updates.Installing" xml:space="preserve"><value>Installing…</value></data>
+  <data name="Settings.Updates.InstallStarted" xml:space="preserve"><value>The update was started. The agent restarts when the installer replaces its files.</value></data>
+  <data name="Settings.Updates.InstallFailed" xml:space="preserve"><value>The update could not be installed.</value></data>
+  <data name="Dashboard.Update.Title" xml:space="preserve"><value>A new version of QoffeeAutomat is available</value></data>
+  <data name="Dashboard.Update.Versions" xml:space="preserve"><value>Installed: {0} → available: {1}</value></data>
+  <data name="Dashboard.Update.ReleaseNotes" xml:space="preserve"><value>Release notes</value></data>
+  <data name="Dashboard.Update.Install" xml:space="preserve"><value>Download &amp; install now</value></data>
+  <data name="Dashboard.Update.Installing" xml:space="preserve"><value>Installing…</value></data>
+  <data name="Dashboard.Update.Started" xml:space="preserve"><value>The update was started. The agent restarts when the installer replaces its files; this page reconnects afterwards.</value></data>
+  <data name="Dashboard.Update.Failed" xml:space="preserve"><value>The update could not be installed.</value></data>
   <data name="Settings.Updates.Help" xml:space="preserve"><value>The agent asks the GitHub releases page of the project for the newest version once a day and tells Home Assistant, which then offers the update. This is the only request the agent makes to the internet on its own; it sends no identifier of this PC. With the switch off no automatic request is made, though you can still check manually.</value></data>
   <data name="Settings.Hardware.Count" xml:space="preserve"><value>sensors found.</value></data>
   <data name="Settings.Hardware.State.off" xml:space="preserve"><value>Off: nothing is loaded.</value></data>

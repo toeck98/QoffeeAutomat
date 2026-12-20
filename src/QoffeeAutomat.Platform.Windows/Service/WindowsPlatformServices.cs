@@ -154,7 +154,10 @@ public static class WindowsPlatformServices
             provider.GetRequiredService<AgentPause>(),
             provider.GetRequiredService<ITrayStatusSource>(),
             provider.GetService<TimeProvider>(),
-            provider.GetRequiredService<ILoggerFactory>().CreateLogger(SessionsLogCategory)));
+            provider.GetRequiredService<ILoggerFactory>().CreateLogger(SessionsLogCategory),
+            updates: provider.GetService<IUpdateStatusSource>(),
+            updateActions: provider.GetService<ITrayUpdateActions>(),
+            native: provider.GetService<IElevatedNativeApi>()));
         services.AddSingleton<IHostedService>(provider => provider.GetRequiredService<TrayStateService>());
 
         // One-click UI login (T711): answers the tray's request for a single-use login token, for administrators only. The agent

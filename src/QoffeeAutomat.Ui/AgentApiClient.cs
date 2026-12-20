@@ -126,6 +126,13 @@ public class AgentApiClient : IAgentApi
     }
 
     /// <inheritdoc />
+    public async Task<UpdateInstallResult> InstallUpdateAsync(CancellationToken cancellationToken = default)
+    {
+        using HttpResponseMessage response = await SendAsync(HttpMethod.Post, "updates/install", null, HttpCompletionOption.ResponseContentRead, streaming: false, cancellationToken);
+        return await ReadAsync(response, ApiJsonContext.Default.UpdateInstallResult, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<LinkClientList> GetLinkClientsAsync(CancellationToken cancellationToken = default)
     {
         return GetAsync("link/clients", ApiJsonContext.Default.LinkClientList, cancellationToken);

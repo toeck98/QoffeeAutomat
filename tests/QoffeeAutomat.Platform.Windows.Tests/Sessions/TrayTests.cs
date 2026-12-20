@@ -1,6 +1,7 @@
 using QoffeeAutomat.Contracts.Session;
 using QoffeeAutomat.Core.Commands;
 using QoffeeAutomat.Core.Platform;
+using QoffeeAutomat.Core.Updates;
 using QoffeeAutomat.Platform.Windows.Sessions;
 using QoffeeAutomat.SessionHost.Ipc;
 using QoffeeAutomat.SessionHost.Tray;
@@ -215,6 +216,232 @@ public sealed class TrayTests
         Assert.False(sent);
     }
 
+    [Fact]
+    public void A_newer_release_adds_the_badge_a_tooltip_hint_and_the_install_entry()
+    {
+        TrayView view = TrayPresenter.Present(UpdateState(), connected: true);
+
+        Assert.True(view.HasUpdateBadge);
+        Assert.Equal("1.2.0", view.LatestVersion);
+        Assert.True(view.CanCheckForUpdates);
+        Assert.True(view.CanInstallUpdate);
+        Assert.Equal("Gaming-PC: connected to Home Assistant - update v1.2.0 available", view.Tooltip);
+
+        // The badge does not replace the status: the icon still says connected.
+        Assert.Equal(TrayIconState.Connected, view.Icon);
+    }
+
+    [Fact]
+    public void Without_a_newer_release_there_is_no_badge_and_no_install_entry_but_checking_works()
+    {
+        TrayView view = TrayPresenter.Present(State(), connected: true);
+
+        Assert.False(view.HasUpdateBadge);
+        Assert.Null(view.LatestVersion);
+        Assert.True(view.CanCheckForUpdates);
+        Assert.False(view.CanInstallUpdate);
+        Assert.DoesNotContain("update", view.Tooltip, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void An_agent_that_cannot_update_itself_or_a_user_who_may_not_gets_the_badge_but_no_install_entry()
+    {
+        TrayView unsupported = TrayPresenter.Present(UpdateState(canInstall: false), connected: true);
+        TrayView standardUser = TrayPresenter.Present(UpdateState(), connected: true, canInstallUpdates: false);
+
+        foreach (TrayView view in new[] { unsupported, standardUser })
+        {
+            Assert.True(view.HasUpdateBadge);
+            Assert.False(view.CanInstallUpdate);
+            Assert.Contains("update v1.2.0 available", view.Tooltip, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void While_the_agent_is_away_nothing_about_updates_is_offered()
+    {
+        TrayView view = TrayPresenter.Present(UpdateState(), connected: false);
+
+        Assert.False(view.HasUpdateBadge);
+        Assert.False(view.CanCheckForUpdates);
+        Assert.False(view.CanInstallUpdate);
+        Assert.Equal("Gaming-PC: agent not reachable", view.Tooltip);
+    }
+
+    [Fact]
+    public void The_update_hint_survives_a_long_agent_name_and_the_tooltip_stays_within_the_limit()
+    {
+        TrayView view = TrayPresenter.Present(UpdateState(name: new string('x', 300)), connected: true);
+
+        Assert.Equal(TrayPresenter.MaxTooltipLength, view.Tooltip.Length);
+        Assert.EndsWith("... - update v1.2.0 available", view.Tooltip, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("1.2.0", "1.2.0")]
+    [InlineData("v1.2.0", "1.2.0")]
+    [InlineData("1.3.0-rc.1+build5", "1.3.0-rc.1+build5")]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("1.2.0 & calc", null)]
+    [InlineData("1.2.0\nInstall everything", null)]
+    [InlineData("1.2.0.1.2.0.1.2.0.1.2.0.1.2.0.1.2.0.1.2.0", null)]
+    public void The_version_from_the_agent_is_cleaned_before_it_reaches_the_menu(string? version, string? expected)
+    {
+        Assert.Equal(expected, TrayPresenter.CleanVersion(version));
+        TrayView view = TrayPresenter.Present(UpdateState(version: version), connected: true);
+        Assert.Equal(expected is not null, view.HasUpdateBadge);
+        Assert.Equal(expected, view.LatestVersion);
+    }
+
+    [Fact]
+    public async Task A_release_that_the_checker_finds_reaches_the_icon_at_once_and_the_menu_requests_are_carried_out()
+    {
+        using var h = new SessionHarness();
+        await h.StartAsync();
+        var native = new FakeElevatedNativeApi { TokenStatus = ElevatedTokenStatus.Available };
+        var source = new FakeTrayStatusSource(new TrayStatus("Gaming-PC", 1, 1, true, "http://127.0.0.1:8480/"));
+        var updates = new FakeUpdateStatusSource();
+        var actions = new RecordingUpdateActions();
+
+        // The refresh interval of an hour proves that the change notification, not the periodic read, updates the icon.
+        using var service = new TrayStateService(
+            h.Manager, h.Bridge, new AgentPause(), source, TimeProvider.System, h.Logger, TimeSpan.FromHours(1), updates, actions, native);
+        await service.StartAsync(CancellationToken.None);
+        using var shell = new FakeTrayShell();
+        TrayCoordinator? coordinator = null;
+        h.StartHost(beforeStart: client => coordinator = new TrayCoordinator(client, shell, isAdministrator: true));
+        using TrayCoordinator tray = coordinator!;
+        await TestWait.UntilAsync(() => shell.Last is { Icon: TrayIconState.Connected }, "the connected icon");
+        Assert.False(shell.Last!.HasUpdateBadge);
+
+        source.Status = source.Status with { UpdateAvailable = true, LatestVersion = "1.2.0", CanInstallUpdate = true };
+        updates.RaiseChanged();
+        await TestWait.UntilAsync(() => shell.Last is { HasUpdateBadge: true, CanInstallUpdate: true, LatestVersion: "1.2.0" }, "the update badge");
+
+        shell.ChooseUpdateAction(SessionTrayUpdateActions.Check);
+        await TestWait.UntilAsync(() => actions.Checks == 1, "the check");
+        Assert.Equal(0, actions.Installs);
+        Assert.Empty(native.OpenedSessions);
+
+        shell.ChooseUpdateAction(SessionTrayUpdateActions.Install);
+        await TestWait.UntilAsync(() => actions.Installs == 1, "the installation");
+        Assert.Equal([SessionHarness.SessionId], native.OpenedSessions);
+
+        await service.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task A_standard_user_cannot_start_the_installation_even_when_the_helper_offers_the_menu_entry()
+    {
+        using var h = new SessionHarness();
+        await h.StartAsync();
+        var native = new FakeElevatedNativeApi { TokenStatus = ElevatedTokenStatus.NoLinkedToken };
+        var source = new FakeTrayStatusSource(new TrayStatus("Gaming-PC", 1, 1, true, "http://127.0.0.1:8480/", true, "1.2.0", true));
+        var actions = new RecordingUpdateActions();
+        using var service = new TrayStateService(
+            h.Manager, h.Bridge, new AgentPause(), source, TimeProvider.System, h.Logger, TimeSpan.FromMilliseconds(50), new FakeUpdateStatusSource(), actions, native);
+        await service.StartAsync(CancellationToken.None);
+        using var shell = new FakeTrayShell();
+        TrayCoordinator? coordinator = null;
+        h.StartHost(beforeStart: client => coordinator = new TrayCoordinator(client, shell, isAdministrator: true));
+        using TrayCoordinator tray = coordinator!;
+        await TestWait.UntilAsync(() => shell.Last is { CanInstallUpdate: true }, "the install entry");
+
+        shell.ChooseUpdateAction(SessionTrayUpdateActions.Install);
+
+        await TestWait.UntilAsync(
+            () => h.Logger.Entries.Any(entry => entry.Message.Contains("the user is not an administrator", StringComparison.Ordinal)),
+            "the refusal in the log");
+        Assert.Equal(0, actions.Installs);
+
+        // Checking is harmless and stays open to the console user.
+        shell.ChooseUpdateAction(SessionTrayUpdateActions.Check);
+        await TestWait.UntilAsync(() => actions.Checks == 1, "the check");
+
+        await service.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task A_session_helper_that_is_not_in_the_console_session_cannot_check_or_install_updates()
+    {
+        using var h = new SessionHarness();
+        await h.StartAsync();
+        var native = new FakeElevatedNativeApi { TokenStatus = ElevatedTokenStatus.Available };
+        var source = new FakeTrayStatusSource(new TrayStatus("Gaming-PC", 1, 1, true, "http://127.0.0.1:8480/", true, "1.2.0", true));
+        var actions = new RecordingUpdateActions();
+        using var service = new TrayStateService(
+            h.Manager, h.Bridge, new AgentPause(), source, TimeProvider.System, h.Logger, TimeSpan.FromMilliseconds(50), new FakeUpdateStatusSource(), actions, native);
+        await service.StartAsync(CancellationToken.None);
+        using var shell = new FakeTrayShell();
+        TrayCoordinator? coordinator = null;
+        h.StartHost(beforeStart: client => coordinator = new TrayCoordinator(client, shell, isAdministrator: true));
+        using TrayCoordinator tray = coordinator!;
+        await TestWait.UntilAsync(() => shell.Last is { CanInstallUpdate: true }, "the install entry");
+
+        // Another session became the console: the helper of this one is only a background session now.
+        h.Lookup.Console = 99;
+        shell.ChooseUpdateAction(SessionTrayUpdateActions.Install);
+        shell.ChooseUpdateAction(SessionTrayUpdateActions.Check);
+
+        await TestWait.UntilAsync(
+            () => h.Logger.Entries.Count(entry => entry.Message.Contains("not the session of the console", StringComparison.Ordinal)) >= 2,
+            "both refusals in the log");
+        Assert.Equal(0, actions.Installs);
+        Assert.Equal(0, actions.Checks);
+        Assert.Empty(native.OpenedSessions);
+
+        await service.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task An_update_request_without_a_connection_to_the_agent_is_not_sent()
+    {
+        using var h = new SessionHarness();
+        SessionHostClient? client = null;
+        using RunningHost host = h.StartHost(beforeStart: created => client = created);
+
+        bool sent = await client!.RequestUpdateActionAsync(SessionTrayUpdateActions.Check);
+
+        Assert.False(sent);
+    }
+
+    private static SessionTrayStateMessage UpdateState(string? version = "1.2.0", bool canInstall = true, string name = "Gaming-PC")
+    {
+        return State(name: name) with { UpdateAvailable = true, LatestVersion = version, CanInstallUpdate = canInstall };
+    }
+
+    private sealed class FakeUpdateStatusSource : IUpdateStatusSource
+    {
+        public event EventHandler? Changed;
+
+        public UpdateStatus Current { get; } = new("1.1.0");
+
+        public void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private sealed class RecordingUpdateActions : ITrayUpdateActions
+    {
+        private int _checks;
+        private int _installs;
+
+        public int Checks => Volatile.Read(ref _checks);
+
+        public int Installs => Volatile.Read(ref _installs);
+
+        public Task CheckForUpdatesAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _checks);
+            return Task.CompletedTask;
+        }
+
+        public Task InstallUpdateAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _installs);
+            return Task.CompletedTask;
+        }
+    }
+
     private sealed class FakeTrayStatusSource : ITrayStatusSource
     {
         private TrayStatus _status;
@@ -238,6 +465,8 @@ public sealed class TrayTests
         private TrayView? _last;
 
         public event EventHandler<TrayPauseRequestedEventArgs>? PauseRequested;
+
+        public event EventHandler<TrayUpdateActionRequestedEventArgs>? UpdateActionRequested;
 
         public event EventHandler? OpenUiRequested;
 
@@ -263,6 +492,11 @@ public sealed class TrayTests
         public void ChoosePause(bool paused)
         {
             PauseRequested?.Invoke(this, new TrayPauseRequestedEventArgs(paused));
+        }
+
+        public void ChooseUpdateAction(string action)
+        {
+            UpdateActionRequested?.Invoke(this, new TrayUpdateActionRequestedEventArgs(action));
         }
 
         public void Dispose()

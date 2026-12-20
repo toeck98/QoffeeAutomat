@@ -21,6 +21,11 @@ public partial class DashboardPage
     private LinkClientInfo[] _clients = [];
     private RunSummary[] _runs = [];
     private EventInfo[] _events = [];
+    private UpdateStatusResponse? _update;
+    private bool _installingUpdate;
+    private bool _updateInstallStarted;
+    private string? _updateInstallNotice;
+    private ApiException? _updateInstallError;
     private ApiException? _error;
     private bool _loading = true;
     private bool _unauthorized;
@@ -293,6 +298,65 @@ public partial class DashboardPage
         }
 
         await LoadRunsAndEventsAsync(CancellationToken.None);
+        await LoadUpdateAsync(CancellationToken.None);
+    }
+
+    /// <summary>
+    /// Reads what the last update check found. It never makes the page fail: an agent that cannot say (an old version, the hub's
+    /// view of an agent) simply shows no update card, and the answer comes from the agent's memory, not from GitHub.
+    /// </summary>
+    private async Task LoadUpdateAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            _update = await Api.GetUpdateStatusAsync(cancellationToken);
+        }
+        catch (ApiException exception) when (exception.IsUnauthorized)
+        {
+            _unauthorized = true;
+            Session.MarkSignedOut();
+        }
+        catch (ApiException)
+        {
+            // Keep what is known; the next refresh tries again.
+        }
+    }
+
+    /// <summary>Downloads and installs the release of the update card; the agent restarts when the installer replaces its files.</summary>
+    private async Task InstallUpdateAsync()
+    {
+        if (_installingUpdate || _updateInstallStarted)
+        {
+            return;
+        }
+
+        _installingUpdate = true;
+        _updateInstallError = null;
+        _updateInstallNotice = null;
+        try
+        {
+            UpdateInstallResult result = await Api.InstallUpdateAsync();
+            _updateInstallStarted = true;
+            _updateInstallNotice = string.IsNullOrWhiteSpace(result.Message) ? L["Dashboard.Update.Started"] : result.Message;
+        }
+        catch (ApiException exception) when (exception.IsUnauthorized)
+        {
+            Session.MarkSignedOut();
+        }
+        catch (ApiException exception) when (exception.IsNetworkError)
+        {
+            // The agent went down while it answered, which is what an update that replaces its files looks like from here.
+            _updateInstallStarted = true;
+            _updateInstallNotice = L["Dashboard.Update.Started"];
+        }
+        catch (ApiException exception)
+        {
+            _updateInstallError = exception;
+        }
+        finally
+        {
+            _installingUpdate = false;
+        }
     }
 
     private async Task LoadTilesAsync(MetricList catalog)
@@ -345,6 +409,7 @@ public partial class DashboardPage
         }
 
         await LoadRunsAndEventsAsync(cancellationToken);
+        await LoadUpdateAsync(cancellationToken);
         await InvokeAsync(StateHasChanged);
     }
 

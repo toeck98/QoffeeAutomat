@@ -2653,7 +2653,7 @@ tasks:
     size: L
     actor: agent
     platform: any
-    depends_on: [T310, T704]
+    depends_on: [T310, T401]
     requirements: [R-09, R-10, R-11]
     spec: [S08, S09, S11, S13]
     description: >-
@@ -2673,7 +2673,7 @@ tasks:
       - src/QoffeeAutomat.Ui.Components/Pages/Dashboard/
       - src/QoffeeAutomat.Ui.Components/Pages/Settings/
       - tests/QoffeeAutomat.Agent.Tests/
-      - tests/QoffeeAutomat.SessionHost.Tests/
+      - tests/QoffeeAutomat.Platform.Windows.Tests/
       - tests/QoffeeAutomat.Ui.Tests/
     acceptance:
       - "When an update is available, the WebUI Dashboard shows an update card with release link and working Install action."
@@ -2684,7 +2684,7 @@ tasks:
       - "dotnet test tests/QoffeeAutomat.Agent.Tests"
       - "dotnet test tests/QoffeeAutomat.Ui.Tests"
       - "pytest tests_integration/test_update.py"
-    status: todo
+    status: done
 
   - id: T727
     title: Add native display profile configuration, Windows CCD switching and WebUI editor

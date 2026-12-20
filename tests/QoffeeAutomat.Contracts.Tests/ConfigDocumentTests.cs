@@ -228,6 +228,29 @@ public class ConfigDocumentTests
     }
 
     [Fact]
+    public void The_automatic_installation_of_updates_is_off_unless_the_settings_turn_it_on()
+    {
+        var absent = new AgentSettingsDocument(DocumentSchema.CurrentVersion, "Gaming-PC");
+        AgentSettingsDocument read = Read("config/settings.updates.json", ConfigJsonContext.Default.AgentSettingsDocument);
+
+        // A settings file from before the setting existed has no such member and keeps working.
+        Assert.False(absent.EffectiveAutoInstallUpdates);
+        Assert.False(read.EffectiveAutoInstallUpdates);
+        Assert.False((absent with { Updates = new UpdateSettings() }).EffectiveAutoInstallUpdates);
+        Assert.False((absent with { Updates = new UpdateSettings(AutoInstall: false) }).EffectiveAutoInstallUpdates);
+        AgentSettingsDocument on = absent with { Updates = new UpdateSettings(AutoInstall: true) };
+        Assert.True(on.EffectiveAutoInstallUpdates);
+
+        // It is written in camelCase and read back; an absent value is not written at all.
+        using JsonDocument written = JsonDocument.Parse(JsonSerializer.Serialize(on, ConfigJsonContext.Default.AgentSettingsDocument));
+        Assert.True(written.RootElement.GetProperty("updates").GetProperty("autoInstall").GetBoolean());
+        AgentSettingsDocument roundTrip = JsonSerializer.Deserialize(written.RootElement.GetRawText(), ConfigJsonContext.Default.AgentSettingsDocument)!;
+        Assert.True(roundTrip.EffectiveAutoInstallUpdates);
+        using JsonDocument off = JsonDocument.Parse(JsonSerializer.Serialize(read, ConfigJsonContext.Default.AgentSettingsDocument));
+        Assert.False(off.RootElement.GetProperty("updates").TryGetProperty("autoInstall", out _));
+    }
+
+    [Fact]
     public void The_hardware_sensors_are_off_unless_the_settings_turn_them_on()
     {
         var absent = new AgentSettingsDocument(DocumentSchema.CurrentVersion, "Gaming-PC");

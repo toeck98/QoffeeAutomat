@@ -64,4 +64,13 @@ internal static partial class SessionLog
 
     [LoggerMessage(EventId = 329, Level = LogLevel.Warning, Message = "The hotkeys could not be sent to the session helper of session {SessionId}: {Reason}")]
     public static partial void HotkeysNotSent(ILogger logger, int sessionId, string reason);
+
+    [LoggerMessage(EventId = 330, Level = LogLevel.Information, Message = "The tray icon of session {SessionId} (user {UserName}) asked to {Action} the update.")]
+    public static partial void TrayUpdateRequested(ILogger logger, string action, int sessionId, string? userName);
+
+    [LoggerMessage(EventId = 331, Level = LogLevel.Warning, Message = "Security: refused the request of the session helper of session {SessionId} (user {UserName}) to {Action} the update: {Reason}.")]
+    public static partial void TrayUpdateRefused(ILogger logger, string action, int sessionId, string? userName, string reason);
+
+    [LoggerMessage(EventId = 332, Level = LogLevel.Warning, Message = "The update request from the tray icon ({Action}) failed: {Reason}")]
+    public static partial void TrayUpdateFailed(ILogger logger, string action, string reason);
 }

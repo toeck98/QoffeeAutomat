@@ -2,12 +2,13 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Windows.Forms;
+using QoffeeAutomat.Contracts.Session;
 
 namespace QoffeeAutomat.SessionHost.Tray;
 
 /// <summary>
 /// The tray icon on the desktop of the user (PLAN.md S11, T310): a Windows Forms <see cref="NotifyIcon"/> with the menu Open UI,
-/// Pause commands, Resume commands and About, running on a thread of its own with a message loop, because the SessionHost
+/// Pause commands, Resume commands, Check for updates, Install update vX.Y.Z (only while a newer release is known) and About, running on a thread of its own with a message loop, because the SessionHost
 /// itself is asynchronous code without one. The icon is removed when the shell is disposed, so it disappears when the
 /// SessionHost ends.
 /// </summary>
@@ -27,6 +28,8 @@ public sealed class NotifyIconShell : ITrayShell
     private ToolStripMenuItem? _openUi;
     private ToolStripMenuItem? _pause;
     private ToolStripMenuItem? _resume;
+    private ToolStripMenuItem? _checkUpdates;
+    private ToolStripMenuItem? _installUpdate;
     private Exception? _startFailure;
     private TrayView _view = TrayView.Hidden;
     private bool _aboutOpen;
@@ -55,6 +58,9 @@ public sealed class NotifyIconShell : ITrayShell
 
     /// <inheritdoc />
     public event EventHandler<TrayPauseRequestedEventArgs>? PauseRequested;
+
+    /// <inheritdoc />
+    public event EventHandler<TrayUpdateActionRequestedEventArgs>? UpdateActionRequested;
 
     /// <inheritdoc />
     public event EventHandler? OpenUiRequested;
@@ -149,8 +155,12 @@ public sealed class NotifyIconShell : ITrayShell
             _openUi = new ToolStripMenuItem("Open UI", null, (_, _) => OpenUi()) { Enabled = false };
             _pause = new ToolStripMenuItem("Pause commands", null, (_, _) => RequestPause(true)) { Enabled = false };
             _resume = new ToolStripMenuItem("Resume commands", null, (_, _) => RequestPause(false)) { Enabled = false };
+            _checkUpdates = new ToolStripMenuItem("Check for updates", null, (_, _) => RequestUpdateAction(SessionTrayUpdateActions.Check)) { Enabled = false };
+
+            // Shown only while a newer release is known; its text names the version.
+            _installUpdate = new ToolStripMenuItem("Install update", null, (_, _) => RequestUpdateAction(SessionTrayUpdateActions.Install)) { Visible = false };
             var about = new ToolStripMenuItem("About", null, (_, _) => ShowAbout());
-            menu.Items.AddRange(new ToolStripItem[] { _openUi, new ToolStripSeparator(), _pause, _resume, new ToolStripSeparator(), about });
+            menu.Items.AddRange(new ToolStripItem[] { _openUi, new ToolStripSeparator(), _pause, _resume, new ToolStripSeparator(), _checkUpdates, _installUpdate, new ToolStripSeparator(), about });
 
             _icon = new NotifyIcon
             {
@@ -190,11 +200,17 @@ public sealed class NotifyIconShell : ITrayShell
             return;
         }
 
-        _icon.Icon = _icons.Get(view.Icon);
+        _icon.Icon = _icons.Get(view.Icon, view.HasUpdateBadge);
         _icon.Text = view.Tooltip.Length > 0 ? view.Tooltip : "QoffeeAutomat";
         _openUi!.Enabled = view.CanOpenUi;
         _pause!.Enabled = view.CanPause;
         _resume!.Enabled = view.CanResume;
+        _checkUpdates!.Enabled = view.CanCheckForUpdates;
+
+        // The entry names the version; the version was cleaned by the presenter, and '&' would make a menu mnemonic.
+        bool offerInstall = view.CanInstallUpdate && view.LatestVersion is not null;
+        _installUpdate!.Visible = offerInstall;
+        _installUpdate.Text = offerInstall ? "Install update v" + view.LatestVersion!.Replace("&", "&&", StringComparison.Ordinal) : "Install update";
 
         // Visible last: the icon appears with its final look.
         _icon.Visible = view.Visible;
@@ -236,6 +252,12 @@ public sealed class NotifyIconShell : ITrayShell
     private void RequestPause(bool paused)
     {
         PauseRequested?.Invoke(this, new TrayPauseRequestedEventArgs(paused));
+    }
+
+    private void RequestUpdateAction(string action)
+    {
+        // The agent decides (console session, administrator); the menu only forwards the wish.
+        UpdateActionRequested?.Invoke(this, new TrayUpdateActionRequestedEventArgs(action));
     }
 
     private void ShowAbout()

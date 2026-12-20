@@ -201,6 +201,9 @@ public sealed class LibraryAgentApi : IAgentApi
     public Task<UpdateStatusResponse> CheckForUpdatesAsync(CancellationToken cancellationToken = default) => throw Unsupported();
 
     /// <inheritdoc />
+    public Task<UpdateInstallResult> InstallUpdateAsync(CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
     public Task<LinkClientList> GetLinkClientsAsync(CancellationToken cancellationToken = default) => throw Unsupported();
 
     /// <inheritdoc />

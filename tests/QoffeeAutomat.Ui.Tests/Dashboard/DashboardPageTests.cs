@@ -313,6 +313,81 @@ public sealed class DashboardPageTests : BunitContext, IAsyncLifetime
         cut.WaitForAssertion(() => Assert.Contains("Letzte Ausführungen", cut.Markup, StringComparison.Ordinal), Patience);
     }
 
+    [Fact]
+    public void A_newer_release_shows_the_update_card_with_both_versions_and_the_release_notes_link()
+    {
+        _api.UpdateStatus = AvailableUpdate();
+
+        IRenderedComponent<DashboardPage> cut = Render<DashboardPage>();
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=update-card]")), Patience);
+        Assert.Contains("1.0.0", cut.Find("[data-testid=update-versions]").TextContent, StringComparison.Ordinal);
+        Assert.Contains("2.0.0", cut.Find("[data-testid=update-versions]").TextContent, StringComparison.Ordinal);
+        Assert.Equal(
+            "https://github.com/toeck98/QoffeeAutomat/releases/tag/v2.0.0",
+            cut.Find("[data-testid=update-release-link]").GetAttribute("href"));
+        Assert.Contains("Download", cut.Find("[data-testid=update-install]").TextContent, StringComparison.Ordinal);
+        Assert.Equal(0, _api.InstallUpdateCalls);
+    }
+
+    [Fact]
+    public void Without_a_newer_release_or_where_updates_are_not_supported_there_is_no_update_card()
+    {
+        IRenderedComponent<DashboardPage> upToDate = Render<DashboardPage>();
+        upToDate.WaitForAssertion(() => Assert.Equal("1.2.3", upToDate.Find("[data-testid=agent-version]").TextContent), Patience);
+        Assert.Empty(upToDate.FindAll("[data-testid=update-card]"));
+
+        _api.UpdateStatus = AvailableUpdate() with { Supported = false };
+        IRenderedComponent<DashboardPage> unsupported = Render<DashboardPage>();
+        unsupported.WaitForAssertion(() => Assert.Equal("1.2.3", unsupported.Find("[data-testid=agent-version]").TextContent), Patience);
+        Assert.Empty(unsupported.FindAll("[data-testid=update-card]"));
+    }
+
+    [Fact]
+    public void The_install_button_asks_the_agent_to_update_and_says_that_the_agent_restarts()
+    {
+        _api.UpdateStatus = AvailableUpdate();
+        IRenderedComponent<DashboardPage> cut = Render<DashboardPage>();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=update-install]")), Patience);
+
+        cut.Find("[data-testid=update-install]").Click();
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=update-started]")), Patience);
+        Assert.Equal(1, _api.InstallUpdateCalls);
+        Assert.Contains("restarts", cut.Find("[data-testid=update-started]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=update-failed]"));
+
+        // The agent is on its way down: a second click does not start a second update.
+        Assert.True(cut.Find("[data-testid=update-install]").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void An_agent_that_refuses_the_update_shows_the_reason_and_allows_another_try()
+    {
+        _api.UpdateStatus = AvailableUpdate();
+        _api.InstallUpdateFailure = new ApiException(409, Samples.Problem(409, "update_refused", "The checksum of the installer does not match."));
+        IRenderedComponent<DashboardPage> cut = Render<DashboardPage>();
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=update-install]")), Patience);
+
+        cut.Find("[data-testid=update-install]").Click();
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=update-failed]")), Patience);
+        Assert.Contains("checksum", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=update-started]"));
+        Assert.False(cut.Find("[data-testid=update-install]").HasAttribute("disabled"));
+    }
+
+    private static UpdateStatusResponse AvailableUpdate()
+    {
+        return new UpdateStatusResponse(
+            Supported: true,
+            InstalledVersion: "1.0.0",
+            LatestVersion: "2.0.0",
+            UpdateAvailable: true,
+            ReleaseUrl: "https://github.com/toeck98/QoffeeAutomat/releases/tag/v2.0.0",
+            CheckedAt: DateTimeOffset.UtcNow);
+    }
+
     private static string Value<T>(IRenderedComponent<T> cut, string metricId)
         where T : Microsoft.AspNetCore.Components.IComponent
     {

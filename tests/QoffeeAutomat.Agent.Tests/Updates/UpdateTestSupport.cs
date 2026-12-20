@@ -24,15 +24,21 @@ internal static class UpdateSamples
 
     public static string Sums(string fileName, byte[] bytes) => Sha256(bytes) + "  " + fileName + "\n";
 
-    public static UpdateOptions Options(bool supported = true, string? executable = null, TimeSpan? initialDelay = null) => new()
-    {
-        Supported = supported,
-        InstalledVersion = InstalledVersion,
-        InstallerArchitecture = "x64",
-        RunningExecutablePath = executable,
-        InitialDelay = initialDelay ?? TimeSpan.Zero,
-        SettingsPollInterval = TimeSpan.FromMilliseconds(40),
-    };
+    public static UpdateOptions Options(
+        bool supported = true,
+        string? executable = null,
+        TimeSpan? initialDelay = null,
+        TimeSpan? autoInstallBackoff = null) => new()
+        {
+            Supported = supported,
+            InstalledVersion = InstalledVersion,
+            InstallerArchitecture = "x64",
+            RunningExecutablePath = executable,
+            InitialDelay = initialDelay ?? TimeSpan.Zero,
+            SettingsPollInterval = TimeSpan.FromMilliseconds(40),
+            AutoInstallPollInterval = TimeSpan.FromMilliseconds(40),
+            AutoInstallRetryBackoff = autoInstallBackoff ?? TimeSpan.FromHours(1),
+        };
 
     public static ReleaseInfo Release(string version = LatestVersion, bool installer = true, bool checksums = true)
     {
@@ -98,6 +104,8 @@ internal sealed class FakeUpdateSettings : IUpdateSettingsSource
     public bool CheckEnabled { get; set; } = true;
 
     public bool CheckOnStart { get; set; } = true;
+
+    public bool AutoInstall { get; set; }
 
     public TimeSpan Interval { get; set; } = TimeSpan.FromHours(24);
 }

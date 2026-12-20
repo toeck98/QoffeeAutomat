@@ -73,7 +73,10 @@ public sealed class SessionFrameCodecTests
             new SessionShutdownMessage(SessionShutdownReasons.AgentStopping),
             new SessionTrayStateMessage("Gaming-PC", Paused: true, PairedClients: 1, ConnectedClients: 0, ShowTrayIcon: true, UiUrl: "http://127.0.0.1:8480/"),
             new SessionTrayStateMessage("Gaming-PC", Paused: false, PairedClients: 0, ConnectedClients: 0, ShowTrayIcon: false),
+            new SessionTrayStateMessage("Gaming-PC", Paused: false, PairedClients: 1, ConnectedClients: 1, ShowTrayIcon: true, UiUrl: "http://127.0.0.1:8480/", UpdateAvailable: true, LatestVersion: "1.2.0", CanInstallUpdate: true),
             new SessionSetPauseMessage(true),
+            new SessionTrayUpdateActionMessage(SessionTrayUpdateActions.Check),
+            new SessionTrayUpdateActionMessage(SessionTrayUpdateActions.Install),
         ];
     }
 
@@ -151,9 +154,29 @@ public sealed class SessionFrameCodecTests
         string pause = PayloadOf(SessionFrameCodec.Encode(new SessionSetPauseMessage(false)));
 
         Assert.Equal(
-            "{\"t\":\"tray_state\",\"agent_name\":\"Gaming-PC\",\"paused\":true,\"paired_clients\":1,\"connected_clients\":0,\"show_tray_icon\":true}",
+            "{\"t\":\"tray_state\",\"agent_name\":\"Gaming-PC\",\"paused\":true,\"paired_clients\":1,\"connected_clients\":0,\"show_tray_icon\":true,\"update_available\":false,\"can_install_update\":false}",
             state);
         Assert.Equal("{\"t\":\"set_pause\",\"paused\":false}", pause);
+    }
+
+    [Fact]
+    public void The_tray_update_members_are_additive_and_the_update_action_has_its_own_message()
+    {
+        string state = PayloadOf(SessionFrameCodec.Encode(
+            new SessionTrayStateMessage("Gaming-PC", false, 1, 1, true, UpdateAvailable: true, LatestVersion: "1.2.0", CanInstallUpdate: true)));
+        string action = PayloadOf(SessionFrameCodec.Encode(new SessionTrayUpdateActionMessage(SessionTrayUpdateActions.Install)));
+
+        Assert.Contains("\"update_available\":true,\"latest_version\":\"1.2.0\",\"can_install_update\":true", state, StringComparison.Ordinal);
+        Assert.Equal("{\"t\":\"tray_update_action\",\"action\":\"install\"}", action);
+
+        // A tray_state from an agent that predates the update members still reads, with the defaults.
+        SessionMessage old = SessionFrameCodec.Decode(
+            Frame("{\"t\":\"tray_state\",\"agent_name\":\"Gaming-PC\",\"paused\":false,\"paired_clients\":1,\"connected_clients\":1,\"show_tray_icon\":true}")
+                .AsSpan(SessionFrameCodec.HeaderSize));
+        SessionTrayStateMessage parsed = Assert.IsType<SessionTrayStateMessage>(old);
+        Assert.False(parsed.UpdateAvailable);
+        Assert.Null(parsed.LatestVersion);
+        Assert.False(parsed.CanInstallUpdate);
     }
 
     [Fact]

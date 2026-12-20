@@ -28,6 +28,7 @@ namespace QoffeeAutomat.Contracts.Session;
 [JsonSerializable(typeof(SessionShutdownMessage))]
 [JsonSerializable(typeof(SessionTrayStateMessage))]
 [JsonSerializable(typeof(SessionSetPauseMessage))]
+[JsonSerializable(typeof(SessionTrayUpdateActionMessage))]
 [JsonSerializable(typeof(SessionLoginTokenRequestMessage))]
 [JsonSerializable(typeof(SessionLoginTokenMessage))]
 [JsonSerializable(typeof(SessionHotkeysMessage))]

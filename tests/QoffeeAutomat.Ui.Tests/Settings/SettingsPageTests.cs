@@ -293,6 +293,105 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public void The_auto_install_switch_is_off_by_default_explains_itself_and_needs_the_update_check()
+    {
+        IRenderedComponent<SettingsPage> cut = RenderPage();
+
+        Assert.Equal("false", cut.Find("[data-testid=setting-updates-auto-install]").GetAttribute("data-checked"));
+        Assert.Equal("false", cut.Find("[data-testid=setting-updates-auto-install]").GetAttribute("data-disabled"));
+        Assert.Contains("no command is running", cut.Find("[data-testid=setting-updates-auto-install-help]").TextContent, StringComparison.Ordinal);
+
+        // Without the check nothing finds a release to install, so the switch is disabled.
+        cut.Find("[data-testid=setting-updates] input").Change(false);
+        Assert.Equal("true", cut.Find("[data-testid=setting-updates-auto-install]").GetAttribute("data-disabled"));
+
+        cut.Find("[data-testid=setting-updates] input").Change(true);
+        Assert.Equal("false", cut.Find("[data-testid=setting-updates-auto-install]").GetAttribute("data-disabled"));
+    }
+
+    [Fact]
+    public void Turning_the_auto_install_switch_on_is_saved_and_a_saved_value_survives_other_changes()
+    {
+        IRenderedComponent<SettingsPage> cut = RenderPage();
+
+        cut.Find("[data-testid=setting-updates-auto-install] input").Change(true);
+        cut.Find("[data-testid=settings-save]").Click();
+
+        cut.WaitForAssertion(() => Assert.Single(_api.SettingsPuts), Patience);
+        Assert.True(_api.SettingsPuts[0].EffectiveAutoInstallUpdates);
+        Assert.True(_api.SettingsPuts[0].Updates!.AutoInstall);
+        Assert.True(_api.SettingsPuts[0].EffectiveUpdateCheck);
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=setting-updates-auto-install]").GetAttribute("data-checked")), Patience);
+
+        // Saving again with another change keeps the switch; the interval that the page does not edit is kept too.
+        cut.Find("[data-testid=setting-updates-on-start] input").Change(false);
+        cut.Find("[data-testid=settings-save]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(2, _api.SettingsPuts.Count), Patience);
+        Assert.True(_api.SettingsPuts[1].EffectiveAutoInstallUpdates);
+        Assert.False(_api.SettingsPuts[1].EffectiveUpdateCheckOnStart);
+    }
+
+    [Fact]
+    public void Turning_the_auto_install_switch_off_again_leaves_no_trace_in_the_document()
+    {
+        _api.Settings = new AgentSettingsDocument(DocumentSchema.CurrentVersion, "Study PC", Updates: new UpdateSettings(AutoInstall: true), Revision: 1);
+        IRenderedComponent<SettingsPage> cut = RenderPage();
+        Assert.Equal("true", cut.Find("[data-testid=setting-updates-auto-install]").GetAttribute("data-checked"));
+
+        cut.Find("[data-testid=setting-updates-auto-install] input").Change(false);
+        cut.Find("[data-testid=settings-save]").Click();
+
+        cut.WaitForAssertion(() => Assert.Single(_api.SettingsPuts), Patience);
+        Assert.False(_api.SettingsPuts[0].EffectiveAutoInstallUpdates);
+        Assert.Null(_api.SettingsPuts[0].Updates);
+    }
+
+    [Fact]
+    public void An_available_release_offers_install_now_which_asks_the_agent_to_update()
+    {
+        _api.UpdateStatus = new UpdateStatusResponse(
+            Supported: true,
+            InstalledVersion: "1.0.0",
+            LatestVersion: "2.0.0",
+            UpdateAvailable: true,
+            ReleaseUrl: "https://github.com/toeck98/QoffeeAutomat/releases/tag/v2.0.0",
+            CheckedAt: DateTimeOffset.UtcNow);
+        IRenderedComponent<SettingsPage> cut = RenderPage();
+        Assert.NotNull(cut.Find("[data-testid=updates-available]"));
+
+        cut.Find("[data-testid=updates-install]").Click();
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=updates-install-started]")), Patience);
+        Assert.Equal(1, _api.InstallUpdateCalls);
+        Assert.Contains("restarts", cut.Find("[data-testid=updates-install-started]").TextContent, StringComparison.Ordinal);
+        Assert.True(cut.Find("[data-testid=updates-install]").HasAttribute("disabled"));
+    }
+
+    [Fact]
+    public void Install_now_is_not_offered_while_the_agent_is_up_to_date()
+    {
+        IRenderedComponent<SettingsPage> cut = RenderPage();
+
+        Assert.NotNull(cut.Find("[data-testid=updates-check]"));
+        Assert.Empty(cut.FindAll("[data-testid=updates-install]"));
+    }
+
+    [Fact]
+    public void An_agent_that_refuses_the_update_shows_the_reason_next_to_install_now()
+    {
+        _api.UpdateStatus = new UpdateStatusResponse(true, "1.0.0", "2.0.0", UpdateAvailable: true, CheckedAt: DateTimeOffset.UtcNow);
+        _api.InstallUpdateFailure = new ApiException(409, Samples.Problem(409, "update_refused", "The release has no installer."));
+        IRenderedComponent<SettingsPage> cut = RenderPage();
+
+        cut.Find("[data-testid=updates-install]").Click();
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=updates-install-failed]")), Patience);
+        Assert.Contains("no installer", cut.Markup, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=updates-install-started]"));
+    }
+
+    [Fact]
     public void The_privacy_card_explains_when_no_privacy_metrics_are_supported()
     {
         IRenderedComponent<SettingsPage> cut = RenderPage();
