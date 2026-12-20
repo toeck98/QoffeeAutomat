@@ -201,7 +201,7 @@ public sealed class AppsPageTests : BunitContext, IAsyncLifetime
         dialogs.WaitForElement("[data-testid=app-field-id]");
 
         dialogs.Find("[data-testid=app-field-id]").Change("notepad");
-        dialogs.Find("[data-testid=app-field-name]").Change("Notepad");
+        dialogs.Find("[data-testid=app-field-name]").Input("Notepad");
         dialogs.Find("[data-testid=app-field-executable]").Input(@"C:\Windows\System32\notepad.exe");
         dialogs.Find("[data-testid=app-dialog-save]").Click();
 
