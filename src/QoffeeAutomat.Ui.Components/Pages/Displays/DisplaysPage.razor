@@ -1,0 +1,182 @@
+@page "/displays"
+@using QoffeeAutomat.Contracts.Api
+@using QoffeeAutomat.Contracts.Config
+@inherits LocalizedComponentBase
+
+@* Display profiles (PLAN.md S06, S11, D-054, T727): inspect live monitors, capture snapshots, edit profiles and apply them with an optional auto-revert safety net. *@
+<div class="qa-card-header">
+  <MudText Typo="Typo.h4" GutterBottom="true">@L["Displays.Title"]</MudText>
+  <span class="qa-row-actions">
+    <MudButton Variant="Variant.Outlined"
+               StartIcon="@Icons.Material.Filled.Refresh"
+               Disabled="@_loading"
+               OnClick="ReloadAsync"
+               data-testid="displays-refresh">@L["Displays.Refresh"]</MudButton>
+    <MudButton Variant="Variant.Filled"
+               Color="Color.Primary"
+               StartIcon="@Icons.Material.Filled.Add"
+               Disabled="@(_loading || _current is null || _current.Monitors.Count == 0)"
+               OnClick="CaptureNewAsync"
+               data-testid="displays-capture">@L["Displays.CaptureNew"]</MudButton>
+  </span>
+</div>
+<MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">@L["Displays.Intro"]</MudText>
+
+<ErrorDisplay Error="_loadError" OnRetry="ReloadAsync" Class="mb-4" />
+@if (_actionError is not null)
+{
+  <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-2" data-testid="displays-action-failed">@_actionFailure</MudAlert>
+  <ErrorDisplay Error="_actionError" Class="mb-4" />
+}
+@if (_notice is not null)
+{
+  <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Class="mb-4" data-testid="displays-notice">@_notice</MudAlert>
+}
+
+@if (_pendingConfirmation)
+{
+  <MudAlert Severity="Severity.Warning" Variant="Variant.Filled" Class="mb-4" data-testid="displays-pending">
+    <div>@L.Format("Displays.Pending.Message", _revertInSeconds ?? DisplayNames.DefaultConfirmSeconds)</div>
+    <div class="d-flex flex-wrap gap-2 mt-2">
+      <MudButton Variant="Variant.Filled"
+                 Color="Color.Success"
+                 Size="Size.Small"
+                 Disabled="@_busy"
+                 OnClick="ConfirmPendingAsync"
+                 data-testid="displays-confirm">@L["Displays.Pending.Keep"]</MudButton>
+      <MudButton Variant="Variant.Outlined"
+                 Color="Color.Inherit"
+                 Size="Size.Small"
+                 Disabled="@_busy"
+                 OnClick="RevertPendingAsync"
+                 data-testid="displays-revert">@L["Displays.Pending.Revert"]</MudButton>
+    </div>
+  </MudAlert>
+}
+
+@if (_loading)
+{
+  <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@L["Common.Loading"]" />
+}
+else
+{
+  @if (_current is not null)
+  {
+    <MudPaper Class="pa-4 mb-4 qa-card" Elevation="1" data-testid="displays-current-card">
+      <div class="qa-card-header">
+        <MudText Typo="Typo.h6">@L["Displays.Current.Title"]</MudText>
+        @if (!string.IsNullOrEmpty(_current.ActiveProfileId))
+        {
+          <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled" data-testid="displays-active-profile">
+            @ActiveProfileLabel(_current.ActiveProfileId)
+          </MudChip>
+        }
+        else
+        {
+          <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined" data-testid="displays-active-profile">
+            @L["Displays.Profile.Custom"]
+          </MudChip>
+        }
+      </div>
+
+      @if (!_current.Supported)
+      {
+        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-2" data-testid="displays-unsupported">
+          @L["Displays.Unsupported"]
+        </MudAlert>
+      }
+      else
+      {
+        <DisplayLayoutPreview Monitors="@CurrentMonitorConfigs" TestId="displays-current-preview" />
+      }
+    </MudPaper>
+  }
+
+  <MudText Typo="Typo.h6" Class="mb-2">@L["Displays.Profiles.Title"]</MudText>
+  @if (_profiles.Count == 0)
+  {
+    if (_loadError is null)
+    {
+      <MudPaper Class="pa-4 qa-card" Elevation="1">
+        <MudText Color="Color.Secondary" data-testid="displays-none">@L["Displays.None"]</MudText>
+      </MudPaper>
+    }
+  }
+  else
+  {
+    <div data-testid="displays-list">
+      @foreach (DisplayProfileDocument profile in _profiles)
+      {
+        bool isActive = string.Equals(_activeProfileId, profile.Id, StringComparison.Ordinal);
+        <MudPaper @key="profile.Id"
+                  Class="pa-4 mb-4 qa-card"
+                  Elevation="1"
+                  data-testid="@($"display-card-{profile.Id}")"
+                  data-active="@(isActive ? "true" : "false")"
+                  data-enabled="@(profile.Enabled ? "true" : "false")"
+                  data-exposed="@(profile.ExposeToHa ? "true" : "false")">
+          <div class="qa-card-header">
+            <div>
+              <div class="qa-command-name">
+                @profile.Name
+                @if (isActive)
+                {
+                  <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Filled" Class="ml-2">@L["Displays.Active"]</MudChip>
+                }
+              </div>
+              <div class="qa-muted"><code>@profile.Id</code></div>
+              @if (!string.IsNullOrWhiteSpace(profile.Description))
+              {
+                <div class="qa-muted">@profile.Description</div>
+              }
+            </div>
+            <span class="qa-row-actions">
+              <MudButton Variant="Variant.Filled"
+                         Color="Color.Primary"
+                         Size="Size.Small"
+                         StartIcon="@Icons.Material.Filled.PlayArrow"
+                         Disabled="@(_busy || !profile.Enabled || _current is { Supported: false })"
+                         OnClick="@(() => ApplyProfileAsync(profile))"
+                         data-testid="@($"apply-display-{profile.Id}")">@L["Displays.Apply"]</MudButton>
+              <MudIconButton Icon="@Icons.Material.Filled.SaveAlt"
+                             Size="Size.Small"
+                             Disabled="@(_busy || _current is null || !_current.Supported || _current.Monitors.Count == 0)"
+                             OnClick="@(() => OverwriteFromCurrentAsync(profile))"
+                             aria-label="@L["Displays.Overwrite"]"
+                             title="@L["Displays.Overwrite"]"
+                             data-testid="@($"overwrite-display-{profile.Id}")" />
+              <MudIconButton Icon="@Icons.Material.Filled.Edit"
+                             Size="Size.Small"
+                             Disabled="@_busy"
+                             OnClick="@(() => EditProfileAsync(profile))"
+                             aria-label="@L["Displays.Edit"]"
+                             title="@L["Displays.Edit"]"
+                             data-testid="@($"edit-display-{profile.Id}")" />
+              <MudIconButton Icon="@Icons.Material.Filled.Delete"
+                             Size="Size.Small"
+                             Color="Color.Error"
+                             Disabled="@_busy"
+                             OnClick="@(() => DeleteProfileAsync(profile))"
+                             aria-label="@L["Displays.Delete"]"
+                             title="@L["Displays.Delete"]"
+                             data-testid="@($"delete-display-{profile.Id}")" />
+            </span>
+          </div>
+
+          <DisplayLayoutPreview Monitors="profile.Monitors" TestId="@($"preview-profile-{profile.Id}")" />
+
+          <div class="qa-chip-row mt-2">
+            @if (!profile.Enabled)
+            {
+              <MudChip T="string" Size="Size.Small" Color="Color.Default" Variant="Variant.Outlined">@L["Displays.Disabled"]</MudChip>
+            }
+            @if (profile.ExposeToHa)
+            {
+              <MudChip T="string" Size="Size.Small" Color="Color.Info" Variant="Variant.Outlined">@L["Displays.Exposed"]</MudChip>
+            }
+          </div>
+        </MudPaper>
+      }
+    </div>
+  }
+}

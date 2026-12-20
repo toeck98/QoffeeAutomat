@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO.Pipes;
 using Microsoft.Extensions.Logging;
+using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Contracts.Link;
 using QoffeeAutomat.Contracts.Session;
 using QoffeeAutomat.Core.Execution;
@@ -111,6 +112,7 @@ public sealed class SessionConnection : IDisposable
     private readonly TimeSpan _cancelGrace;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly ConcurrentDictionary<string, PendingRun> _runs = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, TaskCompletionSource<SessionMessage>> _displayRequests = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _stop = new();
     private readonly CancellationToken _stopToken;
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -324,6 +326,41 @@ public sealed class SessionConnection : IDisposable
         return SendAsync(answer, cancellationToken);
     }
 
+    /// <summary>Asks the SessionHost for the monitor topology of its session (T727, D-054).</summary>
+    /// <param name="timeout">How long to wait for the answer.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="TimeoutException">The SessionHost did not answer in time.</exception>
+    /// <exception cref="IOException">The connection ended before the answer arrived.</exception>
+    public async Task<SessionQueryDisplaysResponseMessage> QueryDisplaysAsync(TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        SessionMessage answer = await RequestAsync(requestId => new SessionQueryDisplaysRequestMessage(requestId), timeout, cancellationToken).ConfigureAwait(false);
+        return answer as SessionQueryDisplaysResponseMessage ?? throw new IOException("The session helper sent an unexpected answer to query_displays_request.");
+    }
+
+    /// <summary>Asks the SessionHost to validate or apply a display configuration (T727, D-054).</summary>
+    /// <param name="monitors">The wanted monitors; the SessionHost maps them to its live outputs.</param>
+    /// <param name="validateOnly">True only checks the configuration.</param>
+    /// <param name="timeout">How long to wait for the answer.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="TimeoutException">The SessionHost did not answer in time.</exception>
+    /// <exception cref="IOException">The connection ended before the answer arrived.</exception>
+    public async Task<SessionApplyDisplayConfigResponseMessage> ApplyDisplayConfigAsync(
+        IReadOnlyList<DisplayMonitorConfig> monitors,
+        bool validateOnly,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(monitors);
+
+        SessionMessage answer = await RequestAsync(
+            requestId => new SessionApplyDisplayConfigRequestMessage(requestId, monitors, validateOnly),
+            timeout,
+            cancellationToken).ConfigureAwait(false);
+        return answer as SessionApplyDisplayConfigResponseMessage ?? throw new IOException("The session helper sent an unexpected answer to apply_display_config_request.");
+    }
+
     /// <summary>Tells the SessionHost which global hotkeys to register (replaces the previous list, T708).</summary>
     /// <param name="hotkeys">The hotkeys; empty unregisters all.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -460,6 +497,36 @@ public sealed class SessionConnection : IDisposable
         }
     }
 
+    /// <summary>Sends a request that the SessionHost answers with one message carrying the same request id.</summary>
+    private async Task<SessionMessage> RequestAsync(Func<string, SessionMessage> build, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        string requestId = Guid.NewGuid().ToString("N");
+        var pending = new TaskCompletionSource<SessionMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _displayRequests[requestId] = pending;
+        try
+        {
+            if (!IsOpen)
+            {
+                throw new IOException("The session helper is not connected.");
+            }
+
+            await SendAsync(build(requestId), cancellationToken).ConfigureAwait(false);
+            return await pending.Task.WaitAsync(timeout, _time, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _displayRequests.TryRemove(requestId, out _);
+        }
+    }
+
+    private void CompleteDisplayRequest(string requestId, SessionMessage answer)
+    {
+        if (_displayRequests.TryGetValue(requestId, out TaskCompletionSource<SessionMessage>? pending))
+        {
+            pending.TrySetResult(answer);
+        }
+    }
+
     private async Task SendAsync(SessionMessage message, CancellationToken cancellationToken)
     {
         await _writeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -555,6 +622,12 @@ public sealed class SessionConnection : IDisposable
             case SessionHotkeyStateMessage hotkeyState:
                 HotkeyStateReceived?.Invoke(this, new SessionHotkeyStateEventArgs(hotkeyState));
                 return true;
+            case SessionQueryDisplaysResponseMessage displays:
+                CompleteDisplayRequest(displays.RequestId, displays);
+                return true;
+            case SessionApplyDisplayConfigResponseMessage displayConfig:
+                CompleteDisplayRequest(displayConfig.RequestId, displayConfig);
+                return true;
             case SessionShutdownMessage:
                 return false;
             default:
@@ -586,6 +659,11 @@ public sealed class SessionConnection : IDisposable
             {
                 pending.Completion.TrySetResult(Gone());
             }
+        }
+
+        foreach (TaskCompletionSource<SessionMessage> pending in _displayRequests.Values)
+        {
+            pending.TrySetException(new IOException("The session helper disconnected."));
         }
 
         _closed.TrySetResult();

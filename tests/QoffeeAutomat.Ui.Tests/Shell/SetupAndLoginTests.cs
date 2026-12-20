@@ -361,6 +361,27 @@ public sealed class SetupAndLoginTests : BunitContext, IAsyncLifetime
         public Task<AppDocument> PutAppAsync(AppDocument app, CancellationToken cancellationToken = default)
             => _inner.PutAppAsync(app, cancellationToken);
 
+        public Task<DisplayTopologySnapshot> GetCurrentDisplaysAsync(CancellationToken cancellationToken = default)
+            => _inner.GetCurrentDisplaysAsync(cancellationToken);
+
+        public Task<DisplayProfileList> GetDisplayProfilesAsync(CancellationToken cancellationToken = default)
+            => _inner.GetDisplayProfilesAsync(cancellationToken);
+
+        public Task<DisplayProfileDocument> PutDisplayProfileAsync(DisplayProfileDocument profile, CancellationToken cancellationToken = default)
+            => _inner.PutDisplayProfileAsync(profile, cancellationToken);
+
+        public Task DeleteDisplayProfileAsync(string id, CancellationToken cancellationToken = default)
+            => _inner.DeleteDisplayProfileAsync(id, cancellationToken);
+
+        public Task<DisplayApplyResult> ApplyDisplayProfileAsync(string id, int? confirmSeconds = null, CancellationToken cancellationToken = default)
+            => _inner.ApplyDisplayProfileAsync(id, confirmSeconds, cancellationToken);
+
+        public Task<DisplayApplyResult> ConfirmDisplayChangeAsync(CancellationToken cancellationToken = default)
+            => _inner.ConfirmDisplayChangeAsync(cancellationToken);
+
+        public Task<DisplayApplyResult> RevertDisplayChangeAsync(CancellationToken cancellationToken = default)
+            => _inner.RevertDisplayChangeAsync(cancellationToken);
+
         public Task DeleteAppAsync(string id, CancellationToken cancellationToken = default)
             => _inner.DeleteAppAsync(id, cancellationToken);
 

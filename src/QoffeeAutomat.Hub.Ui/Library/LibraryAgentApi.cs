@@ -267,6 +267,27 @@ public sealed class LibraryAgentApi : IAgentApi
     public Task<ModeSwitchStarted> SwitchModeAsync(string id, string mode, CancellationToken cancellationToken = default) => throw Unsupported();
 
     /// <inheritdoc />
+    public Task<DisplayTopologySnapshot> GetCurrentDisplaysAsync(CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task<DisplayProfileList> GetDisplayProfilesAsync(CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task<DisplayProfileDocument> PutDisplayProfileAsync(DisplayProfileDocument profile, CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task DeleteDisplayProfileAsync(string id, CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task<DisplayApplyResult> ApplyDisplayProfileAsync(string id, int? confirmSeconds = null, CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task<DisplayApplyResult> ConfirmDisplayChangeAsync(CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task<DisplayApplyResult> RevertDisplayChangeAsync(CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
     public Task<TemplateList> GetTemplatesAsync(CancellationToken cancellationToken = default) => throw Unsupported();
 
     /// <inheritdoc />

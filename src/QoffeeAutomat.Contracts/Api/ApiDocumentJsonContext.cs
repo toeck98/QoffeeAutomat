@@ -26,6 +26,8 @@ namespace QoffeeAutomat.Contracts.Api;
 [JsonSerializable(typeof(AppDocument))]
 [JsonSerializable(typeof(AppItem))]
 [JsonSerializable(typeof(AppList))]
+[JsonSerializable(typeof(DisplayProfileDocument))]
+[JsonSerializable(typeof(DisplayProfileList))]
 [JsonSerializable(typeof(MetricOverride))]
 [JsonSerializable(typeof(CommandList))]
 [JsonSerializable(typeof(SensorList))]

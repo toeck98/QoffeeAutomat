@@ -1,0 +1,144 @@
+@using System.Globalization
+@using QoffeeAutomat.Contracts.Config
+@inherits LocalizedComponentBase
+
+@* Visual SVG preview of a monitor topology (PLAN.md S11, D-054, T727): enabled monitors are drawn to scale at their (X, Y) positions,
+   disabled monitors appear as muted chips underneath. *@
+<div class="qa-display-preview" data-testid="@TestId">
+  @{
+    List<DisplayMonitorConfig> active = [.. Monitors.Where(m => m.Enabled)];
+    List<DisplayMonitorConfig> inactive = [.. Monitors.Where(m => !m.Enabled)];
+  }
+  @if (active.Count == 0)
+  {
+    <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Displays.Preview.Empty"]</MudText>
+  }
+  else
+  {
+    RectLayout layout = ComputeLayout(active);
+    <svg class="qa-display-svg"
+         viewBox="0 0 600 210"
+         role="img"
+         aria-label="@L["Displays.Preview.Label"]">
+      @foreach (MonitorBox box in layout.Boxes)
+      {
+        bool selected = SelectedDevicePath is not null
+            && string.Equals(SelectedDevicePath, box.Monitor.DevicePath, StringComparison.OrdinalIgnoreCase);
+        string rectClass = box.Monitor.Primary
+            ? "qa-display-rect qa-display-primary"
+            : "qa-display-rect";
+        if (selected)
+        {
+          rectClass += " qa-display-selected";
+        }
+
+        string xStr = box.X.ToString("F1", CultureInfo.InvariantCulture);
+        string yStr = box.Y.ToString("F1", CultureInfo.InvariantCulture);
+        string wStr = box.Width.ToString("F1", CultureInfo.InvariantCulture);
+        string hStr = box.Height.ToString("F1", CultureInfo.InvariantCulture);
+        string cxStr = (box.X + (box.Width / 2.0)).ToString("F1", CultureInfo.InvariantCulture);
+        string cy1Str = (box.Y + (box.Height / 2.0) - 8.0).ToString("F1", CultureInfo.InvariantCulture);
+        string cy2Str = (box.Y + (box.Height / 2.0) + 10.0).ToString("F1", CultureInfo.InvariantCulture);
+        string title = box.Monitor.Primary ? "★ " + box.Monitor.FriendlyName : box.Monitor.FriendlyName;
+        string details = FormatDetails(box.Monitor);
+
+        <g class="qa-display-box"
+           data-testid="@($"preview-monitor-{box.Monitor.TargetId}")"
+           data-primary="@(box.Monitor.Primary ? "true" : "false")"
+           @onclick="@(() => SelectAsync(box.Monitor))">
+          <rect x="@xStr" y="@yStr" width="@wStr" height="@hStr" rx="6" class="@rectClass" />
+          <text x="@cxStr" y="@cy1Str" text-anchor="middle" class="qa-display-title">@title</text>
+          <text x="@cxStr" y="@cy2Str" text-anchor="middle" class="qa-display-meta">@details</text>
+        </g>
+      }
+    </svg>
+  }
+
+  @if (inactive.Count > 0)
+  {
+    <div class="qa-chip-row mt-2" data-testid="preview-inactive-monitors">
+      @foreach (DisplayMonitorConfig monitor in inactive)
+      {
+        <MudChip T="string"
+                 Size="Size.Small"
+                 Variant="Variant.Outlined"
+                 Color="Color.Default"
+                 OnClick="@(() => SelectAsync(monitor))">
+          @monitor.FriendlyName (@L["Displays.Monitor.Off"])
+        </MudChip>
+      }
+    </div>
+  }
+</div>
+
+@code {
+  /// <summary>The monitors to render.</summary>
+  [Parameter, EditorRequired]
+  public IReadOnlyList<DisplayMonitorConfig> Monitors { get; set; } = [];
+
+  /// <summary>Optional highlighted monitor device path.</summary>
+  [Parameter]
+  public string? SelectedDevicePath { get; set; }
+
+  /// <summary>Raised when a monitor box or chip is clicked.</summary>
+  [Parameter]
+  public EventCallback<DisplayMonitorConfig> OnSelectMonitor { get; set; }
+
+  /// <summary>Test id on the preview container.</summary>
+  [Parameter]
+  public string TestId { get; set; } = "display-preview";
+
+  private Task SelectAsync(DisplayMonitorConfig monitor)
+  {
+    return OnSelectMonitor.HasDelegate ? OnSelectMonitor.InvokeAsync(monitor) : Task.CompletedTask;
+  }
+
+  private static string FormatDetails(DisplayMonitorConfig monitor)
+  {
+    string hz = monitor.RefreshRateHz > 0
+        ? string.Create(CultureInfo.InvariantCulture, $" @ {Math.Round(monitor.RefreshRateHz)}Hz")
+        : string.Empty;
+    string dpi = monitor.DpiScalePercent is > 0
+        ? string.Create(CultureInfo.InvariantCulture, $" · {monitor.DpiScalePercent}%")
+        : string.Empty;
+    string hdr = monitor.HdrEnabled == true ? " · HDR" : string.Empty;
+    return string.Create(CultureInfo.InvariantCulture, $"{monitor.Width}×{monitor.Height}{hz}{dpi}{hdr}");
+  }
+
+  private static RectLayout ComputeLayout(IReadOnlyList<DisplayMonitorConfig> active)
+  {
+    const double canvasW = 600.0;
+    const double canvasH = 210.0;
+    const double pad = 16.0;
+
+    double minX = active.Min(m => (double)m.X);
+    double minY = active.Min(m => (double)m.Y);
+    double maxX = active.Max(m => (double)m.X + Math.Max(m.Width, 640));
+    double maxY = active.Max(m => (double)m.Y + Math.Max(m.Height, 480));
+
+    double spanW = Math.Max(1.0, maxX - minX);
+    double spanH = Math.Max(1.0, maxY - minY);
+    double scale = Math.Min((canvasW - (2 * pad)) / spanW, (canvasH - (2 * pad)) / spanH);
+
+    double usedW = spanW * scale;
+    double usedH = spanH * scale;
+    double offsetX = (canvasW - usedW) / 2.0;
+    double offsetY = (canvasH - usedH) / 2.0;
+
+    var boxes = new List<MonitorBox>(active.Count);
+    foreach (DisplayMonitorConfig monitor in active)
+    {
+      double w = Math.Max(48.0, Math.Max(monitor.Width, 640) * scale - 4.0);
+      double h = Math.Max(36.0, Math.Max(monitor.Height, 480) * scale - 4.0);
+      double x = offsetX + ((monitor.X - minX) * scale) + 2.0;
+      double y = offsetY + ((monitor.Y - minY) * scale) + 2.0;
+      boxes.Add(new MonitorBox(monitor, x, y, w, h));
+    }
+
+    return new RectLayout(boxes);
+  }
+
+  private sealed record MonitorBox(DisplayMonitorConfig Monitor, double X, double Y, double Width, double Height);
+
+  private sealed record RectLayout(IReadOnlyList<MonitorBox> Boxes);
+}

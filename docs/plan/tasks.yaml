@@ -2686,6 +2686,52 @@ tasks:
       - "pytest tests_integration/test_update.py"
     status: todo
 
+  - id: T727
+    title: Add native display profile configuration, Windows CCD switching and WebUI editor
+    milestone: M7
+    area: [contracts, core, agent, windows, ui, docs]
+    size: L
+    actor: agent
+    platform: any
+    depends_on: [T207, T209, T213, T401]
+    requirements: [R-03, R-10, R-11]
+    spec: [S03, S06, S08, S11]
+    description: >-
+      Add built-in display profile management (config/displays/<id>.json, schemaVersion 1,
+      D-054) without external tools: capture and apply monitor topologies (enabled/disabled,
+      position, resolution, refresh rate, rotation, primary, clone group, optional DPI scale
+      and HDR) via the native Windows CCD API (QueryDisplayConfig/SetDisplayConfig with
+      automatic adapter LUID remapping across reboots like DisplayConfig -UpdateAdapterIds)
+      in SessionHost and a deterministic Simulated provider for tests/Linux. Expose
+      display.apply_profile built-in action, a generated Home Assistant select command
+      agent_display_profile bound to display.profile metric (zero QoffeeLink v1 wire
+      changes), /api/v1/displays/* management endpoints with timed confirm/revert safety net,
+      and a Displays WebUI page with visual SVG monitor layout preview, snapshot capture,
+      interactive profile editor, and 15-second auto-revert confirmation dialog.
+    deliverables:
+      - src/QoffeeAutomat.Contracts/Config/DisplayProfileDocument.cs
+      - src/QoffeeAutomat.Contracts/Api/DisplayApiDtos.cs
+      - src/QoffeeAutomat.Core/Displays/
+      - src/QoffeeAutomat.Platform.Simulated/SimulatedDisplayConfigProvider.cs
+      - src/QoffeeAutomat.SessionHost/Actions/WindowsDisplayConfig.cs
+      - src/QoffeeAutomat.Agent/Api/DisplayEndpoints.cs
+      - src/QoffeeAutomat.Ui.Components/Pages/Displays/
+      - tests/QoffeeAutomat.Core.Tests/Displays/
+      - tests/QoffeeAutomat.Agent.Tests/Api/DisplayApiTests.cs
+      - tests/QoffeeAutomat.Ui.Tests/Displays/
+    acceptance:
+      - "Display profiles capture and apply monitor enabled state, position, resolution, refresh rate, rotation, primary, optional DPI scale and HDR, with automatic adapter LUID remapping across reboots on Windows."
+      - "Saved profiles project into a Home Assistant select command (agent_display_profile) bound to the live display.profile metric and can be invoked via built-in action display.apply_profile with zero QoffeeLink v1 wire changes."
+      - "The /api/v1/displays endpoints support querying live topology, CRUD for profiles, applying profiles with optional auto-revert timeout, and confirming/reverting pending changes."
+      - "The Displays WebUI page renders a visual monitor layout preview, lets users snapshot, edit and apply profiles, and shows a countdown confirm/revert dialog."
+    verify:
+      - "dotnet test tests/QoffeeAutomat.Contracts.Tests"
+      - "dotnet test tests/QoffeeAutomat.Core.Tests --filter Category=Displays"
+      - "dotnet test tests/QoffeeAutomat.Agent.Tests --filter Category=Api"
+      - "dotnet test tests/QoffeeAutomat.Ui.Tests --filter Category=Displays"
+    human_verify: true
+    status: done
+
   # ───────────────────────────── M8 Linux support ─────────────────────────────
   - id: T801
     title: Implement Linux metric providers

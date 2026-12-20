@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using QoffeeAutomat.Core.Apps;
 using QoffeeAutomat.Core.Commands;
+using QoffeeAutomat.Core.Displays;
 using QoffeeAutomat.Core.Events;
 using QoffeeAutomat.Core.Manifest;
 using QoffeeAutomat.Core.Metrics;
@@ -19,6 +20,7 @@ public sealed class EngineStartService : IHostedService
     private readonly IHostApplicationLifetime _lifetime;
     private readonly CommandRegistry _registry;
     private readonly AppEngine _apps;
+    private readonly DisplayProfileEngine _displays;
     private readonly CommandEngine _engine;
     private readonly PlatformEventPublisher _platformEvents;
     private readonly IEventBus _events;
@@ -29,6 +31,7 @@ public sealed class EngineStartService : IHostedService
     /// <param name="lifetime">The application lifetime.</param>
     /// <param name="registry">The command registry.</param>
     /// <param name="apps">The managed application engine.</param>
+    /// <param name="displays">The display profile engine.</param>
     /// <param name="engine">The command engine; resolving it opens the run history.</param>
     /// <param name="platformEvents">The publisher of session and power events.</param>
     /// <param name="events">The event bus.</param>
@@ -38,6 +41,7 @@ public sealed class EngineStartService : IHostedService
         IHostApplicationLifetime lifetime,
         CommandRegistry registry,
         AppEngine apps,
+        DisplayProfileEngine displays,
         CommandEngine engine,
         PlatformEventPublisher platformEvents,
         IEventBus events,
@@ -47,6 +51,7 @@ public sealed class EngineStartService : IHostedService
         _lifetime = lifetime;
         _registry = registry;
         _apps = apps;
+        _displays = displays;
         _engine = engine;
         _platformEvents = platformEvents;
         _events = events;
@@ -65,6 +70,7 @@ public sealed class EngineStartService : IHostedService
     {
         _registry.Start();
         _apps.Start();
+        _displays.Start();
         _metrics.Start();
         _manifest.Start();
         _lifetime.ApplicationStarted.Register(() => _ = PublishStartedAsync());

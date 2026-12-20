@@ -324,7 +324,23 @@ internal static class KindDescriptors
         },
         DocumentValidator.ValidateApp);
 
-    private static readonly KindDescriptor[] All = [Command, Sensor, MetricOverrides, Settings, Mode, App];
+    public static readonly KindDescriptor<DisplayProfileDocument> Display = new(
+        ConfigKind.Display,
+        "displays",
+        null,
+        DocumentSchema.CurrentVersion,
+        ConfigJsonContext.Default.DisplayProfileDocument,
+        document => document.Id,
+        (document, revision, at) => document with
+        {
+            SchemaVersion = DocumentSchema.CurrentVersion,
+            Revision = revision,
+            UpdatedAt = at,
+            Origin = DocumentOrigins.Local,
+        },
+        DocumentValidator.ValidateDisplayProfile);
+
+    private static readonly KindDescriptor[] All = [Command, Sensor, MetricOverrides, Settings, Mode, App, Display];
 
     /// <summary>The many-document and singleton kinds that are stored as JSON documents.</summary>
     public static IReadOnlyList<KindDescriptor> Documents => All;

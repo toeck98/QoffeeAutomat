@@ -26,6 +26,9 @@ public enum ConfigKind
     /// <summary>A managed application document, <c>config/apps/&lt;id&gt;.json</c> (D-052, T721).</summary>
     App,
 
+    /// <summary>A display profile document, <c>config/displays/&lt;id&gt;.json</c> (D-054, T727).</summary>
+    Display,
+
     /// <summary>Something of the hub layer (T908) that is no effective document: a variables document, or the layer's own state file under <c>config/hub/</c>.</summary>
     Hub,
 }

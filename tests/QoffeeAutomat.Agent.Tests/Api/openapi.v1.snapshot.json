@@ -1696,6 +1696,440 @@
         ]
       }
     },
+    "/api/v1/displays/confirm": {
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Keeps the display change that waits for confirmation.",
+        "operationId": "confirmDisplayChange",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/csrfHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayApplyResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/displays/current": {
+      "get": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Reads the live monitor topology with the matching profile and the state of a pending confirmation.",
+        "operationId": "getCurrentDisplays",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayTopologySnapshot"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/displays/profiles": {
+      "get": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Lists all display profiles with the one that matches the live topology.",
+        "operationId": "listDisplayProfiles",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayProfileList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/displays/profiles/{id}": {
+      "get": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Reads a display profile; the ETag is its revision.",
+        "operationId": "getDisplayProfile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayProfileDocument"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Creates or replaces a display profile.",
+        "operationId": "saveDisplayProfile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The ETag of the document as read; a stale value is refused with 412.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisplayProfileDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayProfileDocument"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Deletes a display profile; its earlier revisions are kept.",
+        "operationId": "deleteDisplayProfile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The ETag of the document as read; a stale value is refused with 412.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/displays/profiles/{id}/apply": {
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Applies a display profile; with confirmSeconds the change is reverted unless it is confirmed in time.",
+        "operationId": "applyDisplayProfile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisplayApplyRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayApplyResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/displays/revert": {
+      "post": {
+        "tags": [
+          "Displays"
+        ],
+        "summary": "Restores the display configuration of before the change that waits for confirmation.",
+        "operationId": "revertDisplayChange",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/csrfHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisplayApplyResult"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/events": {
       "get": {
         "tags": [
@@ -6074,6 +6508,491 @@
           "scripts",
           "metrics",
           "settings"
+        ]
+      },
+      "DisplayApplyRequest": {
+        "type": "object",
+        "properties": {
+          "confirmSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          }
+        }
+      },
+      "DisplayApplyResult": {
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "pendingConfirmation": {
+            "type": "boolean"
+          },
+          "revertInSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "errorCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "applied",
+          "message",
+          "pendingConfirmation",
+          "revertInSeconds"
+        ]
+      },
+      "DisplayProfileDocument": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "monitors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "devicePath": {
+                  "type": "string"
+                },
+                "friendlyName": {
+                  "type": "string"
+                },
+                "targetId": {
+                  "type": "integer"
+                },
+                "edidManufacturerId": {
+                  "type": "integer"
+                },
+                "edidProductCodeId": {
+                  "type": "integer"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "primary": {
+                  "type": "boolean"
+                },
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                },
+                "width": {
+                  "type": "integer"
+                },
+                "height": {
+                  "type": "integer"
+                },
+                "refreshRateHz": {
+                  "type": "number"
+                },
+                "rotation": {
+                  "type": "integer",
+                  "default": 0
+                },
+                "dpiScalePercent": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "hdrEnabled": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "cloneGroup": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "devicePath",
+                "friendlyName",
+                "targetId",
+                "edidManufacturerId",
+                "edidProductCodeId",
+                "enabled",
+                "primary",
+                "x",
+                "y",
+                "width",
+                "height",
+                "refreshRateHz"
+              ]
+            }
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "exposeToHa": {
+            "type": "boolean",
+            "default": true
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "revision": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "updatedAt": {
+            "default": null
+          },
+          "origin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "id",
+          "name",
+          "monitors"
+        ]
+      },
+      "DisplayProfileList": {
+        "type": "object",
+        "properties": {
+          "profiles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "schemaVersion": {
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "monitors": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "devicePath": {
+                        "type": "string"
+                      },
+                      "friendlyName": {
+                        "type": "string"
+                      },
+                      "targetId": {
+                        "type": "integer"
+                      },
+                      "edidManufacturerId": {
+                        "type": "integer"
+                      },
+                      "edidProductCodeId": {
+                        "type": "integer"
+                      },
+                      "enabled": {
+                        "type": "boolean"
+                      },
+                      "primary": {
+                        "type": "boolean"
+                      },
+                      "x": {
+                        "type": "integer"
+                      },
+                      "y": {
+                        "type": "integer"
+                      },
+                      "width": {
+                        "type": "integer"
+                      },
+                      "height": {
+                        "type": "integer"
+                      },
+                      "refreshRateHz": {
+                        "type": "number"
+                      },
+                      "rotation": {
+                        "type": "integer",
+                        "default": 0
+                      },
+                      "dpiScalePercent": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "hdrEnabled": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "cloneGroup": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "default": null
+                      }
+                    },
+                    "required": [
+                      "devicePath",
+                      "friendlyName",
+                      "targetId",
+                      "edidManufacturerId",
+                      "edidProductCodeId",
+                      "enabled",
+                      "primary",
+                      "x",
+                      "y",
+                      "width",
+                      "height",
+                      "refreshRateHz"
+                    ]
+                  }
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "exposeToHa": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "revision": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "updatedAt": {
+                  "default": null
+                },
+                "origin": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "schemaVersion",
+                "id",
+                "name",
+                "monitors"
+              ]
+            }
+          },
+          "activeProfileId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pendingConfirmation": {
+            "type": "boolean"
+          },
+          "revertInSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "profiles",
+          "activeProfileId",
+          "pendingConfirmation",
+          "revertInSeconds"
+        ]
+      },
+      "DisplayTopologySnapshot": {
+        "type": "object",
+        "properties": {
+          "monitors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "devicePath": {
+                  "type": "string"
+                },
+                "friendlyName": {
+                  "type": "string"
+                },
+                "targetId": {
+                  "type": "integer"
+                },
+                "edidManufacturerId": {
+                  "type": "integer"
+                },
+                "edidProductCodeId": {
+                  "type": "integer"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "primary": {
+                  "type": "boolean"
+                },
+                "x": {
+                  "type": "integer"
+                },
+                "y": {
+                  "type": "integer"
+                },
+                "width": {
+                  "type": "integer"
+                },
+                "height": {
+                  "type": "integer"
+                },
+                "refreshRateHz": {
+                  "type": "number"
+                },
+                "rotation": {
+                  "type": "integer",
+                  "default": 0
+                },
+                "dpiScalePercent": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "hdrEnabled": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "cloneGroup": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "supportedDpiScales": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "integer"
+                  },
+                  "default": null
+                },
+                "hdrSupported": {
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "required": [
+                "devicePath",
+                "friendlyName",
+                "targetId",
+                "edidManufacturerId",
+                "edidProductCodeId",
+                "enabled",
+                "primary",
+                "x",
+                "y",
+                "width",
+                "height",
+                "refreshRateHz"
+              ]
+            }
+          },
+          "activeProfileId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pendingConfirmation": {
+            "type": "boolean"
+          },
+          "revertInSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "supported": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "monitors",
+          "activeProfileId",
+          "pendingConfirmation",
+          "revertInSeconds",
+          "supported"
         ]
       },
       "EventList": {

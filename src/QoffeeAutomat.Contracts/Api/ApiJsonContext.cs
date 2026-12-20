@@ -75,6 +75,10 @@ namespace QoffeeAutomat.Contracts.Api;
 [JsonSerializable(typeof(ConfigImportPreview))]
 [JsonSerializable(typeof(RevisionEntry))]
 [JsonSerializable(typeof(RevisionList))]
+[JsonSerializable(typeof(DisplayMonitorLive))]
+[JsonSerializable(typeof(DisplayTopologySnapshot))]
+[JsonSerializable(typeof(DisplayApplyRequest))]
+[JsonSerializable(typeof(DisplayApplyResult))]
 public sealed partial class ApiJsonContext : JsonSerializerContext
 {
 }

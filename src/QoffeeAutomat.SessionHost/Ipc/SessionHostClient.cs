@@ -6,6 +6,7 @@ using QoffeeAutomat.Contracts.Session;
 using QoffeeAutomat.Core.Execution;
 using QoffeeAutomat.Core.Execution.PowerShell;
 using QoffeeAutomat.Core.Platform;
+using QoffeeAutomat.SessionHost.Actions;
 using QoffeeAutomat.SessionHost.Execution;
 using QoffeeAutomat.SessionHost.Metrics;
 
@@ -92,6 +93,7 @@ public sealed class SessionHostClient
     private readonly ISessionHostLog _log;
     private readonly IUserMetricProbe _metrics;
     private readonly IMetricChangeSource? _changes;
+    private readonly IDisplayConfigService? _displays;
     private readonly ConcurrentDictionary<string, TaskCompletionSource<SessionLoginTokenMessage>> _tokenRequests = new(StringComparer.Ordinal);
     private volatile Func<SessionMessage, Task>? _send;
     private volatile int _subscribedMetricCount;
@@ -106,6 +108,7 @@ public sealed class SessionHostClient
     /// <param name="log">The diagnostics log.</param>
     /// <param name="metrics">Reads the user metrics that the agent subscribes to; null makes every user metric unavailable.</param>
     /// <param name="changes">The source of the metrics with dynamic options (the audio devices, T713): its options are sent to the agent after the handshake and whenever they change, and the changed metrics are sampled at once; null sends no options.</param>
+    /// <param name="displays">Reads and changes the monitor topology for the display profiles (T727); null answers every display request with an error.</param>
     public SessionHostClient(
         SessionHostClientOptions options,
         IPipeServerVerifier verifier,
@@ -115,7 +118,8 @@ public sealed class SessionHostClient
         TimeProvider? time = null,
         ISessionHostLog? log = null,
         IUserMetricProbe? metrics = null,
-        IMetricChangeSource? changes = null)
+        IMetricChangeSource? changes = null,
+        IDisplayConfigService? displays = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(verifier);
@@ -131,6 +135,7 @@ public sealed class SessionHostClient
         _log = log ?? NullSessionHostLog.Instance;
         _metrics = metrics ?? NoUserMetricProbe.Instance;
         _changes = changes;
+        _displays = displays;
     }
 
     private enum Outcome
@@ -497,6 +502,33 @@ public sealed class SessionHostClient
             }
         }
 
+        // The display topology (T727, D-054): the agent asks, the answer carries the id of the request. A request is answered even when
+        // the native call fails, so the agent never waits for the full timeout.
+        async Task AnswerDisplayRequestAsync(SessionMessage request)
+        {
+            try
+            {
+                switch (request)
+                {
+                    case SessionQueryDisplaysRequestMessage query:
+                        DisplayQueryOutcome read = _displays?.Query() ?? new DisplayQueryOutcome(false, [], "This session helper cannot read the display configuration.");
+                        await SendAsync(new SessionQueryDisplaysResponseMessage(query.RequestId, read.Supported, read.Monitors, read.Error)).ConfigureAwait(false);
+                        break;
+                    case SessionApplyDisplayConfigRequestMessage apply:
+                        DisplayApplyOutcome applied = _displays?.Apply(apply.Monitors, apply.ValidateOnly)
+                            ?? new DisplayApplyOutcome(false, "This session helper cannot change the display configuration.", QoffeeAutomat.Contracts.Link.ErrorCodes.BadRequest);
+                        await SendAsync(new SessionApplyDisplayConfigResponseMessage(apply.RequestId, applied.Success, applied.Message, applied.ErrorCode)).ConfigureAwait(false);
+                        break;
+                    default:
+                        break;
+                }
+            }
+            catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException or SessionProtocolException)
+            {
+                // The connection is gone; the read loop ends the connection.
+            }
+        }
+
         async Task PublishMetricsAsync()
         {
             try
@@ -605,6 +637,10 @@ public sealed class SessionHostClient
                         break;
                     case SessionHotkeysMessage hotkeys:
                         HotkeysReceived?.Invoke(this, new SessionHotkeysEventArgs(hotkeys));
+                        break;
+                    case SessionQueryDisplaysRequestMessage or SessionApplyDisplayConfigRequestMessage:
+                        runs.RemoveAll(task => task.IsCompleted);
+                        runs.Add(AnswerDisplayRequestAsync(message));
                         break;
                     case SessionLoginTokenMessage tokenAnswer:
                         if (_tokenRequests.TryGetValue(tokenAnswer.RequestId, out TaskCompletionSource<SessionLoginTokenMessage>? waiting))

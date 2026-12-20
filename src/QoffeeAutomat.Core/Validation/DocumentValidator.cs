@@ -17,6 +17,8 @@ namespace QoffeeAutomat.Core.Validation;
 public static class DocumentValidator
 {
     private const int MaxNameLength = 100;
+    private const int MaxDisplayMonitors = 16;
+    private const int MaxDisplayCoordinate = 100_000;
     private const int MaxDescriptionLength = 2000;
     private const int MaxTimeoutSeconds = 86400;
     private const int MaxPrometheusMetrics = 500;
@@ -465,6 +467,141 @@ public static class DocumentValidator
         }
 
         return new ValidationResult(errors);
+    }
+
+    /// <summary>
+    /// Validates a display profile document (PLAN.md S06, D-054, T727): header, id and name, and the monitors. At least one monitor must
+    /// be enabled, exactly one enabled monitor is the primary, an enabled monitor has a positive size and refresh rate, and the rotation
+    /// is 0, 90, 180 or 270.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="lookup">Not used; the signature matches the other documents of the store.</param>
+    /// <returns>The errors; empty when the document is valid.</returns>
+    public static ValidationResult ValidateDisplayProfile(DisplayProfileDocument document, Func<string, CommandDocument?>? lookup = null)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        _ = lookup;
+        var errors = new List<ValidationError>();
+
+        CheckHeader(document, errors);
+        CheckId(document.Id, "/id", errors);
+        CheckName(document.Name, "/name", errors);
+        CheckDescriptionAndIcon(document.Description, document.Icon, errors);
+
+        if (document.Monitors is null || document.Monitors.Count == 0)
+        {
+            Add(errors, "/monitors", ValidationCodes.Required, "A profile needs at least one monitor.");
+            return new ValidationResult(errors);
+        }
+
+        if (document.Monitors.Count > MaxDisplayMonitors)
+        {
+            Add(errors, "/monitors", ValidationCodes.Invalid, $"A profile can have at most {MaxDisplayMonitors} monitors.");
+        }
+
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int enabled = 0;
+        int primary = 0;
+        for (int index = 0; index < document.Monitors.Count; index++)
+        {
+            DisplayMonitorConfig? monitor = document.Monitors[index];
+            string path = JsonPointer.Index("/monitors", index);
+            if (monitor is null)
+            {
+                Add(errors, path, ValidationCodes.Required, "A monitor must not be null.");
+                continue;
+            }
+
+            CheckDisplayMonitor(monitor, path, errors);
+            if (!string.IsNullOrWhiteSpace(monitor.DevicePath) && !paths.Add(monitor.DevicePath))
+            {
+                Add(errors, path + "/devicePath", ValidationCodes.Duplicate, "A monitor can appear only once in a profile.");
+            }
+
+            if (monitor.Enabled)
+            {
+                enabled++;
+                if (monitor.Primary)
+                {
+                    primary++;
+                }
+            }
+            else if (monitor.Primary)
+            {
+                Add(errors, path + "/primary", ValidationCodes.Conflict, "A disabled monitor cannot be the primary monitor.");
+            }
+        }
+
+        if (enabled == 0)
+        {
+            Add(errors, "/monitors", ValidationCodes.Invalid, "At least one monitor must be enabled.");
+        }
+        else if (primary != 1)
+        {
+            Add(errors, "/monitors", ValidationCodes.Invalid, "Exactly one enabled monitor must be the primary monitor.");
+        }
+
+        return new ValidationResult(errors);
+    }
+
+    private static void CheckDisplayMonitor(DisplayMonitorConfig monitor, string path, List<ValidationError> errors)
+    {
+        if (string.IsNullOrWhiteSpace(monitor.DevicePath))
+        {
+            Add(errors, path + "/devicePath", ValidationCodes.Required, "devicePath is required.");
+        }
+        else if (monitor.DevicePath.Length > 1024 || monitor.DevicePath.Any(char.IsControl))
+        {
+            Add(errors, path + "/devicePath", ValidationCodes.Invalid, "devicePath must be at most 1024 characters without control characters.");
+        }
+
+        if (monitor.FriendlyName is { } friendlyName && (friendlyName.Length > MaxNameLength || friendlyName.Any(char.IsControl)))
+        {
+            Add(errors, path + "/friendlyName", ValidationCodes.Invalid, "friendlyName must be at most 100 characters without control characters.");
+        }
+
+        if (!DisplayNames.ValidRotations.Contains(monitor.Rotation))
+        {
+            Add(errors, path + "/rotation", ValidationCodes.Invalid, "rotation must be 0, 90, 180 or 270.");
+        }
+
+        if (monitor.X is < -MaxDisplayCoordinate or > MaxDisplayCoordinate)
+        {
+            Add(errors, path + "/x", ValidationCodes.Range, $"x must be between -{MaxDisplayCoordinate} and {MaxDisplayCoordinate}.");
+        }
+
+        if (monitor.Y is < -MaxDisplayCoordinate or > MaxDisplayCoordinate)
+        {
+            Add(errors, path + "/y", ValidationCodes.Range, $"y must be between -{MaxDisplayCoordinate} and {MaxDisplayCoordinate}.");
+        }
+
+        if (monitor.Enabled)
+        {
+            if (monitor.Width is <= 0 or > MaxDisplayCoordinate)
+            {
+                Add(errors, path + "/width", ValidationCodes.Range, "An enabled monitor needs a positive width.");
+            }
+
+            if (monitor.Height is <= 0 or > MaxDisplayCoordinate)
+            {
+                Add(errors, path + "/height", ValidationCodes.Range, "An enabled monitor needs a positive height.");
+            }
+
+            if (!double.IsFinite(monitor.RefreshRateHz) || monitor.RefreshRateHz <= 0 || monitor.RefreshRateHz > 1000)
+            {
+                Add(errors, path + "/refreshRateHz", ValidationCodes.Range, "An enabled monitor needs a refresh rate between 0 and 1000 Hz.");
+            }
+        }
+
+        if (monitor.DpiScalePercent is < 100 or > 500)
+        {
+            Add(errors, path + "/dpiScalePercent", ValidationCodes.Range, "dpiScalePercent must be between 100 and 500.");
+        }
+
+        if (monitor.CloneGroup is < 0)
+        {
+            Add(errors, path + "/cloneGroup", ValidationCodes.Range, "cloneGroup must not be negative.");
+        }
     }
 
     private static void CheckMode(

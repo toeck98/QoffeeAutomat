@@ -20,6 +20,7 @@ using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Core.Apps;
 using QoffeeAutomat.Core.Commands;
 using QoffeeAutomat.Core.Config;
+using QoffeeAutomat.Core.Displays;
 using QoffeeAutomat.Core.Events;
 using QoffeeAutomat.Core.Execution;
 using QoffeeAutomat.Core.Execution.Bash;
@@ -304,6 +305,17 @@ public static class AgentHost
         services.AddSingleton<IMetricProvider>(provider => new AppMetricProvider(
             provider.GetRequiredService<AppEngine>(),
             provider.GetRequiredService<IProcessNameSource>()));
+
+        // Display profiles (D-054, T727): the built-in action display.apply_profile, the select command agent_display_profile and the
+        // metric display.profile, with a timed confirmation as the safety net of the API.
+        services.TryAddSingleton<IDisplayConfigProvider>(UnsupportedDisplayConfigProvider.Instance);
+        services.AddSingleton(provider => new DisplayProfileEngine(
+            provider.GetRequiredService<IConfigStore>(),
+            provider.GetRequiredService<IDisplayConfigProvider>(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IDisplayProfileController>(provider => provider.GetRequiredService<DisplayProfileEngine>());
+        services.AddSingleton<IMetricProvider>(provider => new DisplayProfileMetricProvider(provider.GetRequiredService<DisplayProfileEngine>()));
+        DecorateWithDisplayActions(services);
         services.AddSingleton(provider =>
         {
             IConfigStore config = provider.GetRequiredService<IConfigStore>();
@@ -380,6 +392,9 @@ public static class AgentHost
 
             // After starting or stopping a managed app, refresh its running state metric immediately (D-052, T721).
             provider.GetRequiredService<AppEngine>().StateChanged += (_, change) => engine.RequestSample(change.MetricId);
+
+            // After a display profile was applied, confirmed or reverted, refresh display.profile immediately (D-054, T727).
+            provider.GetRequiredService<DisplayProfileEngine>().StateChanged += (_, _) => engine.RequestSample(DisplayNames.MetricId);
             ILogger logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("QoffeeAutomat.Metrics");
             engine.ProviderFailed += (_, failure) => AgentLog.MetricProviderFailed(logger, failure.MetricIds.Count, failure.Exception.Message, failure.RetryIn.TotalSeconds);
             return engine;
@@ -470,5 +485,33 @@ public static class AgentHost
         services.AddSingleton<IElevatedLauncher>(provider => provider.GetRequiredService<SimulatedPlatform>().ElevatedLauncher);
         services.AddSingleton<IPlatformInfo>(provider => provider.GetRequiredService<SimulatedPlatform>().Info);
         services.AddSingleton<IProcessNameSource>(provider => provider.GetRequiredService<SimulatedPlatform>().Processes);
+        services.AddSingleton<IDisplayConfigProvider>(provider => provider.GetRequiredService<SimulatedPlatform>().Displays);
+    }
+
+    /// <summary>Wraps the built-in actions that are registered so far (the platform's, with the update action) with <c>display.apply_profile</c>.</summary>
+    private static void DecorateWithDisplayActions(IServiceCollection services)
+    {
+        ServiceDescriptor inner = services.LastOrDefault(descriptor => descriptor.ServiceType == typeof(IBuiltinActionProvider) && !descriptor.IsKeyedService)
+            ?? throw new InvalidOperationException("The built-in actions of the platform must be registered before the display profiles.");
+        services.Remove(inner);
+        services.AddSingleton<IBuiltinActionProvider>(provider => new DisplayBuiltinActions(
+            CreateBuiltinActions(provider, inner),
+            provider.GetRequiredService<IDisplayProfileController>(),
+            provider.GetRequiredService<IDisplayConfigProvider>()));
+    }
+
+    private static IBuiltinActionProvider CreateBuiltinActions(IServiceProvider provider, ServiceDescriptor descriptor)
+    {
+        if (descriptor.ImplementationInstance is IBuiltinActionProvider instance)
+        {
+            return instance;
+        }
+
+        if (descriptor.ImplementationFactory is { } factory)
+        {
+            return (IBuiltinActionProvider)factory(provider);
+        }
+
+        return (IBuiltinActionProvider)ActivatorUtilities.CreateInstance(provider, descriptor.ImplementationType!);
     }
 }

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Core.Commands;
 using QoffeeAutomat.Core.Config;
+using QoffeeAutomat.Core.Displays;
 using QoffeeAutomat.Core.Events;
 using QoffeeAutomat.Core.Execution.Bash;
 using QoffeeAutomat.Core.Execution.PowerShell;
@@ -112,6 +113,10 @@ public static class LinuxPlatformServices
             provider.GetRequiredService<ICommandRunner>(),
             provider.GetRequiredService<LinuxPowerScheduler>(),
             provider.GetRequiredService<ILinuxUserSession>()));
+
+        // Display profiles (T727) need the Windows CCD API; the simulated desktop must not leak into a real Linux agent.
+        services.RemoveAll<IDisplayConfigProvider>();
+        services.AddSingleton<IDisplayConfigProvider>(UnsupportedDisplayConfigProvider.Instance);
 
         // Windows-only action types and built-in actions are flagged as unsupported, and the command documents are kept (S17).
         services.RemoveAll<CommandPlatformSupport>();
