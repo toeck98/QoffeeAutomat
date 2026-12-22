@@ -516,8 +516,8 @@ jobs:
       - name: Create the BuildKit builder
         run: |
           set -euo pipefail
-          docker buildx rm hub 2> /dev/null || true
-          docker rm -f buildx_buildkit_hub0 2> /dev/null || true
+          docker buildx rm --force hub 2> /dev/null || true
+          docker rm -fv buildx_buildkit_hub0 2> /dev/null || true
           docker buildx create --name hub --driver docker-container --use
       - name: Build the hub image for the test
         run: >-
@@ -572,9 +572,14 @@ jobs:
           path: digests/
           if-no-files-found: error
           retention-days: 7
-      - name: Remove the BuildKit builder
+      - name: Clean up Docker artifacts
         if: always()
-        run: docker buildx rm hub 2> /dev/null || true
+        run: |
+          docker rmi -f qoffeeautomat-hub:test 2> /dev/null || true
+          docker buildx rm --force hub 2> /dev/null || true
+          docker rm -fv buildx_buildkit_hub0 2> /dev/null || true
+          docker builder prune --force --filter "until=24h" 2> /dev/null || true
+          docker image prune --force --filter "until=24h" 2> /dev/null || true
 
   hub-manifests:
     name: hub images (manifests and attestations)

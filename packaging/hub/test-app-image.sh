@@ -33,7 +33,7 @@ name="qoffeeautomat-hub-app-test-$$"
 vol="qoffeeautomat-hub-app-data-$$"
 
 cleanup() {
-  docker rm --force "$name" > /dev/null 2>&1 || true
+  docker rm --force --volumes "$name" > /dev/null 2>&1 || true
   docker volume rm --force "$vol" > /dev/null 2>&1 || true
 }
 trap cleanup EXIT
