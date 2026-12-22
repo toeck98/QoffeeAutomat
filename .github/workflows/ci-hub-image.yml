@@ -69,6 +69,12 @@ jobs:
         env:
           QOFFEE_HUB_VERSION: ci
         run: docker compose --file packaging/hub/docker-compose.yml config --quiet
+      - name: Clean up Docker artifacts
+        if: always()
+        run: |
+          docker rmi -f qoffeeautomat-hub-app:ci qoffeeautomat-hub:ci 2> /dev/null || true
+          docker builder prune --force --filter "until=24h" 2> /dev/null || true
+          docker image prune --force --filter "until=24h" 2> /dev/null || true
 
   result:
     name: hub image ci passed

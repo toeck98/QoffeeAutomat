@@ -16,7 +16,7 @@
 #   -h, --help       show this help
 #
 # Needs Docker and a runner that allows privileged containers with the host cgroup namespace (GitHub-hosted
-# Ubuntu runners do). The container is removed at the end.
+# Ubuntu runners do). The container and the temporary test image are removed at the end.
 
 set -euo pipefail
 
@@ -44,7 +44,8 @@ TAG="qoffeeautomat-systemd-test:$(printf '%s' "$IMAGE" | tr -c 'A-Za-z0-9\n' '-'
 CONTAINER="qoffeeautomat-test-$$"
 
 cleanup() {
-  docker rm -f "$CONTAINER" > /dev/null 2>&1 || true
+  docker rm -fv "$CONTAINER" > /dev/null 2>&1 || true
+  docker rmi -f "$TAG" > /dev/null 2>&1 || true
 }
 trap cleanup EXIT
 

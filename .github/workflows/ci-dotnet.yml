@@ -415,6 +415,11 @@ jobs:
           bash packaging/linux/test-packages.sh --image "$IMAGE" \
             --deb "$(ls packages/qoffeeautomat_*_amd64.deb)" \
             --tarball "$(ls packages/QoffeeAutomat-*-linux-x64.tar.gz)"
+      - name: Prune stale Docker artifacts
+        if: always()
+        run: |
+          docker builder prune --force --filter "until=24h" 2> /dev/null || true
+          docker image prune --force --filter "until=24h" 2> /dev/null || true
 
   result:
     name: dotnet ci passed
