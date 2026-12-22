@@ -138,6 +138,56 @@ public sealed partial class RouteProtectionTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, health.StatusCode);
     }
 
+    [Theory]
+    [InlineData("localhost:8480")]
+    [InlineData("127.0.0.1:8480")]
+    [InlineData("[::1]:8480")]
+    [InlineData("LOCALHOST")]
+    public async Task The_loopback_listener_accepts_loopback_host_names(string host)
+    {
+        await using var agent = new TestAgent(_data.Path);
+        using HttpClient client = agent.CreateApiClient();
+
+        using HttpResponseMessage response = await SendWithHostAsync(client, "/healthz", host);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/api/v1/auth/me")]
+    [InlineData("/healthz")]
+    [InlineData("/")]
+    public async Task The_loopback_listener_rejects_a_foreign_host_name_against_dns_rebinding(string path)
+    {
+        await using var agent = new TestAgent(_data.Path);
+        using HttpClient client = agent.CreateApiClient();
+
+        using HttpResponseMessage response = await SendWithHostAsync(client, path, "attacker.example:8480");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("invalid_host", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_host_guard_leaves_https_requests_with_a_lan_host_name_alone()
+    {
+        await using var agent = new TestAgent(_data.Path);
+        using HttpClient client = agent.CreateApiClient(https: true);
+
+        using HttpResponseMessage response = await SendWithHostAsync(client, "/healthz", "gaming-pc.lan:8481");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotContain("invalid_host", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+    }
+
+    /// <summary>Sends a GET with an explicit <c>Host</c> header; the in-process server has no remote address, so it counts as loopback.</summary>
+    private static async Task<HttpResponseMessage> SendWithHostAsync(HttpClient client, string path, string host)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Host = host;
+        return await client.SendAsync(request);
+    }
+
     private static bool IsApi(RoutePattern pattern)
     {
         return pattern.RawText is { } text && text.StartsWith(ManagementApi.BasePath + "/", StringComparison.OrdinalIgnoreCase);

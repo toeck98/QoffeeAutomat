@@ -114,6 +114,10 @@ public static class AgentHost
         //
         // The Prometheus export (T709) answers GET /metrics on the HTTPS listener with its own read-only token. It sits in front
         // of the gate because the export is meant for another PC; it passes on everything else, and the UI page /metrics too.
+        //
+        // DNS rebinding (F-09): plain-HTTP requests from loopback must name localhost, 127.0.0.1 or ::1 in the Host header. It runs
+        // first, so it covers every path of the loopback listener; HTTPS requests are not touched.
+        app.UseMiddleware<LoopbackHostGuard>();
         app.UseMiddleware<PrometheusMiddleware>();
         app.UseMiddleware<RemoteAccessGate>();
 

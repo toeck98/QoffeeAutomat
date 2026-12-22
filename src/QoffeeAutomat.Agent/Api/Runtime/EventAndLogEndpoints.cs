@@ -70,6 +70,19 @@ public static class EventAndLogEndpoints
         }
 
         IReadOnlyList<LogEntry> entries = await LogTail.ReadAsync(paths.LogsDirectory, minimum, size, cancellationToken).ConfigureAwait(false);
-        return ApiResults.Json(new LogList(entries), ApiJsonContext.Default.LogList);
+
+        // F-07 (docs/security/threat-model.md): the log lines of third-party components or a mistake may carry a secret; the API
+        // passes them through the same scrubber as the diagnostics bundle. LogTail stays raw for callers that need the lines as written.
+        LogEntry[] scrubbed = [.. entries.Select(Scrub)];
+        return ApiResults.Json(new LogList(scrubbed), ApiJsonContext.Default.LogList);
+    }
+
+    private static LogEntry Scrub(LogEntry entry)
+    {
+        return entry with
+        {
+            Message = SecretScrubber.Scrub(entry.Message),
+            Exception = entry.Exception is null ? null : SecretScrubber.Scrub(entry.Exception),
+        };
     }
 }

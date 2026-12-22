@@ -147,6 +147,55 @@ public sealed class MetricEventLogAndLinkApiTests
     }
 
     [Fact]
+    public async Task The_log_tail_scrubs_secrets_from_messages_and_exceptions()
+    {
+        // Obviously fake values in the shapes the scrubber recognises; none of them is a real credential.
+        const string bearerValue = "fake-bearer-value-0001";
+        const string passwordHash = "pbkdf2-sha256$600000$ZmFrZS1zYWx0$ZmFrZS1oYXNo";
+        const string pemBody = "Tk9ULUEtUkVBTC1LRVk=";
+        const string pem = "-----BEGIN FAKE TEST KEY-----\n" + pemBody + "\n-----END FAKE TEST KEY-----";
+        const string tokenValue = "fake-token-value-0002";
+        const string leakyText = "Authorization: Bearer " + bearerValue + "; hash " + passwordHash + "; key " + pem + "; token=" + tokenValue;
+
+        await using ApiTestHost host = await ApiTestHost.StartAsync();
+        string logs = Path.Combine(host.DataPath, "logs");
+        Directory.CreateDirectory(logs);
+
+        // A date in the future makes this the newest file, ahead of whatever the agent logs today.
+        await WriteLogAsync(
+            Path.Combine(logs, "agent-20310101.log"),
+            [
+                Line("2031-01-01T10:00:00.000Z", "Critical", "an ordinary message"),
+                Line("2031-01-01T10:00:01.000Z", "Critical", leakyText, exception: "System.Exception: " + leakyText),
+            ]);
+
+        using HttpResponseMessage response = await host.GetAsync("/api/v1/logs?level=critical&limit=2");
+        JsonNode body = await ApiAssert.JsonAsync(response);
+        JsonArray entries = body["entries"]!.AsArray();
+        Assert.Equal(2, entries.Count);
+
+        JsonNode ordinary = entries[0]!;
+        Assert.Equal("an ordinary message", ordinary["message"]!.GetValue<string>());
+        Assert.Null(ordinary["exception"]?.GetValue<string>());
+
+        JsonNode leaky = entries[1]!;
+        Assert.Equal("Critical", leaky["level"]!.GetValue<string>());
+        Assert.Equal("Test", leaky["category"]!.GetValue<string>());
+        foreach (string text in new[] { leaky["message"]!.GetValue<string>(), leaky["exception"]!.GetValue<string>() })
+        {
+            Assert.DoesNotContain(bearerValue, text, StringComparison.Ordinal);
+            Assert.DoesNotContain("pbkdf2-sha256$", text, StringComparison.Ordinal);
+            Assert.DoesNotContain(pemBody, text, StringComparison.Ordinal);
+            Assert.DoesNotContain("BEGIN FAKE TEST KEY", text, StringComparison.Ordinal);
+            Assert.DoesNotContain(tokenValue, text, StringComparison.Ordinal);
+            Assert.Contains("Bearer [redacted]", text, StringComparison.Ordinal);
+            Assert.Contains("[redacted password hash]", text, StringComparison.Ordinal);
+            Assert.Contains("[redacted PEM block]", text, StringComparison.Ordinal);
+            Assert.Contains("token=\"[redacted]\"", text, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public async Task Pairing_can_be_started_read_and_cancelled_and_the_paired_clients_are_listed_and_revoked()
     {
         await using ApiTestHost host = await ApiTestHost.StartAsync();
@@ -181,10 +230,11 @@ public sealed class MetricEventLogAndLinkApiTests
     }
 
     /// <summary>A log line as <c>RollingFileLoggerProvider</c> writes it, escaped the way its writer escapes.</summary>
-    private static string Line(string timestamp, string level, string message)
+    private static string Line(string timestamp, string level, string message, string? exception = null)
     {
+        string exceptionMember = exception is null ? string.Empty : ",\"exception\":" + JsonSerializer.Serialize(exception);
         return "{\"ts\":" + JsonSerializer.Serialize(timestamp) + ",\"level\":" + JsonSerializer.Serialize(level)
-            + ",\"category\":\"Test\",\"message\":" + JsonSerializer.Serialize(message) + "}";
+            + ",\"category\":\"Test\",\"message\":" + JsonSerializer.Serialize(message) + exceptionMember + "}";
     }
 
     private static Task WriteLogAsync(string path, IEnumerable<string> lines)

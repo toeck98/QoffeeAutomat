@@ -88,7 +88,7 @@ Every route of the agent. "Session" means the policy `QoffeeAutomatManagement` (
 | `/api/v1/settings`, `/status`, `/agent/restart` | GET, PUT, POST | session | 16 KiB; validated by `DocumentValidator.ValidateSettings` | Restart needs the session and the CSRF header. |
 | `/api/v1/config/export`, `/config/import`, `/config/import/preview`, `/config/revisions/...` | GET, POST | session | import: 32 MiB request, at most 2000 entries, 2 MiB per entry (counted while reading, not only from the header), 64 MiB declared total | Entry names are only classified, never used as a path (`ConfigArchive.Classify`); everything is validated before the first write; settings are skipped unless asked for. An archive is **code** (commands, scripts): import only archives you trust. |
 | `/api/v1/diagnostics` | GET | session | none | Settings, versions and the last 5000 log lines pass through `SecretScrubber` (PEM blocks, password hashes, bearer tokens, `password=`/`token=` members, long token-like strings). |
-| `/api/v1/events`, `/logs` | GET | session | `limit` 1 to 500 / 1 to 1000 | `/logs` does not apply the scrubber, see F-07. |
+| `/api/v1/events`, `/logs` | GET | session | `limit` 1 to 500 / 1 to 1000 | `/logs` passes each entry's message and exception through `SecretScrubber` (F-07). |
 | `/api/v1/link/pairing`, `/link/clients`, `/link/clients/{id}` | GET, POST, DELETE | session | none | Returns the pairing code and the fingerprint. |
 | `/openapi/v1.json` | GET | session | none | Mapped outside the group but with `RequireAuthorization` (`OpenApiEndpoint.cs`). |
 | `/link/v1/pair` | POST | one-time code | 4 KiB; client kind from a fixed list, name 1 to 100 characters without control characters | HTTPS only; not gated. |
@@ -103,8 +103,10 @@ Other boundaries:
 
 * **QoffeeLink frames** are parsed with the generated serializers of `QoffeeAutomat.Contracts` and the schemas in `protocol/`;
   `command.run` variables go through the same `VariableBinder` as the REST API (`CommandEngine`).
-* **Host header**: the agent does not validate it (DNS rebinding). A rebound page has no session cookie for the real origin, the
-  API answers 401, and `/local/v1/emit` needs a secret that only started processes know, so this is hardening, not a hole (F-09).
+* **Host header** (DNS rebinding): `LoopbackHostGuard` answers a plain-HTTP request from a loopback caller with `400 invalid_host`
+  unless the `Host` header names `localhost`, `127.0.0.1`, `::1` or `[::1]` (F-09). HTTPS requests are not checked, so LAN and
+  mDNS names keep working; there a rebound page has no session cookie for the real origin, the API answers 401, and
+  `/local/v1/emit` needs a secret that only started processes know.
 * **Kestrel** defaults apply for header sizes and timeouts; the body limits above are set per endpoint.
 
 ## 5. Variables in every action type (D-012)
@@ -178,9 +180,9 @@ the setup token (must be denied), write to `scripts` (must be denied), and sign 
 | F-04 | low | S09.3 says a user-supplied certificate can replace the self-signed one; there is no setting, command or UI for it. | Open. Proposed issue: implement for 1.x, or correct the sentence in S09.3 in the same pull request. Not a vulnerability. |
 | F-05 | low | Lockout key is the remote address. All local users share `127.0.0.1`, so one local user can lock sign-in out for 15 minutes; a LAN device can burn the active pairing code with five wrong attempts. Availability only, no disclosure. | Accepted (it is what S09.1 specifies). |
 | F-06 | low | A process or PowerShell action may hand a value to a program that interprets it (`cmd /c`, `-Command`). The agent cannot know. | Accepted as documented. Proposed issue: editor warning when `file` is `cmd.exe`, `powershell.exe`, `pwsh.exe`, `wscript.exe`, `cscript.exe` or `mshta.exe` and an argument holds a placeholder without `pattern` or `options`. |
-| F-07 | info | `GET /api/v1/logs` returns log lines unscrubbed (the diagnostics bundle scrubs). A search of all `LoggerMessage` definitions and log calls found no message that takes a token, password, cookie or variable value, so nothing sensitive is logged today. | Open, defence in depth. Proposed issue: pass `LogTail` entries through `SecretScrubber`. |
+| F-07 | info | `GET /api/v1/logs` returns log lines unscrubbed (the diagnostics bundle scrubs). A search of all `LoggerMessage` definitions and log calls found no message that takes a token, password, cookie or variable value, so nothing sensitive is logged today. | **Fixed**: `EventAndLogEndpoints.GetLogsAsync` passes each entry's `Message` and non-null `Exception` through `SecretScrubber.Scrub`. Covered by `MetricEventLogAndLinkApiTests`. |
 | F-08 | info | Import reads every entry through a counting reader, but 2000 entries of 2 MiB can still cost a few seconds of CPU. Requires a session. | Accepted. |
-| F-09 | info | The `Host` header is not validated (DNS rebinding); no impact because of the cookie and token requirements above. | Accepted. Proposed hardening: reject unknown hosts on the loopback listener. |
+| F-09 | info | The `Host` header is not validated (DNS rebinding); no impact because of the cookie and token requirements above. | **Fixed**: `LoopbackHostGuard` (`src/QoffeeAutomat.Agent/Security/Auth/LoopbackHostGuard.cs`) rejects loopback HTTP requests whose `Host` header is not `localhost`, `127.0.0.1`, `::1`, or `[::1]` with `400 invalid_host`. HTTPS requests are untouched. Covered by `RouteProtectionTests`. |
 | F-10 | info | `/healthz` is unauthenticated on the LAN listener and reveals the version. | Accepted. |
 | U-1 | low | **Self-update trusts the GitHub release.** The checksum comes from the same release as the installer, so it detects a damaged or swapped download but not a manipulated release; for that the Authenticode signature is needed, and it is checked only while the running build is signed (an unsigned build cannot tell a good signature from none). An attacker who can publish a release of the project can therefore run code as SYSTEM on every PC that has the check on. Releases are immutable and built by a public workflow with provenance (S12, S13, D-020). The check can be switched off in the settings; `agent.update` runs only when an authorized client asks for it. | Accepted, documented in `docs/user/updates.md`. Re-check when signing is in place: then an unsigned installer must be refused even by an unsigned build. |
 | U-2 | info | The update check is the only outbound request of the agent. It tells GitHub the address of the PC and the agent version (`User-Agent: QoffeeAutomat/<version>`); no other identifier is sent. | Accepted, documented in `docs/user/updates.md` and `docs/user/security.md`; off-able. |
