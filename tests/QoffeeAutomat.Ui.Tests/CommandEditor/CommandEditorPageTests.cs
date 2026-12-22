@@ -377,6 +377,88 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public void An_existing_command_shows_the_type_and_the_default_of_its_parameters_in_the_selects()
+    {
+        _api.Commands.Add(Samples.Command(
+            "typed",
+            action: new PowerShellAction(PowerShellSources.Inline, Code: "param($Count, $On)"),
+            parameters:
+            [
+                new ParameterDefinition("Count", ParameterTypes.WholeNumber),
+                new ParameterDefinition("On", ParameterTypes.Flag, Default: JsonSerializer.SerializeToElement(true)),
+            ]));
+
+        IRenderedComponent<CommandEditorPage> cut = RenderEditor(out _, "typed");
+
+        Assert.Equal(ParameterTypes.WholeNumber, cut.Find("[data-testid=param-0-type]").GetAttribute("value"));
+        Assert.Equal(ParameterTypes.Flag, cut.Find("[data-testid=param-1-type]").GetAttribute("value"));
+        Assert.Equal("true", cut.Find("[data-testid=param-1-default]").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void The_test_panel_selects_the_default_option_of_an_enum_parameter()
+    {
+        _api.Commands.Add(Samples.Command(
+            "moded",
+            action: new PowerShellAction(PowerShellSources.Inline, Code: "param($Mode)"),
+            parameters: new ParameterDefinition("Mode", ParameterTypes.Choice, Default: JsonSerializer.SerializeToElement("b"), Options: ["a", "b", "c"])));
+
+        IRenderedComponent<CommandEditorPage> cut = RenderEditor(out _, "moded");
+
+        Assert.Equal("b", cut.Find("[data-testid=test-var-Mode]").GetAttribute("value"));
+    }
+
+    [Fact]
+    public void An_unconstrained_string_parameter_handed_to_cmd_is_warned_about_until_it_has_a_pattern()
+    {
+        IRenderedComponent<CommandEditorPage> cut = RenderEditor(out _);
+        cut.Find("[data-testid=field-action-type]").Change(ActionTypes.Process);
+        cut.Find("[data-testid=add-parameter]").Click();
+        cut.Find("[data-testid=param-0-name] input").Input("Msg");
+        cut.Find("[data-testid=field-process-file] input").Input(@"C:\Windows\System32\cmd.exe");
+        cut.Find("[data-testid=field-process-args] textarea").Input("/c\necho {{Msg}}");
+
+        Assert.Contains("Msg", cut.Find("[data-testid=process-shell-warning]").TextContent, StringComparison.Ordinal);
+
+        cut.Find("[data-testid=param-0-pattern] input").Input("^[a-z]+$");
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=process-shell-warning]")), Patience);
+    }
+
+    [Fact]
+    public void An_enum_parameter_without_options_handed_to_bash_is_warned_about_until_it_has_an_option()
+    {
+        IRenderedComponent<CommandEditorPage> cut = RenderEditor(out _);
+        cut.Find("[data-testid=field-action-type]").Change(ActionTypes.Process);
+        cut.Find("[data-testid=add-parameter]").Click();
+        cut.Find("[data-testid=param-0-name] input").Input("Mode");
+        cut.Find("[data-testid=param-0-type]").Change(ParameterTypes.Choice);
+        cut.Find("[data-testid=field-process-file] input").Input("/bin/bash");
+        cut.Find("[data-testid=field-process-args] textarea").Input("-c\n{{Mode}}");
+
+        Assert.Contains("Mode", cut.Find("[data-testid=process-shell-warning]").TextContent, StringComparison.Ordinal);
+
+        cut.Find("[data-testid=param-0-options] textarea").Input("start");
+
+        cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("[data-testid=process-shell-warning]")), Patience);
+    }
+
+    [Theory]
+    [InlineData("notepad.exe", "{{Msg}}")]
+    [InlineData("cmd.exe", "/c\necho {{qa.agent}}")]
+    public void No_shell_warning_for_a_program_that_is_no_interpreter_or_for_a_builtin_placeholder(string file, string args)
+    {
+        IRenderedComponent<CommandEditorPage> cut = RenderEditor(out _);
+        cut.Find("[data-testid=field-action-type]").Change(ActionTypes.Process);
+        cut.Find("[data-testid=add-parameter]").Click();
+        cut.Find("[data-testid=param-0-name] input").Input("Msg");
+        cut.Find("[data-testid=field-process-file] input").Input(file);
+        cut.Find("[data-testid=field-process-args] textarea").Input(args);
+
+        Assert.Empty(cut.FindAll("[data-testid=process-shell-warning]"));
+    }
+
+    [Fact]
     public void A_builtin_command_takes_the_name_of_a_suggestion()
     {
         IRenderedComponent<CommandEditorPage> cut = RenderEditor(out _);

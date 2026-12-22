@@ -310,6 +310,7 @@
   <data name="Editor.Process.Args.Help" xml:space="preserve"><value>Ein Argument pro Zeile. Einen Parameter schreiben Sie als {{Name}}; sein Wert ersetzt ihn und wird nie in mehrere Argumente zerlegt.</value></data>
   <data name="Editor.Process.Directory" xml:space="preserve"><value>Arbeitsverzeichnis</value></data>
   <data name="Editor.Process.Wait" xml:space="preserve"><value>Auf das Ende des Programms warten</value></data>
+  <data name="Editor.Process.ShellWarning" xml:space="preserve"><value>Dieses Programm interpretiert Argumente als Befehle. Schränken Sie {0} durch ein Muster oder feste Auswahlwerte ein, damit keine zusätzlichen Befehle eingeschleust werden können.</value></data>
   <data name="Editor.Builtin.Name" xml:space="preserve"><value>Eingebaute Aktion</value></data>
   <data name="Editor.Builtin.Name.Help" xml:space="preserve"><value>Der Name einer Aktion der Plattform, zum Beispiel power.shutdown.</value></data>
   <data name="Editor.Sequence.Step" xml:space="preserve"><value>Schritt {0}</value></data>
