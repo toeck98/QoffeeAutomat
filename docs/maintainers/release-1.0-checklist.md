@@ -18,7 +18,7 @@ state.
 | M0 Foundation | T001 to T011 | all `done` | nothing |
 | M1 Protocol | T101 to T104 | all `done` | nothing |
 | M2 Agent core | T201 to T217 | `done` | |
-| M2 | **T218** performance budget tests | **`todo`** | T606 depends on it. The commit `62e2f56` mentions T218, but the task is not marked `done`. Run the benchmarks and the `verify` list of T218, then set `status: done`, or `blocked` with a reason. Do not release with an unclear state. |
+| M2 | **T218** performance budget tests | `done` | Verified locally and in CI (performance budget job in ci-dotnet.yml, run 50650750296); nothing left. |
 | M3 Windows | T301 to T311 (there is no T308) | `done`, most `human_verify` | The owner's Windows check, section 4. |
 | M4 UI | T401 to T408 | all `done` | nothing |
 | M5 Integration | T501 to T508 | all `done` | nothing |
