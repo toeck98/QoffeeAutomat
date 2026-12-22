@@ -4,7 +4,16 @@
 @if (Error is not null)
 {
   <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="@Class" data-testid="error-display">
-    <div data-testid="error-message">@L.Describe(Error)</div>
+    @{
+      string message = L.Describe(Error);
+      string? detail = DetailOf(Error, message);
+    }
+    <div data-testid="error-message">@message</div>
+    @if (detail is not null)
+    {
+      @* The translation of a code is generic ("some values are not valid"); the agent's own text says what exactly failed. *@
+      <div class="qa-muted mt-1" data-testid="error-detail">@detail</div>
+    }
     @if (Error.ValidationErrors.Count > 0)
     {
       <ul class="qa-error-list">
@@ -33,4 +42,11 @@
   /// <summary>Extra CSS classes of the alert.</summary>
   [Parameter]
   public string? Class { get; set; }
+
+  /// <summary>The <c>detail</c> of the problem when the shown message does not already contain it.</summary>
+  private static string? DetailOf(ApiException error, string message)
+  {
+    string? detail = error.Problem?.Detail?.Trim();
+    return string.IsNullOrEmpty(detail) || message.Contains(detail, StringComparison.Ordinal) ? null : detail;
+  }
 }

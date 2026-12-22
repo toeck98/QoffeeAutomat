@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 
 namespace QoffeeAutomat.Platform.Windows.Sessions;
 
-/// <summary>Source-generated log messages of the session manager and the session pipe (event ids 310 to 333).</summary>
+/// <summary>Source-generated log messages of the session manager and the session pipe (event ids 310 to 337).</summary>
 internal static partial class SessionLog
 {
     [LoggerMessage(EventId = 310, Level = LogLevel.Warning, Message = "Security: rejected a connection to the session pipe: {Reason}")]
@@ -76,4 +76,16 @@ internal static partial class SessionLog
 
     [LoggerMessage(EventId = 333, Level = LogLevel.Information, Message = "Session {SessionId} changed (logon, connect or unlock); starting its session helper again without waiting for the backoff.")]
     public static partial void SessionHostWoken(ILogger logger, int sessionId);
+
+    [LoggerMessage(EventId = 334, Level = LogLevel.Information, Message = "Display configuration: asking the session helper of session {SessionId} to {Action} {Count} monitor(s) ({Enabled} enabled).")]
+    public static partial void DisplayRequested(ILogger logger, int sessionId, string action, int count, int enabled);
+
+    [LoggerMessage(EventId = 335, Level = LogLevel.Information, Message = "Display configuration: the session helper of session {SessionId} could {Action} it: {Message}")]
+    public static partial void DisplayApplied(ILogger logger, int sessionId, string action, string message);
+
+    [LoggerMessage(EventId = 336, Level = LogLevel.Warning, Message = "Display configuration: the session helper of session {SessionId} could not {Action} it ({ErrorCode}): {Message}")]
+    public static partial void DisplayRefused(ILogger logger, int sessionId, string action, string errorCode, string message);
+
+    [LoggerMessage(EventId = 337, Level = LogLevel.Warning, Message = "Display configuration: the request to {Action} failed: {Reason}")]
+    public static partial void DisplayRequestFailed(ILogger logger, string action, string reason);
 }

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using QoffeeAutomat.Contracts.Api;
 using QoffeeAutomat.Contracts.Config;
@@ -35,10 +36,10 @@ public interface IDisplayConfigService
 /// <summary>
 /// The monitor topology through the Windows CCD API (<c>QueryDisplayConfig</c>, <c>SetDisplayConfig</c>, <c>DisplayConfigGetDeviceInfo</c>
 /// and <c>DisplayConfigSetDeviceInfo</c>, PLAN.md S11, D-054, T727). A profile never stores adapter LUIDs, which change at every boot:
-/// <see cref="Apply"/> reads all paths first and maps each saved monitor to a live (adapter, target) pair by its device path, then by its
-/// EDID ids with the target id, then by its friendly name, which is what <c>DisplayConfig -UpdateAdapterIds</c> does. It asks Windows to
-/// validate the result with <c>SDC_VALIDATE</c> before it applies it with <c>SDC_SAVE_TO_DATABASE</c>, and sets DPI scale and HDR afterwards.
-/// Only the human check of T727 exercises the native calls.
+/// <see cref="Apply"/> reads all paths first and lets <see cref="DisplayConfigPlanner"/> map each saved monitor to a live (adapter, target)
+/// pair and plan the variants of the topology, best first. Each variant is checked with <c>SDC_VALIDATE</c> and the first one that Windows
+/// accepts is applied with <c>SDC_SAVE_TO_DATABASE</c>; DPI scale and HDR are set afterwards. Every rejected variant is logged with all
+/// the values that were handed to Windows and the Win32 error code. Only the human check of T727 exercises the native calls.
 /// </summary>
 public sealed class WindowsDisplayConfig : IDisplayConfigService
 {
@@ -46,6 +47,15 @@ public sealed class WindowsDisplayConfig : IDisplayConfigService
     private const int ErrorInsufficientBuffer = 122;
     private const int QueryAttempts = 5;
     private static readonly int[] DpiValues = [100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500];
+
+    private readonly ISessionHostLog _log;
+
+    /// <summary>Creates the service.</summary>
+    /// <param name="log">The diagnostics log; null logs nothing.</param>
+    public WindowsDisplayConfig(ISessionHostLog? log = null)
+    {
+        _log = log ?? NullSessionHostLog.Instance;
+    }
 
     /// <inheritdoc />
     public DisplayQueryOutcome Query()
@@ -56,7 +66,9 @@ public sealed class WindowsDisplayConfig : IDisplayConfigService
         }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or DllNotFoundException or EntryPointNotFoundException)
         {
-            return new DisplayQueryOutcome(false, [], exception.Message);
+            string reason = Describe(exception);
+            _log.Warning("Display configuration: the topology could not be read: " + reason);
+            return new DisplayQueryOutcome(false, [], reason);
         }
     }
 
@@ -71,47 +83,30 @@ public sealed class WindowsDisplayConfig : IDisplayConfigService
         }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or DllNotFoundException or EntryPointNotFoundException)
         {
-            return new DisplayApplyOutcome(false, exception.Message, ErrorCodes.Internal);
+            string reason = Describe(exception);
+            _log.Warning("Display configuration: failed: " + reason);
+            return new DisplayApplyOutcome(false, reason, ErrorCodes.Internal);
         }
     }
 
-    /// <summary>
-    /// Finds the live output of a saved monitor: by device path, then by EDID manufacturer and product with the target id, then by friendly
-    /// name. A live output is handed out only once.
-    /// </summary>
-    /// <param name="wanted">The saved monitor.</param>
-    /// <param name="targets">The live outputs.</param>
-    /// <param name="used">The outputs that were handed out already; the match is not added.</param>
-    /// <returns>The live output, or null when the monitor is not connected.</returns>
-    internal static LiveTarget? ResolveTarget(DisplayMonitorConfig wanted, IReadOnlyCollection<LiveTarget> targets, ISet<DisplayTargetKey> used)
+    private static string Describe(Exception exception)
     {
-        ArgumentNullException.ThrowIfNull(wanted);
-        ArgumentNullException.ThrowIfNull(targets);
-        ArgumentNullException.ThrowIfNull(used);
-
-        LiveTarget? match = targets.FirstOrDefault(target => !used.Contains(target.Key)
-            && string.Equals(target.DevicePath, wanted.DevicePath, StringComparison.OrdinalIgnoreCase));
-        match ??= targets.FirstOrDefault(target => !used.Contains(target.Key)
-            && target.EdidManufacturerId == wanted.EdidManufacturerId
-            && target.EdidProductCodeId == wanted.EdidProductCodeId
-            && target.Key.TargetId == wanted.TargetId);
-        match ??= targets.FirstOrDefault(target => !used.Contains(target.Key)
-            && wanted.FriendlyName.Length > 0
-            && string.Equals(target.FriendlyName, wanted.FriendlyName, StringComparison.OrdinalIgnoreCase));
-        return match;
+        return exception is Win32Exception native
+            ? DisplayConfigPlanner.DescribeWin32Error(native.NativeErrorCode, native.Message)
+            : exception.Message;
     }
 
     private static DisplayQueryOutcome QueryCore()
     {
         Topology topology = ReadTopology(DisplayConfigNative.QdcAllPaths);
-        IReadOnlyDictionary<DisplayTargetKey, LiveTarget> targets = ReadTargets(topology);
+        IReadOnlyDictionary<DisplayTargetKey, DisplayLiveTarget> targets = ReadTargets(topology);
 
         var monitors = new List<DisplayMonitorLive>();
         var cloneGroups = new Dictionary<(long Adapter, uint Source), int>();
         var activeTargets = new HashSet<DisplayTargetKey>();
         int rightEdge = 0;
 
-        foreach (LiveTarget target in targets.Values)
+        foreach (DisplayLiveTarget target in targets.Values)
         {
             int index = FindActivePath(topology, target.Key);
             if (index < 0)
@@ -166,7 +161,7 @@ public sealed class WindowsDisplayConfig : IDisplayConfigService
         }
 
         // A monitor that is off has no mode of its own: its preferred mode is offered, placed to the right of the desktop.
-        foreach (LiveTarget target in targets.Values.Where(target => !activeTargets.Contains(target.Key)))
+        foreach (DisplayLiveTarget target in targets.Values.Where(target => !activeTargets.Contains(target.Key)))
         {
             (int width, int height, double hertz) = ReadPreferredMode(target);
             monitors.Add(new DisplayMonitorLive(
@@ -198,222 +193,189 @@ public sealed class WindowsDisplayConfig : IDisplayConfigService
         return new DisplayQueryOutcome(true, ordered);
     }
 
-    private static DisplayApplyOutcome ApplyCore(IReadOnlyList<DisplayMonitorConfig> wanted, bool validateOnly)
+    private DisplayApplyOutcome ApplyCore(IReadOnlyList<DisplayMonitorConfig> wanted, bool validateOnly)
     {
+        string action = validateOnly ? "validate" : "apply";
         Topology topology = ReadTopology(DisplayConfigNative.QdcAllPaths);
-        IReadOnlyDictionary<DisplayTargetKey, LiveTarget> targets = ReadTargets(topology);
+        IReadOnlyList<DisplayPathSnapshot> snapshots = ToSnapshots(topology);
+        IReadOnlyDictionary<DisplayTargetKey, DisplayLiveTarget> targets = ReadTargets(topology);
 
-        // 1. Map the saved monitors to the live outputs; the adapter LUID of a saved monitor is never trusted.
-        var used = new HashSet<DisplayTargetKey>();
-        var resolved = new List<(DisplayMonitorConfig Config, LiveTarget Target)>();
-        foreach (DisplayMonitorConfig config in wanted.Where(monitor => monitor.Enabled))
+        // 1. Map the saved monitors to the live outputs and plan the variants (DisplayConfigPlanner).
+        DisplayConfigPlan plan = DisplayConfigPlanner.Plan(snapshots, [.. targets.Values], wanted);
+        if (plan.Problem is not null)
         {
-            LiveTarget? target = ResolveTarget(config, [.. targets.Values], used);
-            if (target is null)
-            {
-                return new DisplayApplyOutcome(false, $"The monitor '{config.FriendlyName}' is not connected.", ErrorCodes.InvalidVars);
-            }
-
-            used.Add(target.Key);
-            resolved.Add((config, target));
+            _log.Warning($"Display configuration: cannot {action}: {plan.Problem}");
+            return new DisplayApplyOutcome(false, plan.Problem, ErrorCodes.InvalidVars);
         }
 
-        if (resolved.Count == 0)
-        {
-            return new DisplayApplyOutcome(false, "At least one monitor must stay enabled.", ErrorCodes.InvalidVars);
-        }
+        _log.Info(string.Create(
+            CultureInfo.InvariantCulture,
+            $"Display configuration: {action} {plan.Monitors.Count} monitor(s) ({string.Join(", ", plan.Monitors.Select(item => "'" + item.Target.FriendlyName + "'"))}) with up to {plan.Attempts.Count} variant(s); live topology: {snapshots.Count(path => path.Active)} active path(s), {targets.Count} connected output(s)."));
 
-        // 2. Build the active paths and the modes from the paths that Windows offers.
-        (DisplayConfigPathInfo[] paths, DisplayConfigModeInfo[] modes, string? problem) = BuildConfiguration(topology, resolved);
-        if (problem is not null)
-        {
-            return new DisplayApplyOutcome(false, problem, ErrorCodes.InvalidVars);
-        }
-
-        // 3. Windows validates first, so that a configuration that it refuses cannot leave the screens dark.
+        // 2. Windows validates every variant first, so that a configuration that it refuses cannot leave the screens dark.
         uint supplied = DisplayConfigNative.SdcUseSuppliedDisplayConfig | DisplayConfigNative.SdcAllowChanges;
-        int validation = DisplayConfigNative.SetDisplayConfig((uint)paths.Length, paths, (uint)modes.Length, modes, DisplayConfigNative.SdcValidate | supplied);
-        if (validation != ErrorSuccess)
+        int lastError = ErrorSuccess;
+        bool lastFailedToApply = false;
+        for (int index = 0; index < plan.Attempts.Count; index++)
         {
-            return new DisplayApplyOutcome(false, "Windows does not accept this display configuration: " + new Win32Exception(validation).Message, ErrorCodes.InvalidVars);
-        }
-
-        if (validateOnly)
-        {
-            return new DisplayApplyOutcome(true, "The display configuration is valid.");
-        }
-
-        int applied = DisplayConfigNative.SetDisplayConfig(
-            (uint)paths.Length,
-            paths,
-            (uint)modes.Length,
-            modes,
-            DisplayConfigNative.SdcApply | DisplayConfigNative.SdcSaveToDatabase | supplied);
-        if (applied != ErrorSuccess)
-        {
-            return new DisplayApplyOutcome(false, "Windows could not apply the display configuration: " + new Win32Exception(applied).Message, ErrorCodes.Internal);
-        }
-
-        // 4. DPI scale and HDR are separate settings; they are applied to what is active now and a failure only adds a note.
-        List<string> notes = ApplyScaleAndHdr(resolved);
-        return new DisplayApplyOutcome(true, notes.Count == 0 ? "The display configuration was applied." : "The display configuration was applied; " + string.Join(' ', notes));
-    }
-
-    private static (DisplayConfigPathInfo[] Paths, DisplayConfigModeInfo[] Modes, string? Problem) BuildConfiguration(
-        Topology topology,
-        List<(DisplayMonitorConfig Config, LiveTarget Target)> resolved)
-    {
-        // Monitors of one clone group show one picture, so they share one source; every other monitor needs a source of its own.
-        List<List<(DisplayMonitorConfig Config, LiveTarget Target)>> groups =
-        [
-            .. resolved.Where(item => item.Config.CloneGroup is null).Select(item => new List<(DisplayMonitorConfig, LiveTarget)> { item }),
-            .. resolved.Where(item => item.Config.CloneGroup is not null).GroupBy(item => item.Config.CloneGroup).Select(group => group.ToList()),
-        ];
-
-        // The primary monitor sits at 0,0 of the desktop; every position is moved so that it does.
-        DisplayMonitorConfig origin = resolved[Math.Max(0, resolved.FindIndex(item => item.Config.Primary))].Config;
-
-        var usedSources = new HashSet<(long Adapter, uint Source)>();
-        var paths = new List<DisplayConfigPathInfo>();
-        var modes = new List<DisplayConfigModeInfo>();
-
-        foreach (List<(DisplayMonitorConfig Config, LiveTarget Target)> group in groups)
-        {
-            (DisplayConfigPathInfo Path, int Index)[]? chosen = ChooseSource(topology, group, usedSources);
-            if (chosen is null)
+            DisplayConfigAttempt attempt = plan.Attempts[index];
+            string variant = string.Create(CultureInfo.InvariantCulture, $"variant {index + 1}/{plan.Attempts.Count} ({attempt.Name})");
+            (DisplayConfigPathInfo[] paths, DisplayConfigModeInfo[] modes) = BuildNative(topology, attempt);
+            int validation = DisplayConfigNative.SetDisplayConfig((uint)paths.Length, paths, (uint)modes.Length, modes, DisplayConfigNative.SdcValidate | supplied);
+            if (validation != ErrorSuccess)
             {
-                return ([], [], $"The monitor '{group[0].Config.FriendlyName}' cannot be connected to a free display source.");
-            }
-
-            DisplayMonitorConfig lead = group[0].Config;
-            DisplayConfigPathInfo first = chosen[0].Path;
-            DisplayConfigSourceMode previous = FindActiveSourceMode(topology, group[0].Target.Key) ?? default;
-            var sourceMode = new DisplayConfigSourceMode
-            {
-                Width = (uint)lead.Width,
-                Height = (uint)lead.Height,
-                PixelFormat = previous.PixelFormat == 0 ? DisplayConfigNative.PixelFormat32Bpp : previous.PixelFormat,
-                Position = new PointL { X = lead.X - origin.X, Y = lead.Y - origin.Y },
-            };
-            uint sourceIndex = (uint)modes.Count;
-            modes.Add(new DisplayConfigModeInfo
-            {
-                InfoType = DisplayConfigNative.ModeInfoTypeSource,
-                Id = first.SourceInfo.Id,
-                AdapterId = first.SourceInfo.AdapterId,
-                SourceMode = sourceMode,
-            });
-            usedSources.Add((Pack(first.SourceInfo.AdapterId), first.SourceInfo.Id));
-
-            for (int member = 0; member < group.Count; member++)
-            {
-                DisplayMonitorConfig config = group[member].Config;
-                DisplayConfigPathInfo path = chosen[member].Path;
-                path.Flags |= DisplayConfigNative.PathActive;
-                path.SourceInfo.ModeInfoIdx = sourceIndex;
-                path.TargetInfo.Rotation = ToRotation(config.Rotation);
-                path.TargetInfo.RefreshRate = ToRational(config.RefreshRateHz);
-                path.TargetInfo.Scaling = path.TargetInfo.Scaling == 0 ? DisplayConfigNative.ScalingIdentity : path.TargetInfo.Scaling;
-                path.TargetInfo.ModeInfoIdx = DisplayConfigNative.ModeIndexInvalid;
-
-                // The mode that the monitor has now is kept when it already has the wanted size and refresh rate; otherwise Windows
-                // chooses the best mode for the source size and the refresh rate of the path (SDC_ALLOW_CHANGES).
-                if (TryKeepTargetMode(topology, group[member].Target.Key, config, out DisplayConfigModeInfo targetMode))
-                {
-                    path.TargetInfo.ModeInfoIdx = (uint)modes.Count;
-                    modes.Add(targetMode);
-                }
-
-                paths.Add(path);
-            }
-        }
-
-        return ([.. paths], [.. modes], null);
-    }
-
-    private static (DisplayConfigPathInfo Path, int Index)[]? ChooseSource(
-        Topology topology,
-        List<(DisplayMonitorConfig Config, LiveTarget Target)> group,
-        HashSet<(long Adapter, uint Source)> usedSources)
-    {
-        IEnumerable<int> candidates = Enumerable.Range(0, topology.Paths.Length)
-            .Where(index => KeyOf(topology.Paths[index].TargetInfo) == group[0].Target.Key)
-            .OrderByDescending(index => IsActive(topology.Paths[index]))
-            .ThenBy(index => topology.Paths[index].SourceInfo.Id);
-
-        foreach (int index in candidates)
-        {
-            DisplayConfigPathInfo lead = topology.Paths[index];
-            (long Adapter, uint Source) source = (Pack(lead.SourceInfo.AdapterId), lead.SourceInfo.Id);
-            if (usedSources.Contains(source))
-            {
+                lastError = validation;
+                lastFailedToApply = false;
+                _log.Warning($"Display configuration: Windows rejected {variant}: {DescribeError(validation)}. Values: {attempt.Describe()}");
                 continue;
             }
 
-            var chosen = new (DisplayConfigPathInfo Path, int Index)[group.Count];
-            chosen[0] = (lead, index);
-            bool complete = true;
-            for (int member = 1; member < group.Count && complete; member++)
+            if (validateOnly)
             {
-                int match = Array.FindIndex(topology.Paths, path => KeyOf(path.TargetInfo) == group[member].Target.Key
-                    && Pack(path.SourceInfo.AdapterId) == source.Adapter
-                    && path.SourceInfo.Id == source.Source);
-                if (match < 0)
-                {
-                    complete = false;
-                }
-                else
-                {
-                    chosen[member] = (topology.Paths[match], match);
-                }
+                _log.Info($"Display configuration: Windows accepts {variant}. Values: {attempt.Describe()}");
+                return new DisplayApplyOutcome(true, index == 0 ? "The display configuration is valid." : $"The display configuration is valid with {attempt.Name}.");
             }
 
-            if (complete)
+            int applied = DisplayConfigNative.SetDisplayConfig(
+                (uint)paths.Length,
+                paths,
+                (uint)modes.Length,
+                modes,
+                DisplayConfigNative.SdcApply | DisplayConfigNative.SdcSaveToDatabase | supplied);
+            if (applied != ErrorSuccess)
             {
-                return chosen;
+                lastError = applied;
+                lastFailedToApply = true;
+                _log.Warning($"Display configuration: Windows validated but could not apply {variant}: {DescribeError(applied)}. Values: {attempt.Describe()}");
+                continue;
             }
+
+            _log.Info($"Display configuration: applied {variant}. Values: {attempt.Describe()}");
+
+            // 3. DPI scale and HDR are separate settings; they are applied to what is active now and a failure only adds a note.
+            List<string> notes = ApplyScaleAndHdr(plan.Monitors);
+            if (index > 0)
+            {
+                notes.Insert(0, $"Windows accepted it only with {attempt.Name}.");
+            }
+
+            if (notes.Count > 0)
+            {
+                _log.Info("Display configuration: " + string.Join(' ', notes));
+            }
+
+            return new DisplayApplyOutcome(true, notes.Count == 0 ? "The display configuration was applied." : "The display configuration was applied; " + string.Join(' ', notes));
         }
 
-        return null;
+        string reason = DescribeError(lastError);
+        string tried = string.Create(
+            CultureInfo.InvariantCulture,
+            $"{plan.Attempts.Count} variant(s) were tried, from exact refresh rates to modes chosen by Windows; the session helper log (sessionhost.log) lists the values of each.");
+        return lastFailedToApply
+            ? new DisplayApplyOutcome(false, $"Windows could not apply the display configuration: {reason}. {tried}", ErrorCodes.Internal)
+            : new DisplayApplyOutcome(false, $"Windows does not accept this display configuration: {reason}. {tried}", ErrorCodes.InvalidVars);
     }
 
-    private static bool TryKeepTargetMode(Topology topology, DisplayTargetKey key, DisplayMonitorConfig config, out DisplayConfigModeInfo mode)
+    private static string DescribeError(int code) => DisplayConfigPlanner.DescribeWin32Error(code, new Win32Exception(code).Message);
+
+    /// <summary>The paths of the live topology without the native structs, for <see cref="DisplayConfigPlanner"/>.</summary>
+    private static List<DisplayPathSnapshot> ToSnapshots(Topology topology)
     {
-        mode = default;
-        int index = FindActivePath(topology, key);
-        if (index < 0)
+        var snapshots = new List<DisplayPathSnapshot>(topology.Paths.Length);
+        foreach (DisplayConfigPathInfo path in topology.Paths)
         {
-            return false;
+            bool active = IsActive(path);
+            DisplaySourceModeSnapshot? sourceMode = null;
+            DisplayTargetModeSnapshot? targetMode = null;
+            if (active)
+            {
+                uint sourceIndex = path.SourceInfo.ModeInfoIdx;
+                if (sourceIndex < topology.Modes.Length && topology.Modes[sourceIndex].InfoType == DisplayConfigNative.ModeInfoTypeSource)
+                {
+                    DisplayConfigSourceMode source = topology.Modes[sourceIndex].SourceMode;
+                    sourceMode = new DisplaySourceModeSnapshot((int)source.Width, (int)source.Height, source.Position.X, source.Position.Y, source.PixelFormat);
+                }
+
+                uint targetIndex = path.TargetInfo.ModeInfoIdx;
+                if (targetIndex < topology.Modes.Length && topology.Modes[targetIndex].InfoType == DisplayConfigNative.ModeInfoTypeTarget)
+                {
+                    DisplayConfigVideoSignalInfo signal = topology.Modes[targetIndex].TargetMode.TargetVideoSignalInfo;
+                    targetMode = new DisplayTargetModeSnapshot((int)signal.ActiveSize.Cx, (int)signal.ActiveSize.Cy, ToRate(signal.VSyncFreq));
+                }
+            }
+
+            snapshots.Add(new DisplayPathSnapshot(
+                new DisplaySourceKey(Pack(path.SourceInfo.AdapterId), path.SourceInfo.Id),
+                KeyOf(path.TargetInfo),
+                active,
+                ToDegrees(path.TargetInfo.Rotation),
+                path.TargetInfo.Scaling,
+                ToRate(path.TargetInfo.RefreshRate),
+                path.TargetInfo.ScanLineOrdering,
+                sourceMode,
+                targetMode));
         }
 
-        DisplayConfigPathInfo path = topology.Paths[index];
-        uint modeIndex = path.TargetInfo.ModeInfoIdx;
-        if (modeIndex >= topology.Modes.Length || topology.Modes[modeIndex].InfoType != DisplayConfigNative.ModeInfoTypeTarget)
-        {
-            return false;
-        }
-
-        DisplayConfigModeInfo existing = topology.Modes[modeIndex];
-        bool rotated = config.Rotation is 90 or 270;
-        uint activeWidth = (uint)(rotated ? config.Height : config.Width);
-        uint activeHeight = (uint)(rotated ? config.Width : config.Height);
-        DisplayConfigVideoSignalInfo signal = existing.TargetMode.TargetVideoSignalInfo;
-        if (signal.ActiveSize.Cx != activeWidth
-            || signal.ActiveSize.Cy != activeHeight
-            || Math.Abs(ToHertz(signal.VSyncFreq) - config.RefreshRateHz) >= 0.5)
-        {
-            return false;
-        }
-
-        mode = existing;
-        return true;
+        return snapshots;
     }
 
-    private static List<string> ApplyScaleAndHdr(List<(DisplayMonitorConfig Config, LiveTarget Target)> resolved)
+    /// <summary>Translates a planned variant into the native paths and modes; the paths are copies of the queried ones.</summary>
+    private static (DisplayConfigPathInfo[] Paths, DisplayConfigModeInfo[] Modes) BuildNative(Topology topology, DisplayConfigAttempt attempt)
+    {
+        var modes = new List<DisplayConfigModeInfo>(attempt.Sources.Count + attempt.Paths.Count);
+        var sourceModeIndexes = new uint[attempt.Sources.Count];
+        for (int index = 0; index < attempt.Sources.Count; index++)
+        {
+            DisplayPlannedSource source = attempt.Sources[index];
+            sourceModeIndexes[index] = (uint)modes.Count;
+            modes.Add(new DisplayConfigModeInfo
+            {
+                InfoType = DisplayConfigNative.ModeInfoTypeSource,
+                Id = source.Source.SourceId,
+                AdapterId = Unpack(source.Source.Adapter),
+                SourceMode = new DisplayConfigSourceMode
+                {
+                    Width = (uint)source.Width,
+                    Height = (uint)source.Height,
+                    PixelFormat = source.PixelFormat,
+                    Position = new PointL { X = source.X, Y = source.Y },
+                },
+            });
+        }
+
+        var paths = new DisplayConfigPathInfo[attempt.Paths.Count];
+        for (int index = 0; index < attempt.Paths.Count; index++)
+        {
+            DisplayPlannedPath planned = attempt.Paths[index];
+            DisplayConfigPathInfo path = topology.Paths[planned.PathIndex];
+            path.Flags |= DisplayConfigNative.PathActive;
+            path.SourceInfo.ModeInfoIdx = sourceModeIndexes[planned.SourceIndex];
+            path.TargetInfo.Rotation = ToRotation(planned.Rotation);
+            path.TargetInfo.Scaling = planned.Scaling;
+            path.TargetInfo.RefreshRate = new DisplayConfigRational { Numerator = planned.Refresh.Numerator, Denominator = planned.Refresh.Denominator };
+            path.TargetInfo.ScanLineOrdering = planned.ScanLineOrdering;
+            path.TargetInfo.ModeInfoIdx = DisplayConfigNative.ModeIndexInvalid;
+            if (planned.TargetModeOfPath is int kept)
+            {
+                uint modeIndex = topology.Paths[kept].TargetInfo.ModeInfoIdx;
+                if (modeIndex < topology.Modes.Length && topology.Modes[modeIndex].InfoType == DisplayConfigNative.ModeInfoTypeTarget)
+                {
+                    path.TargetInfo.ModeInfoIdx = (uint)modes.Count;
+                    modes.Add(topology.Modes[modeIndex]);
+                }
+            }
+
+            paths[index] = path;
+        }
+
+        return (paths, [.. modes]);
+    }
+
+    private static List<string> ApplyScaleAndHdr(IReadOnlyList<DisplayResolvedMonitor> resolved)
     {
         var notes = new List<string>();
         Topology active = ReadTopology(DisplayConfigNative.QdcOnlyActivePaths);
-        foreach ((DisplayMonitorConfig config, LiveTarget target) in resolved)
+        foreach ((DisplayMonitorConfig config, DisplayLiveTarget target) in resolved)
         {
             int index = FindActivePath(active, target.Key);
             if (index < 0)
@@ -422,6 +384,12 @@ public sealed class WindowsDisplayConfig : IDisplayConfigService
             }
 
             DisplayConfigPathInfo path = active.Paths[index];
+            double hertz = ToHertz(path.TargetInfo.RefreshRate);
+            if (config.RefreshRateHz > 0 && hertz > 0 && Math.Abs(hertz - config.RefreshRateHz) >= DisplayConfigPlanner.RateTolerance)
+            {
+                notes.Add(string.Create(CultureInfo.InvariantCulture, $"'{target.FriendlyName}' runs at {hertz} Hz instead of {config.RefreshRateHz} Hz."));
+            }
+
             if (config.DpiScalePercent is { } percent && !TrySetDpi(path.SourceInfo.AdapterId, path.SourceInfo.Id, percent))
             {
                 notes.Add($"The DPI scale of '{target.FriendlyName}' could not be set to {percent} %.");
@@ -470,9 +438,9 @@ public sealed class WindowsDisplayConfig : IDisplayConfigService
         throw new InvalidOperationException("The display topology kept changing while it was read.");
     }
 
-    private static Dictionary<DisplayTargetKey, LiveTarget> ReadTargets(Topology topology)
+    private static Dictionary<DisplayTargetKey, DisplayLiveTarget> ReadTargets(Topology topology)
     {
-        var targets = new Dictionary<DisplayTargetKey, LiveTarget>();
+        var targets = new Dictionary<DisplayTargetKey, DisplayLiveTarget>();
         foreach (DisplayConfigPathInfo path in topology.Paths)
         {
             DisplayTargetKey key = KeyOf(path.TargetInfo);
@@ -493,9 +461,8 @@ public sealed class WindowsDisplayConfig : IDisplayConfigService
             string friendly = string.IsNullOrWhiteSpace(name.MonitorFriendlyDeviceName) ? "Generic monitor" : name.MonitorFriendlyDeviceName;
             bool edidValid = (name.Flags & DisplayConfigNative.TargetNameEdidIdsValid) != 0;
             (bool hdrSupported, bool hdrEnabled) = ReadAdvancedColor(key, path.TargetInfo.AdapterId);
-            targets[key] = new LiveTarget(
+            targets[key] = new DisplayLiveTarget(
                 key,
-                path.TargetInfo.AdapterId,
                 name.MonitorDevicePath,
                 friendly,
                 edidValid ? name.EdidManufactureId : (ushort)0,
@@ -586,11 +553,11 @@ public sealed class WindowsDisplayConfig : IDisplayConfigService
         return DisplayConfigNative.SetDpiScale(ref request) == ErrorSuccess;
     }
 
-    private static (int Width, int Height, double Hertz) ReadPreferredMode(LiveTarget target)
+    private static (int Width, int Height, double Hertz) ReadPreferredMode(DisplayLiveTarget target)
     {
         var request = new DisplayConfigTargetPreferredMode
         {
-            Header = Header(DisplayConfigNative.TypeGetTargetPreferredMode, Marshal.SizeOf<DisplayConfigTargetPreferredMode>(), target.Adapter, target.Key.TargetId),
+            Header = Header(DisplayConfigNative.TypeGetTargetPreferredMode, Marshal.SizeOf<DisplayConfigTargetPreferredMode>(), Unpack(target.Key.Adapter), target.Key.TargetId),
         };
         if (DisplayConfigNative.GetTargetPreferredMode(ref request) != ErrorSuccess || request.Width == 0 || request.Height == 0)
         {
@@ -604,20 +571,6 @@ public sealed class WindowsDisplayConfig : IDisplayConfigService
     private static DisplayConfigDeviceInfoHeader Header(int type, int size, Luid adapter, uint id)
     {
         return new DisplayConfigDeviceInfoHeader { Type = type, Size = (uint)size, AdapterId = adapter, Id = id };
-    }
-
-    private static DisplayConfigSourceMode? FindActiveSourceMode(Topology topology, DisplayTargetKey key)
-    {
-        int index = FindActivePath(topology, key);
-        if (index < 0)
-        {
-            return null;
-        }
-
-        uint modeIndex = topology.Paths[index].SourceInfo.ModeInfoIdx;
-        return modeIndex < topology.Modes.Length && topology.Modes[modeIndex].InfoType == DisplayConfigNative.ModeInfoTypeSource
-            ? topology.Modes[modeIndex].SourceMode
-            : null;
     }
 
     private static int FindActivePath(Topology topology, DisplayTargetKey key)
@@ -638,10 +591,7 @@ public sealed class WindowsDisplayConfig : IDisplayConfigService
         return rate.Denominator == 0 ? 0 : Math.Round((double)rate.Numerator / rate.Denominator, 3, MidpointRounding.AwayFromZero);
     }
 
-    private static DisplayConfigRational ToRational(double hertz)
-    {
-        return new DisplayConfigRational { Numerator = (uint)Math.Round(hertz * 1000, MidpointRounding.AwayFromZero), Denominator = 1000 };
-    }
+    private static DisplayRefreshRate ToRate(DisplayConfigRational rate) => new(rate.Numerator, rate.Denominator);
 
     private static int ToDegrees(uint rotation)
     {
@@ -664,30 +614,6 @@ public sealed class WindowsDisplayConfig : IDisplayConfigService
             _ => DisplayConfigNative.RotationIdentity,
         };
     }
-
-    /// <summary>A connected output as the graphics driver describes it; the adapter is only valid until the next reboot.</summary>
-    /// <param name="Key">The adapter and target id.</param>
-    /// <param name="Adapter">The adapter LUID.</param>
-    /// <param name="DevicePath">The monitor device path.</param>
-    /// <param name="FriendlyName">The monitor name.</param>
-    /// <param name="EdidManufacturerId">The EDID manufacturer id.</param>
-    /// <param name="EdidProductCodeId">The EDID product code id.</param>
-    /// <param name="HdrSupported">Whether the output can show HDR.</param>
-    /// <param name="HdrEnabled">Whether HDR is on.</param>
-    internal sealed record LiveTarget(
-        DisplayTargetKey Key,
-        Luid Adapter,
-        string DevicePath,
-        string FriendlyName,
-        ushort EdidManufacturerId,
-        ushort EdidProductCodeId,
-        bool HdrSupported,
-        bool HdrEnabled);
-
-    /// <summary>The identity of an output while the PC runs: the packed adapter LUID and the target id.</summary>
-    /// <param name="Adapter">The packed adapter LUID.</param>
-    /// <param name="TargetId">The target id.</param>
-    internal readonly record struct DisplayTargetKey(long Adapter, uint TargetId);
 
     private sealed record Topology(DisplayConfigPathInfo[] Paths, DisplayConfigModeInfo[] Modes);
 }

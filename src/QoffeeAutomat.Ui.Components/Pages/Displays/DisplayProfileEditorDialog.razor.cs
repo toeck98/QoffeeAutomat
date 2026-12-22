@@ -77,22 +77,42 @@ public partial class DisplayProfileEditorDialog
         if (!enabled)
         {
             monitor.Primary = false;
+            return;
         }
-        else if (!_monitors.Any(m => m.Enabled && m.Primary))
+
+        // A monitor that is switched on must not cover another one, or Windows refuses the whole topology: it moves to the right edge.
+        if (_monitors.Any(other => !ReferenceEquals(other, monitor) && other.Enabled && Overlaps(other, monitor)))
+        {
+            monitor.X = _monitors.Where(other => !ReferenceEquals(other, monitor) && other.Enabled).Max(other => other.X + other.FootprintWidth);
+            monitor.Y = 0;
+        }
+
+        if (!_monitors.Any(m => m.Enabled && m.Primary))
         {
             SetPrimary(monitor);
         }
     }
 
+    /// <summary>
+    /// Makes a monitor the primary one. Windows puts the primary monitor at 0,0, so the whole layout is moved by its position: the monitors
+    /// keep their places relative to each other instead of the new primary one landing on top of the old one.
+    /// </summary>
     private void SetPrimary(MonitorDraft target)
     {
+        int dx = target.X;
+        int dy = target.Y;
         foreach (MonitorDraft monitor in _monitors)
         {
             monitor.Primary = ReferenceEquals(monitor, target);
+            monitor.X -= dx;
+            monitor.Y -= dy;
         }
+    }
 
-        target.X = 0;
-        target.Y = 0;
+    private static bool Overlaps(MonitorDraft a, MonitorDraft b)
+    {
+        return a.X < b.X + b.FootprintWidth && b.X < a.X + a.FootprintWidth
+            && a.Y < b.Y + b.FootprintHeight && b.Y < a.Y + a.FootprintHeight;
     }
 
     private IReadOnlyList<DisplayMonitorConfig> BuildMonitors()
@@ -188,6 +208,10 @@ public partial class DisplayProfileEditorDialog
         public string HdrChoice { get; set; } = HdrUnchanged;
 
         public int? CloneGroup { get; set; }
+
+        public int FootprintWidth => DisplayFootprint.Of(Width, Height, Rotation).Width;
+
+        public int FootprintHeight => DisplayFootprint.Of(Width, Height, Rotation).Height;
 
         public static MonitorDraft From(DisplayMonitorConfig config)
         {

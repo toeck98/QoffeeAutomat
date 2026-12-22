@@ -58,11 +58,12 @@
     <MudText Typo="Typo.subtitle1" Class="mb-2">@L["Displays.Monitors.Title"]</MudText>
     @for (int index = 0; index < _monitors.Count; index++)
     {
+      int position = index;
       MonitorDraft monitor = _monitors[index];
       <MudPaper @key="monitor.DevicePath"
                 Class="pa-3 mb-2"
                 Outlined="true"
-                data-testid="@($"monitor-editor-{index}")">
+                data-testid="@($"monitor-editor-{position}")">
         <div class="qa-card-header">
           <div>
             <strong>@monitor.FriendlyName</strong>
@@ -75,13 +76,13 @@
                        Color="Color.Primary"
                        Disabled="@_saving"
                        Label="@L["Displays.Monitor.Enabled"]"
-                       data-testid="@($"monitor-enabled-{index}")" />
+                       data-testid="@($"monitor-enabled-{position}")" />
             <MudButton Size="Size.Small"
                        Variant="@(monitor.Primary ? Variant.Filled : Variant.Outlined)"
                        Color="Color.Primary"
                        Disabled="@(_saving || !monitor.Enabled || monitor.Primary)"
                        OnClick="@(() => SetPrimary(monitor))"
-                       data-testid="@($"monitor-primary-{index}")">
+                       data-testid="@($"monitor-primary-{position}")">
               @(monitor.Primary ? L["Displays.Monitor.Primary"] : L["Displays.Monitor.MakePrimary"])
             </MudButton>
           </div>
@@ -91,16 +92,16 @@
         {
           <MudGrid Spacing="2" Class="mt-1">
             <MudItem xs="6" sm="3">
-              <MudNumericField T="int" @bind-Value="monitor.Width" Label="@L["Displays.Monitor.Width"]" Min="320" Max="15360" Disabled="@_saving" data-testid="@($"monitor-width-{index}")" />
+              <MudNumericField T="int" @bind-Value="monitor.Width" Label="@L["Displays.Monitor.Width"]" Min="320" Max="15360" Disabled="@_saving" data-testid="@($"monitor-width-{position}")" />
             </MudItem>
             <MudItem xs="6" sm="3">
-              <MudNumericField T="int" @bind-Value="monitor.Height" Label="@L["Displays.Monitor.Height"]" Min="240" Max="8640" Disabled="@_saving" data-testid="@($"monitor-height-{index}")" />
+              <MudNumericField T="int" @bind-Value="monitor.Height" Label="@L["Displays.Monitor.Height"]" Min="240" Max="8640" Disabled="@_saving" data-testid="@($"monitor-height-{position}")" />
             </MudItem>
             <MudItem xs="6" sm="3">
-              <MudNumericField T="double" @bind-Value="monitor.RefreshRateHz" Label="@L["Displays.Monitor.RefreshHz"]" Min="1" Max="1000" Disabled="@_saving" data-testid="@($"monitor-hz-{index}")" />
+              <MudNumericField T="double" @bind-Value="monitor.RefreshRateHz" Label="@L["Displays.Monitor.RefreshHz"]" Min="1" Max="1000" Disabled="@_saving" data-testid="@($"monitor-hz-{position}")" />
             </MudItem>
             <MudItem xs="6" sm="3">
-              <MudSelect T="int" @bind-Value="monitor.Rotation" Label="@L["Displays.Monitor.Rotation"]" Disabled="@_saving" data-testid="@($"monitor-rotation-{index}")">
+              <MudSelect T="int" @bind-Value="monitor.Rotation" Label="@L["Displays.Monitor.Rotation"]" Disabled="@_saving" data-testid="@($"monitor-rotation-{position}")">
                 <MudSelectItem T="int" Value="0">0°</MudSelectItem>
                 <MudSelectItem T="int" Value="90">90°</MudSelectItem>
                 <MudSelectItem T="int" Value="180">180°</MudSelectItem>
@@ -108,13 +109,13 @@
               </MudSelect>
             </MudItem>
             <MudItem xs="6" sm="3">
-              <MudNumericField T="int" @bind-Value="monitor.X" Label="X" Disabled="@(_saving || monitor.Primary)" data-testid="@($"monitor-x-{index}")" />
+              <MudNumericField T="int" @bind-Value="monitor.X" Label="X" Disabled="@(_saving || monitor.Primary)" data-testid="@($"monitor-x-{position}")" />
             </MudItem>
             <MudItem xs="6" sm="3">
-              <MudNumericField T="int" @bind-Value="monitor.Y" Label="Y" Disabled="@(_saving || monitor.Primary)" data-testid="@($"monitor-y-{index}")" />
+              <MudNumericField T="int" @bind-Value="monitor.Y" Label="Y" Disabled="@(_saving || monitor.Primary)" data-testid="@($"monitor-y-{position}")" />
             </MudItem>
             <MudItem xs="6" sm="3">
-              <MudSelect T="int?" @bind-Value="monitor.DpiScalePercent" Label="@L["Displays.Monitor.Dpi"]" Disabled="@_saving" data-testid="@($"monitor-dpi-{index}")">
+              <MudSelect T="int?" @bind-Value="monitor.DpiScalePercent" Label="@L["Displays.Monitor.Dpi"]" Disabled="@_saving" data-testid="@($"monitor-dpi-{position}")">
                 <MudSelectItem T="int?" Value="@((int?)null)">@L["Displays.Monitor.Unchanged"]</MudSelectItem>
                 @foreach (int scale in DpiOptions)
                 {
@@ -123,7 +124,7 @@
               </MudSelect>
             </MudItem>
             <MudItem xs="6" sm="3">
-              <MudSelect T="string" @bind-Value="monitor.HdrChoice" Label="@L["Displays.Monitor.Hdr"]" Disabled="@_saving" data-testid="@($"monitor-hdr-{index}")">
+              <MudSelect T="string" @bind-Value="monitor.HdrChoice" Label="@L["Displays.Monitor.Hdr"]" Disabled="@_saving" data-testid="@($"monitor-hdr-{position}")">
                 <MudSelectItem T="string" Value="@HdrUnchanged">@L["Displays.Monitor.Unchanged"]</MudSelectItem>
                 <MudSelectItem T="string" Value="@HdrOn">@L["Common.On"]</MudSelectItem>
                 <MudSelectItem T="string" Value="@HdrOff">@L["Common.Off"]</MudSelectItem>

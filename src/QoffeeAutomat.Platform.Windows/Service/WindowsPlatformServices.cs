@@ -280,7 +280,9 @@ public static class WindowsPlatformServices
 
         // Display profiles (D-054, T727): the CCD API runs in the SessionHost of the logged-in user, the service asks it over the pipe.
         services.RemoveAll<IDisplayConfigProvider>();
-        services.AddSingleton<IDisplayConfigProvider>(provider => new WindowsDisplayConfigProvider(provider.GetRequiredService<WindowsSessionBridge>()));
+        services.AddSingleton<IDisplayConfigProvider>(provider => new WindowsDisplayConfigProvider(
+            provider.GetRequiredService<WindowsSessionBridge>(),
+            logger: provider.GetRequiredService<ILoggerFactory>().CreateLogger(SessionsLogCategory)));
 
         // Commands with runAs: user_elevated (T311, D-036).
         services.TryAddSingleton<IElevatedNativeApi, WindowsElevatedNativeApi>();
