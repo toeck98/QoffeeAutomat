@@ -45,6 +45,7 @@
         <g class="qa-display-box"
            data-testid="@($"preview-monitor-{box.Monitor.TargetId}")"
            data-primary="@(box.Monitor.Primary ? "true" : "false")"
+           data-orientation="@(box.Height > box.Width ? "portrait" : "landscape")"
            @onclick="@(() => SelectAsync(box.Monitor))">
           <rect x="@xStr" y="@yStr" width="@wStr" height="@hStr" rx="6" class="@rectClass" />
           <text x="@cxStr" y="@cy1Str" text-anchor="middle" class="qa-display-title">@title</text>
@@ -102,8 +103,16 @@
         ? string.Create(CultureInfo.InvariantCulture, $" · {monitor.DpiScalePercent}%")
         : string.Empty;
     string hdr = monitor.HdrEnabled == true ? " · HDR" : string.Empty;
-    return string.Create(CultureInfo.InvariantCulture, $"{monitor.Width}×{monitor.Height}{hz}{dpi}{hdr}");
+    string rotation = monitor.Rotation != 0
+        ? string.Create(CultureInfo.InvariantCulture, $" · {monitor.Rotation}°")
+        : string.Empty;
+    return string.Create(CultureInfo.InvariantCulture, $"{monitor.Width}×{monitor.Height}{hz}{dpi}{hdr}{rotation}");
   }
+
+  // A rotated monitor is drawn upright, whichever orientation Windows reported its mode in (DisplayFootprint).
+  private static double FootprintWidth(DisplayMonitorConfig monitor) => Math.Max(DisplayFootprint.Of(monitor.Width, monitor.Height, monitor.Rotation).Width, 480);
+
+  private static double FootprintHeight(DisplayMonitorConfig monitor) => Math.Max(DisplayFootprint.Of(monitor.Width, monitor.Height, monitor.Rotation).Height, 480);
 
   private static RectLayout ComputeLayout(IReadOnlyList<DisplayMonitorConfig> active)
   {
@@ -113,8 +122,8 @@
 
     double minX = active.Min(m => (double)m.X);
     double minY = active.Min(m => (double)m.Y);
-    double maxX = active.Max(m => (double)m.X + Math.Max(m.Width, 640));
-    double maxY = active.Max(m => (double)m.Y + Math.Max(m.Height, 480));
+    double maxX = active.Max(m => m.X + FootprintWidth(m));
+    double maxY = active.Max(m => m.Y + FootprintHeight(m));
 
     double spanW = Math.Max(1.0, maxX - minX);
     double spanH = Math.Max(1.0, maxY - minY);
@@ -128,8 +137,8 @@
     var boxes = new List<MonitorBox>(active.Count);
     foreach (DisplayMonitorConfig monitor in active)
     {
-      double w = Math.Max(48.0, Math.Max(monitor.Width, 640) * scale - 4.0);
-      double h = Math.Max(36.0, Math.Max(monitor.Height, 480) * scale - 4.0);
+      double w = Math.Max(36.0, FootprintWidth(monitor) * scale - 4.0);
+      double h = Math.Max(36.0, FootprintHeight(monitor) * scale - 4.0);
       double x = offsetX + ((monitor.X - minX) * scale) + 2.0;
       double y = offsetY + ((monitor.Y - minY) * scale) + 2.0;
       boxes.Add(new MonitorBox(monitor, x, y, w, h));

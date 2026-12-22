@@ -345,6 +345,9 @@ internal sealed class FakeAgentApi : IAgentApi
 
     public ApiException? DisplayFailure { get; set; }
 
+    /// <summary>Fails only applying a display profile; the page still loads.</summary>
+    public ApiException? DisplayApplyFailure { get; set; }
+
     public Task<DisplayTopologySnapshot> GetCurrentDisplaysAsync(CancellationToken cancellationToken = default)
     {
         if (DisplayFailure is not null)
@@ -397,9 +400,9 @@ internal sealed class FakeAgentApi : IAgentApi
 
     public Task<DisplayApplyResult> ApplyDisplayProfileAsync(string id, int? confirmSeconds = null, CancellationToken cancellationToken = default)
     {
-        if (DisplayFailure is not null)
+        if ((DisplayFailure ?? DisplayApplyFailure) is { } failure)
         {
-            return Task.FromException<DisplayApplyResult>(DisplayFailure);
+            return Task.FromException<DisplayApplyResult>(failure);
         }
 
         AppliedDisplayProfiles.Add((id, confirmSeconds));

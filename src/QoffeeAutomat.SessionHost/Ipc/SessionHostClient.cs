@@ -530,25 +530,18 @@ public sealed class SessionHostClient
         }
 
         // The display topology (T727, D-054): the agent asks, the answer carries the id of the request. A request is answered even when
-        // the native call fails, so the agent never waits for the full timeout.
+        // the native call fails or throws, so the agent never waits for the full timeout and the connection survives the failure.
         async Task AnswerDisplayRequestAsync(SessionMessage request)
         {
+            SessionMessage? answer = AnswerDisplayRequest(request);
+            if (answer is null)
+            {
+                return;
+            }
+
             try
             {
-                switch (request)
-                {
-                    case SessionQueryDisplaysRequestMessage query:
-                        DisplayQueryOutcome read = _displays?.Query() ?? new DisplayQueryOutcome(false, [], "This session helper cannot read the display configuration.");
-                        await SendAsync(new SessionQueryDisplaysResponseMessage(query.RequestId, read.Supported, read.Monitors, read.Error)).ConfigureAwait(false);
-                        break;
-                    case SessionApplyDisplayConfigRequestMessage apply:
-                        DisplayApplyOutcome applied = _displays?.Apply(apply.Monitors, apply.ValidateOnly)
-                            ?? new DisplayApplyOutcome(false, "This session helper cannot change the display configuration.", QoffeeAutomat.Contracts.Link.ErrorCodes.BadRequest);
-                        await SendAsync(new SessionApplyDisplayConfigResponseMessage(apply.RequestId, applied.Success, applied.Message, applied.ErrorCode)).ConfigureAwait(false);
-                        break;
-                    default:
-                        break;
-                }
+                await SendAsync(answer).ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException or OperationCanceledException or SessionProtocolException)
             {
@@ -713,6 +706,58 @@ public sealed class SessionHostClient
         catch (ObjectDisposedException)
         {
             // The run ended already.
+        }
+    }
+
+    /// <summary>
+    /// Builds the answer to a display request. Whatever the display service throws becomes a failed answer and a line in the log, so the
+    /// agent gets the reason at once instead of a timeout, and the task of the request never faults the connection.
+    /// </summary>
+    private SessionMessage? AnswerDisplayRequest(SessionMessage request)
+    {
+        try
+        {
+            switch (request)
+            {
+                case SessionQueryDisplaysRequestMessage query:
+                    DisplayQueryOutcome read = _displays?.Query() ?? new DisplayQueryOutcome(false, [], "This session helper cannot read the display configuration.");
+                    if (!read.Supported)
+                    {
+                        _log.Warning("The display configuration could not be read: " + (read.Error ?? "unsupported"));
+                    }
+
+                    return new SessionQueryDisplaysResponseMessage(query.RequestId, read.Supported, read.Monitors, read.Error);
+                case SessionApplyDisplayConfigRequestMessage apply:
+                    DisplayApplyOutcome applied = _displays?.Apply(apply.Monitors, apply.ValidateOnly)
+                        ?? new DisplayApplyOutcome(false, "This session helper cannot change the display configuration.", QoffeeAutomat.Contracts.Link.ErrorCodes.BadRequest);
+                    if (applied.Success)
+                    {
+                        _log.Info("Display request answered: " + applied.Message);
+                    }
+                    else
+                    {
+                        _log.Warning($"Display request failed ({applied.ErrorCode ?? "no code"}): {applied.Message}");
+                    }
+
+                    return new SessionApplyDisplayConfigResponseMessage(apply.RequestId, applied.Success, applied.Message, applied.ErrorCode);
+                default:
+                    return null;
+            }
+        }
+#pragma warning disable CA1031 // Any failure of the native display code must still be answered; it is logged and reported to the agent.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            string reason = $"{exception.GetType().Name}: {exception.Message}";
+            _log.Warning("The display request failed with an exception: " + reason);
+            return request switch
+            {
+                SessionQueryDisplaysRequestMessage query => new SessionQueryDisplaysResponseMessage(
+                    query.RequestId, false, [], "The session helper failed to read the display configuration: " + reason),
+                SessionApplyDisplayConfigRequestMessage apply => new SessionApplyDisplayConfigResponseMessage(
+                    apply.RequestId, false, "The session helper failed to change the display configuration: " + reason, QoffeeAutomat.Contracts.Link.ErrorCodes.Internal),
+                _ => null,
+            };
         }
     }
 }
