@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.2](https://github.com/toeck98/QoffeeAutomat/compare/v0.6.1...v0.6.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **agent:** scrub logs API, harden loopback Host header, add shell warning and fix SelectBox bindings ([#189](https://github.com/toeck98/QoffeeAutomat/issues/189)) ([5296c8b](https://github.com/toeck98/QoffeeAutomat/commit/5296c8b25b5094129ac14920c038cbdb66147985))
+
 ## [0.6.1](https://github.com/toeck98/QoffeeAutomat/compare/v0.6.0...v0.6.1) (2026-12-20)
 
 
