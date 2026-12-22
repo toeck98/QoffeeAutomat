@@ -347,7 +347,10 @@ public sealed class DisplayProfileTests : IDisposable
         await SaveAsync(DeskProfile("off", enabled: false));
 
         LinkManifest manifest = await WaitForManifestAsync(m =>
-            m.Commands.Any(command => command.Id == DisplayNames.CommandId) && m.Metrics.Any(metric => metric.Id == DisplayNames.MetricId));
+            m.Commands.Any(command => command.Id == DisplayNames.CommandId
+                && command.Vars is [var v] && v.Options is not null && v.Options.Contains("tv", StringComparer.Ordinal))
+            && m.Metrics.Any(metric => metric.Id == DisplayNames.MetricId
+                && metric.Options is not null && metric.Options.Contains("tv", StringComparer.Ordinal)));
 
         CommandDescriptor command = Assert.Single(manifest.Commands, c => c.Id == DisplayNames.CommandId);
         Assert.NotNull(command.Control);
