@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.3](https://github.com/toeck98/QoffeeAutomat/compare/v0.6.2...v0.6.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **windows:** fix service stop deadlock and self-update installer teardown ([#191](https://github.com/toeck98/QoffeeAutomat/issues/191)) ([205f06b](https://github.com/toeck98/QoffeeAutomat/commit/205f06b48712bc5c4a0ad52653a9902f8361166f))
+
 ## [0.6.2](https://github.com/toeck98/QoffeeAutomat/compare/v0.6.1...v0.6.2) (2026-12-22)
 
 
