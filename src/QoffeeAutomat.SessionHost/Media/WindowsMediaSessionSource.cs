@@ -63,6 +63,7 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource, IDisposable
         try
         {
             GlobalSystemMediaTransportControlsSessionPlaybackInfo playback = session.GetPlaybackInfo();
+            GlobalSystemMediaTransportControlsSessionPlaybackControls? controls = playback.Controls;
             GlobalSystemMediaTransportControlsSessionTimelineProperties timeline = session.GetTimelineProperties();
 
             double? duration = null;
@@ -85,7 +86,9 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource, IDisposable
                 duration,
                 position,
                 updated,
-                playback.PlaybackRate ?? 1.0);
+                playback.PlaybackRate ?? 1.0,
+                controls?.IsNextEnabled,
+                controls?.IsPreviousEnabled);
         }
         catch (Exception)
         {
@@ -113,18 +116,22 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource, IDisposable
             }
         }
 
-        GlobalSystemMediaTransportControlsSession? session;
+        GlobalSystemMediaTransportControlsSessionManager? manager;
         lock (_gate)
         {
-            session = _session;
+            manager = _manager;
         }
 
+        // The session is asked for afresh: the one that the events left behind may be stale (a tab that closed, a player that took
+        // over without an event).
+        GlobalSystemMediaTransportControlsSession? session = manager is null ? null : FreshSession(manager);
         if (session is null)
         {
             return MediaCommandResult.NoSession;
         }
 
-#pragma warning disable CA1031 // A session that refuses or closes gives the media keys their turn.
+        string target = Describe(session);
+#pragma warning disable CA1031 // A session that closes while it is asked could not take the request; the media keys get their turn.
         try
         {
             bool accepted = action switch
@@ -137,12 +144,13 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource, IDisposable
                 MediaControlSpec.Stop => await session.TryStopAsync().AsTask(cancellationToken).ConfigureAwait(false),
                 _ => false,
             };
+            _log.Info("The media request " + action + " to " + target + " was " + (accepted ? "accepted." : "refused."));
             return accepted ? MediaCommandResult.Accepted : MediaCommandResult.Refused;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            _log.Warning("The media session did not take the request " + action + ": " + exception.Message);
-            return MediaCommandResult.Refused;
+            _log.Warning("The media request " + action + " could not be delivered to " + target + " (" + exception.GetType().Name + ": " + exception.Message + ").");
+            return MediaCommandResult.Failed;
         }
 #pragma warning restore CA1031
     }
@@ -198,6 +206,83 @@ public sealed class WindowsMediaSessionSource : IMediaSessionSource, IDisposable
     }
 
     private static string? NullIfEmpty(string? text) => string.IsNullOrWhiteSpace(text) ? null : text;
+
+    private static string YesNo(bool value) => value ? "yes" : "no";
+
+    private static bool IsPlaying(GlobalSystemMediaTransportControlsSession session)
+    {
+#pragma warning disable CA1031 // A session that closed while it is looked at does not play.
+        try
+        {
+            return session.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+#pragma warning restore CA1031
+    }
+
+    /// <summary>The session for the log: its application user model id and what it offers right now (<c>PlaybackInfo.Controls</c>).</summary>
+    private static string Describe(GlobalSystemMediaTransportControlsSession session)
+    {
+#pragma warning disable CA1031 // The description is only for the log; a session that closed is described as such.
+        try
+        {
+            string app = NullIfEmpty(session.SourceAppUserModelId) ?? "a program without an application id";
+            GlobalSystemMediaTransportControlsSessionPlaybackControls? controls = session.GetPlaybackInfo().Controls;
+            if (controls is null)
+            {
+                return app;
+            }
+
+            return app + " (next " + YesNo(controls.IsNextEnabled) + ", previous " + YesNo(controls.IsPreviousEnabled)
+                + ", play " + YesNo(controls.IsPlayEnabled) + ", pause " + YesNo(controls.IsPauseEnabled) + ")";
+        }
+        catch (Exception exception)
+        {
+            return "a session that could not be read (" + exception.GetType().Name + ")";
+        }
+#pragma warning restore CA1031
+    }
+
+    /// <summary>
+    /// The session for a request: the current one of Windows, otherwise one that plays, otherwise the first one; the session that the
+    /// events reported when Windows cannot be asked.
+    /// </summary>
+    private GlobalSystemMediaTransportControlsSession? FreshSession(GlobalSystemMediaTransportControlsSessionManager manager)
+    {
+#pragma warning disable CA1031 // A manager that cannot be asked leaves the session that the events reported.
+        try
+        {
+            GlobalSystemMediaTransportControlsSession? current = manager.GetCurrentSession();
+            if (current is not null)
+            {
+                return current;
+            }
+
+            GlobalSystemMediaTransportControlsSession? first = null;
+            foreach (GlobalSystemMediaTransportControlsSession candidate in manager.GetSessions())
+            {
+                first ??= candidate;
+                if (IsPlaying(candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            return first;
+        }
+        catch (Exception exception)
+        {
+            _log.Warning("The media sessions could not be listed (" + exception.GetType().Name + ": " + exception.Message + "); the last known session is used.");
+            lock (_gate)
+            {
+                return _session;
+            }
+        }
+#pragma warning restore CA1031
+    }
 
     /// <summary>Starts the manager once; returns the task of the start, or null when the source is disposed.</summary>
     private Task? EnsureStarted()

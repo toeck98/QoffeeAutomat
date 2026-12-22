@@ -30,6 +30,7 @@ public sealed class ActionCatalogTests
         WindowsActionNames.DisplayOff,
         WindowsActionNames.SetVolume,
         WindowsActionNames.SetMute,
+        WindowsActionNames.ToggleMute,
         WindowsActionNames.MediaKey,
         WindowsActionNames.AppLaunch,
         WindowsActionNames.UrlOpen,
@@ -109,6 +110,22 @@ public sealed class ActionCatalogTests
         ParameterDefinition name = Single(WindowsActionNames.ProcessKill);
         Assert.Equal(ParameterTypes.Text, name.Type);
         Assert.True(name.Required);
+    }
+
+    [Fact]
+    public void Toggle_mute_has_no_parameters_and_set_mute_keeps_muting_by_default()
+    {
+        BuiltinActionDescriptor toggle = WindowsActionCatalog.Find(WindowsActionNames.ToggleMute)!;
+        Assert.Equal(ToggleMuteSpec.ActionName, WindowsActionNames.ToggleMute);
+        Assert.Equal(ToggleMuteSpec.ActionName, UserBuiltinActions.ToggleMute);
+        Assert.Equal(RunAsValues.User, toggle.RunAs);
+        Assert.Empty(toggle.Parameters);
+
+        ParameterDefinition muted = Single(WindowsActionNames.SetMute);
+        Assert.Equal(WindowsActionParameters.Muted, muted.Name);
+        Assert.Equal(ParameterTypes.Flag, muted.Type);
+        Assert.False(muted.Required);
+        Assert.True(muted.Default!.Value.GetBoolean());
     }
 
     [Fact]

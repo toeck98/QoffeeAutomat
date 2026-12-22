@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "set_volume",
   "name": "Set volume",
-  "description": "Sets the master volume of the default playback device. In Home Assistant it is a number entity.",
+  "description": "Sets the master volume of the default playback device. In Home Assistant it is a number entity that follows the real volume (audio.volume).",
   "icon": "mdi:volume-high",
   "enabled": true,
   "exposeToHa": true,
@@ -21,7 +21,7 @@
       "description": "The master volume in percent."
     }
   ],
-  "haControl": { "type": "number", "parameter": "Level", "stateMetric": null },
+  "haControl": { "type": "number", "parameter": "Level", "stateMetric": "audio.volume" },
   "timeoutSeconds": 15,
   "concurrency": "restart",
   "cooldownSeconds": 0,

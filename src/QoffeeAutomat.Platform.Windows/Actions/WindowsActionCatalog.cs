@@ -40,6 +40,9 @@ public static class WindowsActionNames
     /// <summary>Mutes or unmutes the master volume.</summary>
     public const string SetMute = "audio.set_mute";
 
+    /// <summary>Inverts the mute state of the master volume (D-055); the same name as <see cref="ToggleMuteSpec.ActionName"/>.</summary>
+    public const string ToggleMute = "audio.toggle_mute";
+
     /// <summary>Presses a media key.</summary>
     public const string MediaKey = "media.key";
 
@@ -231,6 +234,12 @@ public static class WindowsActionCatalog
                     Description: "True mutes, false unmutes."),
             ],
             "Mutes or unmutes the default playback device."),
+        new(
+            WindowsActionNames.ToggleMute,
+            ToggleMuteSpec.ActionTitle,
+            RunAsValues.User,
+            ToggleMuteSpec.Parameters,
+            ToggleMuteSpec.ActionDescription),
         new(
             WindowsActionNames.MediaKey,
             "Media key",

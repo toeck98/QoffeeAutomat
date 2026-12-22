@@ -417,6 +417,10 @@ public sealed class LinuxUserActions : IBuiltinActionProvider
 
     private static readonly string[] XsetDisplayOffArguments = ["dpms", "force", "off"];
 
+    private static readonly string[] WpctlToggleMuteArguments = ["set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"];
+
+    private static readonly string[] PactlToggleMuteArguments = ["set-sink-mute", "@DEFAULT_SINK@", "toggle"];
+
     private readonly ICommandRunner _runner;
     private readonly IProgramLauncher _launcher;
     private readonly IUserProcesses _processes;
@@ -463,6 +467,7 @@ public sealed class LinuxUserActions : IBuiltinActionProvider
             LinuxActionNames.DisplayOff => await DisplayOffAsync(cancellationToken).ConfigureAwait(false),
             LinuxActionNames.SetVolume => await SetVolumeAsync(variables, cancellationToken).ConfigureAwait(false),
             LinuxActionNames.SetMute => await SetMuteAsync(variables, cancellationToken).ConfigureAwait(false),
+            LinuxActionNames.ToggleMute => await ToggleMuteAsync(cancellationToken).ConfigureAwait(false),
             LinuxActionNames.MediaKey => await MediaKeyAsync(variables, cancellationToken).ConfigureAwait(false),
             LinuxActionNames.MediaControl => await MediaControlAsync(variables, cancellationToken).ConfigureAwait(false),
             LinuxActionNames.AppLaunch => AppLaunch(variables),
@@ -558,6 +563,17 @@ public sealed class LinuxUserActions : IBuiltinActionProvider
             ["set-sink-mute", "@DEFAULT_SINK@", flag],
             "Muting",
             muted ? "The sound is muted." : "The sound is on.",
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary><c>audio.toggle_mute</c> (D-055): both tools know <c>toggle</c>, so the audio server inverts the state in one step.</summary>
+    private async ValueTask<ExecutionResult> ToggleMuteAsync(CancellationToken cancellationToken)
+    {
+        return await AudioAsync(
+            WpctlToggleMuteArguments,
+            PactlToggleMuteArguments,
+            "Toggling mute",
+            "The mute state was toggled.",
             cancellationToken).ConfigureAwait(false);
     }
 

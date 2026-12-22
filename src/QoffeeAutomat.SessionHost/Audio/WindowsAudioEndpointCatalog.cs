@@ -31,6 +31,38 @@ public sealed class WindowsAudioEndpointCatalog : IAudioEndpointCatalog
     /// <inheritdoc />
     public IReadOnlyList<AudioEndpoint> GetActiveEndpoints(AudioFlow flow)
     {
+        lock (Gate)
+        {
+            return ReadActiveEndpoints(flow);
+        }
+    }
+
+    /// <inheritdoc />
+    public string? GetDefaultEndpointId(AudioFlow flow)
+    {
+        lock (Gate)
+        {
+            return ReadDefaultEndpointId(flow);
+        }
+    }
+
+    /// <inheritdoc />
+    public IDisposable Subscribe(Action changed)
+    {
+        ArgumentNullException.ThrowIfNull(changed);
+
+        try
+        {
+            return new Subscription(changed, _log);
+        }
+        catch (Exception exception) when (exception is COMException or InvalidCastException)
+        {
+            throw new AudioDeviceException("The audio service did not accept the registration for device notifications: " + exception.Message, exception);
+        }
+    }
+
+    private List<AudioEndpoint> ReadActiveEndpoints(AudioFlow flow)
+    {
         IMMDeviceEnumerator? enumerator = null;
         IMMDeviceCollection? collection = null;
         var endpoints = new List<AudioEndpoint>();
@@ -78,8 +110,7 @@ public sealed class WindowsAudioEndpointCatalog : IAudioEndpointCatalog
 #pragma warning restore CA1031
     }
 
-    /// <inheritdoc />
-    public string? GetDefaultEndpointId(AudioFlow flow)
+    private static string? ReadDefaultEndpointId(AudioFlow flow)
     {
         IMMDeviceEnumerator? enumerator = null;
         IMMDevice? device = null;
@@ -103,21 +134,6 @@ public sealed class WindowsAudioEndpointCatalog : IAudioEndpointCatalog
         {
             Release(device);
             Release(enumerator);
-        }
-    }
-
-    /// <inheritdoc />
-    public IDisposable Subscribe(Action changed)
-    {
-        ArgumentNullException.ThrowIfNull(changed);
-
-        try
-        {
-            return new Subscription(changed, _log);
-        }
-        catch (Exception exception) when (exception is COMException or InvalidCastException)
-        {
-            throw new AudioDeviceException("The audio service did not accept the registration for device notifications: " + exception.Message, exception);
         }
     }
 

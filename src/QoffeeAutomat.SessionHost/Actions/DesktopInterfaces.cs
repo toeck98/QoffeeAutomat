@@ -34,7 +34,7 @@ public interface IDesktopNativeApi
     void OpenUrl(Uri url);
 }
 
-/// <summary>The master volume of the default playback device; the seam in front of <see cref="CoreAudioEndpoint"/>.</summary>
+/// <summary>The master volume of the default playback device; the seam in front of <see cref="CoreAudioEndpointControl"/>.</summary>
 public interface IAudioEndpoint
 {
     /// <summary>Reads the state.</summary>
@@ -43,13 +43,17 @@ public interface IAudioEndpoint
 
     /// <summary>Sets the master volume.</summary>
     /// <param name="percent">0 to 100.</param>
-    /// <returns>False when there is no usable device.</returns>
-    bool TrySetVolume(double percent);
+    /// <returns>The outcome; a failure names the cause.</returns>
+    AudioEndpointResult SetVolume(double percent);
 
     /// <summary>Mutes or unmutes.</summary>
     /// <param name="muted">True to mute.</param>
-    /// <returns>False when there is no usable device.</returns>
-    bool TrySetMute(bool muted);
+    /// <returns>The outcome with the new mute state; a failure names the cause.</returns>
+    AudioEndpointResult SetMute(bool muted);
+
+    /// <summary>Inverts the mute state (<c>audio.toggle_mute</c>).</summary>
+    /// <returns>The outcome with the new mute state; a failure names the cause.</returns>
+    AudioEndpointResult ToggleMute();
 }
 
 /// <summary>Outcome of stopping processes matching a name (<c>process.stop</c>, D-052, T721).</summary>

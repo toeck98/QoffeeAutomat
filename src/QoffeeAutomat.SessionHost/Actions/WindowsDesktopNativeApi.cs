@@ -1,13 +1,13 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.InteropServices;
-using QoffeeAutomat.SessionHost.Metrics;
 
 namespace QoffeeAutomat.SessionHost.Actions;
 
 /// <summary>
 /// The <see cref="IDesktopNativeApi"/> of a Windows desktop: <c>LockWorkStation</c>, <c>ExitWindowsEx</c>, the monitor
-/// power broadcast, <c>keybd_event</c> for media keys and the shell for programs and web addresses. It acts on the desktop
+/// power broadcast, <c>SendInput</c> for media keys and the shell for programs and web addresses. It acts on the desktop
 /// it runs on (it logs the user off and locks the screen); only the production wiring and the human check of T306 use it.
 /// </summary>
 public sealed class WindowsDesktopNativeApi : IDesktopNativeApi
@@ -24,12 +24,34 @@ public sealed class WindowsDesktopNativeApi : IDesktopNativeApi
     private const int MonitorOff = 2;
     private static readonly IntPtr HwndBroadcast = new(0xFFFF);
 
+    private const uint InputKeyboard = 1;
     private const uint KeyEventExtendedKey = 0x0001;
     private const uint KeyEventKeyUp = 0x0002;
-    private const byte VkMediaNextTrack = 0xB0;
-    private const byte VkMediaPreviousTrack = 0xB1;
-    private const byte VkMediaStop = 0xB2;
-    private const byte VkMediaPlayPause = 0xB3;
+    private const ushort VkMediaNextTrack = 0xB0;
+    private const ushort VkMediaPreviousTrack = 0xB1;
+    private const ushort VkMediaStop = 0xB2;
+    private const ushort VkMediaPlayPause = 0xB3;
+
+    private readonly ISessionHostLog _log;
+
+    /// <summary>Creates the desktop calls.</summary>
+    /// <param name="log">The diagnostics log; null discards the diagnostics.</param>
+    public WindowsDesktopNativeApi(ISessionHostLog? log = null)
+    {
+        _log = log ?? NullSessionHostLog.Instance;
+    }
+
+    /// <summary>
+    /// The size of <c>INPUT</c> as it is handed to <c>SendInput</c>: 40 bytes in a 64-bit process and 28 bytes in a 32-bit one. Windows
+    /// rejects every input when the size is wrong, so a test checks it (the structures themselves are private).
+    /// </summary>
+    public static int InputSize => Marshal.SizeOf<NativeMethods.Input>();
+
+    /// <summary>The offset of the union in <c>INPUT</c>: 8 in a 64-bit process (the union holds a pointer-sized member) and 4 in a 32-bit one.</summary>
+    public static int InputUnionOffset => Marshal.OffsetOf<NativeMethods.Input>(nameof(NativeMethods.Input.Data)).ToInt32();
+
+    /// <summary>The size of <c>KEYBDINPUT</c>: 24 bytes in a 64-bit process and 16 bytes in a 32-bit one.</summary>
+    public static int KeyboardInputSize => Marshal.SizeOf<NativeMethods.KeyboardInput>();
 
     /// <inheritdoc />
     public void LockWorkstation()
@@ -64,7 +86,7 @@ public sealed class WindowsDesktopNativeApi : IDesktopNativeApi
     {
         ArgumentNullException.ThrowIfNull(key);
 
-        byte virtualKey = key switch
+        ushort virtualKey = key switch
         {
             "play_pause" => VkMediaPlayPause,
             "next" => VkMediaNextTrack,
@@ -73,8 +95,23 @@ public sealed class WindowsDesktopNativeApi : IDesktopNativeApi
             _ => throw new InvalidOperationException($"'{key}' is not a media key."),
         };
 
-        NativeMethods.KeyboardEvent(virtualKey, 0, KeyEventExtendedKey, UIntPtr.Zero);
-        NativeMethods.KeyboardEvent(virtualKey, 0, KeyEventExtendedKey | KeyEventKeyUp, UIntPtr.Zero);
+        // Press and release in one call, so that no other input can come between them.
+        NativeMethods.Input[] inputs =
+        [
+            KeyInput(virtualKey, KeyEventExtendedKey),
+            KeyInput(virtualKey, KeyEventExtendedKey | KeyEventKeyUp),
+        ];
+        uint sent = NativeMethods.SendInput((uint)inputs.Length, inputs, InputSize);
+        if (sent != inputs.Length)
+        {
+            // Zero is also what a blocked input looks like: the desktop is locked or a program with higher rights has the focus (UIPI).
+            int error = Marshal.GetLastWin32Error();
+            string message = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Windows did not accept the media key {key}: SendInput inserted {sent} of {inputs.Length} inputs (Win32 error {error}); the desktop may be locked, or a program with higher rights has the focus.");
+            _log.Warning(message);
+            throw new Win32Exception(error, message);
+        }
     }
 
     /// <inheritdoc />
@@ -104,8 +141,76 @@ public sealed class WindowsDesktopNativeApi : IDesktopNativeApi
         using Process? started = Process.Start(new ProcessStartInfo(url.AbsoluteUri) { UseShellExecute = true });
     }
 
+    private static NativeMethods.Input KeyInput(ushort virtualKey, uint flags)
+    {
+        return new NativeMethods.Input
+        {
+            Type = InputKeyboard,
+            Data = new NativeMethods.InputUnion
+            {
+                Keyboard = new NativeMethods.KeyboardInput { VirtualKey = virtualKey, Flags = flags },
+            },
+        };
+    }
+
     private static class NativeMethods
     {
+#pragma warning disable CS0649 // The members that are not set here only give the native structures their layout; Windows reads them as zero.
+        /// <summary><c>INPUT</c>: the type and the union, which is aligned to a pointer.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct Input
+        {
+            public uint Type;
+            public InputUnion Data;
+        }
+
+        /// <summary>The union of <c>INPUT</c>: all three members are declared, because the largest (<c>MOUSEINPUT</c>) gives it its size.</summary>
+        [StructLayout(LayoutKind.Explicit)]
+        internal struct InputUnion
+        {
+            [FieldOffset(0)]
+            public MouseInput Mouse;
+
+            [FieldOffset(0)]
+            public KeyboardInput Keyboard;
+
+            [FieldOffset(0)]
+            public HardwareInput Hardware;
+        }
+
+        /// <summary><c>MOUSEINPUT</c>; never sent, it only sizes the union.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct MouseInput
+        {
+            public int X;
+            public int Y;
+            public uint MouseData;
+            public uint Flags;
+            public uint Time;
+            public UIntPtr ExtraInfo;
+        }
+
+        /// <summary><c>KEYBDINPUT</c>.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct KeyboardInput
+        {
+            public ushort VirtualKey;
+            public ushort ScanCode;
+            public uint Flags;
+            public uint Time;
+            public UIntPtr ExtraInfo;
+        }
+
+        /// <summary><c>HARDWAREINPUT</c>; never sent.</summary>
+        [StructLayout(LayoutKind.Sequential)]
+        internal struct HardwareInput
+        {
+            public uint Message;
+            public ushort ParameterLow;
+            public ushort ParameterHigh;
+        }
+#pragma warning restore CS0649
+
         [DllImport("user32.dll", SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -121,23 +226,10 @@ public sealed class WindowsDesktopNativeApi : IDesktopNativeApi
         [return: MarshalAs(UnmanagedType.Bool)]
         internal static extern bool PostMessageW(IntPtr window, uint message, UIntPtr wParam, IntPtr lParam);
 
-        [DllImport("user32.dll", EntryPoint = "keybd_event")]
+        [DllImport("user32.dll", SetLastError = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-        internal static extern void KeyboardEvent(byte virtualKey, byte scanCode, uint flags, UIntPtr extraInfo);
+        internal static extern uint SendInput(uint count, [In] Input[] inputs, int size);
     }
-}
-
-/// <summary>The audio device of this desktop: <see cref="CoreAudioEndpoint"/> behind <see cref="IAudioEndpoint"/>.</summary>
-public sealed class CoreAudioEndpointControl : IAudioEndpoint
-{
-    /// <inheritdoc />
-    public AudioEndpointState? Read() => CoreAudioEndpoint.TryRead();
-
-    /// <inheritdoc />
-    public bool TrySetVolume(double percent) => CoreAudioEndpoint.TrySetVolume(percent);
-
-    /// <inheritdoc />
-    public bool TrySetMute(bool muted) => CoreAudioEndpoint.TrySetMute(muted);
 }
 
 /// <summary>The process table of this session: <see cref="Process"/> behind <see cref="IProcessControl"/>.</summary>

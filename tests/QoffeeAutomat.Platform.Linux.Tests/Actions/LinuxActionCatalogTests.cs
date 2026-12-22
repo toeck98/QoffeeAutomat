@@ -60,7 +60,7 @@ public sealed class LinuxActionCatalogTests
             ["power.shutdown", "power.restart", "power.sleep", "power.hibernate", "power.cancel", "session.lock", "session.logoff"],
             system);
         Assert.Equal(
-            ["display.off", "audio.set_volume", "audio.set_mute", "media.key", "media.control", "app.launch", "url.open", "process.kill", "notify.toast", "process.stop"],
+            ["display.off", "audio.set_volume", "audio.set_mute", "audio.toggle_mute", "media.key", "media.control", "app.launch", "url.open", "process.kill", "notify.toast", "process.stop"],
             user);
         Assert.Equal(LinuxActionCatalog.All.Count, system.Length + user.Length);
         Assert.Equal(LinuxActionCatalog.All.Count, LinuxActionCatalog.All.Select(action => action.Name).Distinct().Count());

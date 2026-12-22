@@ -28,6 +28,7 @@ public sealed class BuiltinActionValidationTests
         [WindowsActionNames.DisplayOff] = [],
         [WindowsActionNames.SetVolume] = [(WindowsActionParameters.Level, "35")],
         [WindowsActionNames.SetMute] = [(WindowsActionParameters.Muted, "false")],
+        [WindowsActionNames.ToggleMute] = [],
         [WindowsActionNames.MediaKey] = [(WindowsActionParameters.Key, "\"next\"")],
         [WindowsActionNames.AppLaunch] = [(WindowsActionParameters.Path, "\"C:\\\\Tools\\\\app.exe\""), (WindowsActionParameters.Arguments, "\"--quiet\"")],
         [WindowsActionNames.UrlOpen] = [(WindowsActionParameters.Url, "\"https://example.com/\"")],

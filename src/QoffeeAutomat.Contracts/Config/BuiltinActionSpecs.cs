@@ -185,7 +185,7 @@ public static class MediaControlSpec
 
     /// <summary>The description of the action.</summary>
     public const string ActionDescription =
-        "Sends play, pause, play_pause, next, previous or stop to the current system media session; without a session it presses the media key.";
+        "Sends play, pause, play_pause, next, previous or stop to the current system media session; without a session it presses the media key. A request that the session refuses (for example next in a browser tab that offers no next track) fails.";
 
     /// <summary>The name of its only parameter.</summary>
     public const string ActionParameter = "Action";
@@ -221,6 +221,28 @@ public static class MediaControlSpec
             Options: Actions,
             Description: "What to do with the current media session."),
     ];
+}
+
+/// <summary>
+/// The built-in action <c>audio.toggle_mute</c> (PLAN.md S11, D-055): inverts the mute state of the default playback device. It
+/// complements <c>audio.set_mute</c>, whose variable <c>Muted</c> (default true) keeps its meaning. Defined once for the same reason
+/// as <see cref="NotifyToastSpec"/>: the Windows action catalog of the agent, the provider of the SessionHost and the Linux action
+/// catalog cannot reference each other.
+/// </summary>
+public static class ToggleMuteSpec
+{
+    /// <summary>The name of the action.</summary>
+    public const string ActionName = "audio.toggle_mute";
+
+    /// <summary>The title of the action in the editor.</summary>
+    public const string ActionTitle = "Toggle mute";
+
+    /// <summary>The description of the action.</summary>
+    public const string ActionDescription =
+        "Mutes the default playback device when it is not muted and unmutes it when it is muted.";
+
+    /// <summary>The action has no parameters: it reads the current state and inverts it.</summary>
+    public static IReadOnlyList<ParameterDefinition> Parameters { get; } = [];
 }
 
 /// <summary>

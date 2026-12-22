@@ -142,8 +142,15 @@ METRIC_MEDIA_APP: Final = "media.app"
 METRIC_MEDIA_DURATION: Final = "media.duration"
 METRIC_MEDIA_POSITION: Final = "media.position"
 METRIC_MEDIA_POSITION_UPDATED_AT: Final = "media.position_updated_at"
+# What the media session offers right now (D-055); absent on older agents and on Linux.
+METRIC_MEDIA_CAN_NEXT: Final = "media.can_next"
+METRIC_MEDIA_CAN_PREVIOUS: Final = "media.can_previous"
 METRIC_AUDIO_VOLUME: Final = "audio.volume"
 METRIC_AUDIO_MUTED: Final = "audio.muted"
+# The catalogued agent event that ends every run (PLAN.md S07); a run started with
+# ``wait=false`` reports its outcome only here (``command``, ``run_id``, ``exit_code``,
+# ``error``).
+EVENT_TYPE_COMMAND_FINISHED: Final = "command_finished"
 
 # The update entity (PLAN.md S10, S13, S16, T704, D-046): composed from the metrics and
 # the command that the agent announces together with the feature ``update``. The agent

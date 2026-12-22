@@ -148,7 +148,14 @@ Calling it again with `On` set to `true` replaces the time and the display setti
 |--------|--------|------------|--------------|
 | `audio.set_volume` | `user` | `Level` (int, 0 to 100, required) | Sets the master volume of the default playback device. |
 | `audio.set_mute` | `user` | `Muted` (bool, default `true`) | Mutes (`true`) or unmutes (`false`) the default playback device. |
+| `audio.toggle_mute` | `user` | none | Mutes the default playback device when it is not muted and unmutes it when it is muted. Also on Linux. |
 | `media.key` | `user` | `Key` (enum: `play_pause`, `next`, `previous`, `stop`, required) | Presses a media key; the program that has the media focus reacts. |
+
+The *default playback device* is the one that the Windows Sound settings show as the default (the same device as the sensor
+*Audio output device*). When one of these actions fails, the run fails with a message that names the cause, for example
+*There is no default audio playback device (E_NOTFOUND, 0x80070490)* or *The Windows audio service (Audiosrv) is not running*.
+The details, with the error code of Windows, are in the log of the session helper
+(`%LOCALAPPDATA%\QoffeeAutomat\logs\sessionhost.log`).
 | `audio.set_default_output` | `user` | `Device` (string, required, up to 256 characters) | Makes a playback device the default device and the default communication device. See [Switching audio devices](#switching-audio-devices). |
 | `audio.set_default_input` | `user` | `Device` (string, required, up to 256 characters) | Makes a recording device the default device and the default communication device. |
 
@@ -197,6 +204,6 @@ disabled in Windows are not active and cannot be selected.
 ## Added after version 1.0
 
 `notify.toast` (see [Notifications](../notifications.md)) and `media.control` (see [Media player](../media-player.md)) are built-in
-actions that were added after 1.0; they have their own pages. `audio.set_default_output` and `audio.set_default_input` are described
-above. Version 1.0 itself has none of them: a command that names such an action on an older agent fails when it runs with the message that the
+actions that were added after 1.0; they have their own pages. `audio.set_default_output`, `audio.set_default_input` and
+`audio.toggle_mute` are described above. Version 1.0 itself has none of them: a command that names such an action on an older agent fails when it runs with the message that the
 action is not available on this platform.

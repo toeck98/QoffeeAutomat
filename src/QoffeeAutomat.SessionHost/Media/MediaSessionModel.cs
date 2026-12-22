@@ -27,6 +27,8 @@ public enum MediaPlayback
 /// <param name="PositionSeconds">The position in the track at <paramref name="PositionUpdatedAt"/>; null when there is no timeline.</param>
 /// <param name="PositionUpdatedAt">When the program last reported the position; null when unknown (the position then counts as current).</param>
 /// <param name="PlaybackRate">The speed of playback, 1 for normal speed.</param>
+/// <param name="CanNext">Whether the session offers the next track right now (<c>PlaybackInfo.Controls.IsNextEnabled</c>); null when unknown.</param>
+/// <param name="CanPrevious">Whether the session offers the previous track right now (<c>PlaybackInfo.Controls.IsPreviousEnabled</c>); null when unknown.</param>
 public sealed record MediaSessionReading(
     MediaPlayback Playback,
     string? AppId,
@@ -36,7 +38,9 @@ public sealed record MediaSessionReading(
     double? DurationSeconds,
     double? PositionSeconds,
     DateTimeOffset? PositionUpdatedAt,
-    double PlaybackRate = 1.0)
+    double PlaybackRate = 1.0,
+    bool? CanNext = null,
+    bool? CanPrevious = null)
 {
     /// <summary>The reading of a computer where no program offers a media session.</summary>
     public static MediaSessionReading None { get; } = new(MediaPlayback.Idle, null, null, null, null, null, null, null);
@@ -51,8 +55,15 @@ public enum MediaCommandResult
     /// <summary>The session accepted the request.</summary>
     Accepted,
 
-    /// <summary>There is a session, but it refused the request or failed (it does not support it, or it closed).</summary>
+    /// <summary>
+    /// There is a session, and it answered that it does not take the request now (the <c>Try...Async</c> call of Windows returned false),
+    /// for example "next" in a browser tab whose page offers no next track. The media keys are not pressed: they would reach the same
+    /// program, or another one that nobody asked.
+    /// </summary>
     Refused,
+
+    /// <summary>The request could not be delivered: the call to the session threw (the session closed in between, or the media API failed). The media keys take over.</summary>
+    Failed,
 }
 
 /// <summary>
@@ -84,6 +95,8 @@ public interface IMediaSessionSource
 /// <param name="DurationSeconds">The length of the track in whole seconds, or null.</param>
 /// <param name="PositionSeconds">The position in whole seconds as of the last change of track, state or position (a jump), or null.</param>
 /// <param name="PositionAt">The moment at which <paramref name="PositionSeconds"/> was valid, or null when there is no position.</param>
+/// <param name="CanNext">The metric <c>media.can_next</c>: whether the session offers the next track; null without a session.</param>
+/// <param name="CanPrevious">The metric <c>media.can_previous</c>: whether the session offers the previous track; null without a session.</param>
 public sealed record MediaSnapshot(
     string State,
     string? Title,
@@ -92,4 +105,6 @@ public sealed record MediaSnapshot(
     string? App,
     double? DurationSeconds,
     double? PositionSeconds,
-    DateTimeOffset? PositionAt = null);
+    DateTimeOffset? PositionAt = null,
+    bool? CanNext = null,
+    bool? CanPrevious = null);

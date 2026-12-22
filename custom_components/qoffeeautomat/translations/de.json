@@ -186,6 +186,8 @@
       "power_keep_awake": { "name": "Wach halten" },
       "audio_muted": { "name": "Audio stummgeschaltet" },
       "privacy_microphone_in_use": { "name": "Mikrofon in Benutzung" },
+      "media_can_next": { "name": "Nächster Titel verfügbar" },
+      "media_can_previous": { "name": "Vorheriger Titel verfügbar" },
       "sim_toggle": { "name": "Simulierter Schalter" }
     },
     "button": {

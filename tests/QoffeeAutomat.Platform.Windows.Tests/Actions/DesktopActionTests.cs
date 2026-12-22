@@ -111,16 +111,52 @@ public sealed class DesktopActionTests
     }
 
     [Fact]
-    public async Task Without_an_audio_device_the_volume_and_mute_runs_fail_with_an_explanation()
+    public async Task Without_an_audio_device_the_volume_and_mute_runs_fail_with_the_explanation_of_the_audio_endpoint()
     {
         _audio.HasDevice = false;
 
         ExecutionResult volume = await RunAsync(WindowsActionNames.SetVolume, (WindowsActionParameters.Level, 10L));
         ExecutionResult mute = await RunAsync(WindowsActionNames.SetMute, (WindowsActionParameters.Muted, true));
+        ExecutionResult toggle = await RunAsync(WindowsActionNames.ToggleMute);
 
-        Assert.Equal(1, volume.ExitCode);
-        Assert.Contains("no audio", volume.StandardError, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(1, mute.ExitCode);
+        foreach (ExecutionResult result in new[] { volume, mute, toggle })
+        {
+            Assert.Equal(1, result.ExitCode);
+            Assert.Null(result.ErrorCode);
+            Assert.Equal(FakeAudioEndpoint.NoDeviceProblem, result.StandardError);
+        }
+
+        Assert.Contains("no default audio playback device", volume.StandardError, StringComparison.Ordinal);
+        Assert.Contains("0x80070490", volume.StandardError, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Toggle_mute_mutes_a_device_that_plays_and_unmutes_a_muted_one()
+    {
+        ExecutionResult first = await RunAsync(WindowsActionNames.ToggleMute);
+        Assert.True(first.Succeeded);
+        Assert.True(_audio.Muted);
+        Assert.Equal("The sound is muted.", first.StandardOutput);
+
+        ExecutionResult second = await RunAsync(WindowsActionNames.ToggleMute);
+        Assert.True(second.Succeeded);
+        Assert.False(_audio.Muted);
+        Assert.Equal("The sound is on.", second.StandardOutput);
+        Assert.Equal(2, _audio.Toggles);
+    }
+
+    [Fact]
+    public async Task Toggle_mute_ignores_variables_and_leaves_the_behaviour_of_set_mute_alone()
+    {
+        ExecutionResult toggle = await RunAsync(WindowsActionNames.ToggleMute, (WindowsActionParameters.Muted, false));
+        Assert.True(toggle.Succeeded);
+        Assert.True(_audio.Muted);
+
+        // audio.set_mute still mutes when Muted is missing (default true), also when the device is muted already.
+        ExecutionResult byDefault = await RunAsync(WindowsActionNames.SetMute);
+        Assert.True(byDefault.Succeeded);
+        Assert.True(_audio.Muted);
+        Assert.Equal(1, _audio.Toggles);
     }
 
     [Fact]
@@ -133,6 +169,18 @@ public sealed class DesktopActionTests
         ExecutionResult unmute = await RunAsync(WindowsActionNames.SetMute, (WindowsActionParameters.Muted, false));
         Assert.True(unmute.Succeeded);
         Assert.False(_audio.Muted);
+    }
+
+    [Fact]
+    public void The_input_structure_of_send_input_has_the_native_layout_of_the_process()
+    {
+        // INPUT is a DWORD and a union whose largest member, MOUSEINPUT, ends with a pointer-sized field; SendInput rejects every
+        // input when the size passed with it is not exactly this.
+        bool is64Bit = IntPtr.Size == 8;
+
+        Assert.Equal(is64Bit ? 40 : 28, WindowsDesktopNativeApi.InputSize);
+        Assert.Equal(is64Bit ? 8 : 4, WindowsDesktopNativeApi.InputUnionOffset);
+        Assert.Equal(is64Bit ? 24 : 16, WindowsDesktopNativeApi.KeyboardInputSize);
     }
 
     [Theory]

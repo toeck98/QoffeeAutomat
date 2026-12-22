@@ -66,16 +66,20 @@ public static class Program
         // The audio devices (T713): the metrics audio.output_device and audio.input_device with their options, and the actions that
         // set the default device. Windows is asked for device notifications only while the SessionHost is connected to the agent.
         AudioDeviceService audioDevices = AudioDeviceService.CreateNative(log);
+
+        // The master volume (T305, T306, D-055): one instance serves the metrics audio.volume and audio.muted and the audio actions, so
+        // a failing audio stack is logged once per cause and not once per poll.
+        var masterVolume = new CoreAudioEndpointControl(log);
         var client = new SessionHostClient(
             clientOptions,
             new NativePipeServerVerifier(options.AgentImagePath),
             new ProcessRunner(),
             // The countdown dialog of the delayed power actions (T715): a window is made only when the agent asks for one.
-            UserBuiltinActions.CreateNative(toasts, mediaSession, audioDevices, new WinFormsCountdownDialog(log)),
+            UserBuiltinActions.CreateNative(toasts, mediaSession, audioDevices, new WinFormsCountdownDialog(log), log, masterVolume),
             locator: null,
             time: null,
             log,
-            new AudioDeviceMetricProbe(new MediaMetricProbe(new WindowsUserMetricProbe(), mediaSession), audioDevices),
+            new AudioDeviceMetricProbe(new MediaMetricProbe(new WindowsUserMetricProbe(masterVolume.Read), mediaSession), audioDevices),
             changes: audioDevices,
             // The monitor topology for the display profiles (T727): the CCD API is called only when the agent asks.
             displays: new WindowsDisplayConfig(log));
