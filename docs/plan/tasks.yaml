@@ -997,7 +997,7 @@ tasks:
       - "The measured values are within the budgets of S14."
     verify:
       - "dotnet run -c Release --project tests/QoffeeAutomat.Agent.Benchmarks -- --duration 20"
-    status: todo
+    status: done
 
   # ─────────────────────────── M3 Windows platform ───────────────────────────
   - id: T301
