@@ -310,6 +310,7 @@
   <data name="Editor.Process.Args.Help" xml:space="preserve"><value>One argument per line. Write a parameter as {{Name}}; its value replaces it and is never split into several arguments.</value></data>
   <data name="Editor.Process.Directory" xml:space="preserve"><value>Working directory</value></data>
   <data name="Editor.Process.Wait" xml:space="preserve"><value>Wait for the program to end</value></data>
+  <data name="Editor.Process.ShellWarning" xml:space="preserve"><value>This program interprets arguments as commands. Restrict {0} with a pattern or fixed options so callers cannot inject extra commands.</value></data>
   <data name="Editor.Builtin.Name" xml:space="preserve"><value>Built-in action</value></data>
   <data name="Editor.Builtin.Name.Help" xml:space="preserve"><value>The name of an action of the platform, for example power.shutdown.</value></data>
   <data name="Editor.Sequence.Step" xml:space="preserve"><value>Step {0}</value></data>

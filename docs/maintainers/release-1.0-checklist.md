@@ -52,11 +52,10 @@ state.
         slow runner, keep the gate in `AccountService` and relax the test, not the other way around.
   - [ ] A PowerShell run as `system` on Windows works with the new temp root (`%ProgramData%\QoffeeAutomat\data\tmp`) and leaves no
         `qa-ps-*` directory behind; `icacls "%ProgramData%\QoffeeAutomat\data\tmp"` shows only SYSTEM and Administrators.
-- [ ] **File the issues** for the open findings F-03, F-04 and F-06: label `type:security` (or the
+- [ ] **File the issues** for the open findings F-03 and F-04: label `type:security` (or the
       closest label) and `area:security`, milestone M7. Suggested titles:
   - F-03 `Remove retention.auditLogDays or implement a real audit log`
   - F-04 `Support a user-supplied TLS certificate (or correct S09.3)`
-  - F-06 `Warn in the command editor when a placeholder reaches a shell interpreter`
 - [ ] **No open finding of severity high**, in the register of the threat model and in the GitHub Security tab.
 - [ ] **CodeQL** (`csharp`, `python`, `actions`): open Security, Code scanning; fix or dismiss with a reason every open alert. **(owner)**
 - [ ] **Scorecard**: open the last `scorecard` run and Security, Code scanning; note the score, fix findings that are cheap (for

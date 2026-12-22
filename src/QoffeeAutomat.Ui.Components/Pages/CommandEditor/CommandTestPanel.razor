@@ -38,7 +38,7 @@
         else if (field.HasOptions)
         {
           <SelectBox Label="@LabelOf(field)"
-                     Value="field.Text"
+                     Value="@field.Text"
                      ValueChanged="@((string value) => SetTextAsync(field, value))"
                      Error="@(field.Message is not null)"
                      Disabled="Locked"
