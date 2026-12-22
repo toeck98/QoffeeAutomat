@@ -10,10 +10,13 @@
     Steps and checks:
       1. Silent install of the old installer: files, service (LocalSystem, automatic start, running), data
          directories and their ACLs, setup token, firewall rule (TCP link port, private and domain profiles only), Start menu
-         shortcut, /healthz, uninstall entry.
-      2. Marker files in config and the install directory, then silent install of the new installer over it (the upgrade):
-         the service runs again with another process id, /healthz answers, the configuration, the setup token and the
-         other data are untouched, the changed program file was replaced, the firewall rule exists once.
+         shortcut, /healthz, uninstall entry. Then Stop-Service finishes in well under 15 s (no 30 s stop delay) and the
+         service process has ended; the service is started again and is healthy.
+      2. Marker files in config and the install directory and a simulated permission drift on logs (read access for
+         BUILTIN\Users, as Windows Explorer "Continue" adds), then silent install of the new installer over it (the
+         upgrade): the Setup log is complete, "service repair" ran and removed the drift, the service runs again with
+         another process id, /healthz answers, the configuration, the setup token and the other data are untouched, the
+         changed program file was replaced, the firewall rule exists once.
       3. Silent uninstall that keeps the data: service, firewall rule, files and shortcut are gone, the data stays.
       4. Install again over the kept data, then uninstall with /PURGEDATA: the data is gone as well.
       5. With -PortableZip: the zip holds the files and the executable starts.
@@ -205,6 +208,34 @@ function Assert-Removed {
     Assert-That (@(Get-Process -Name 'QoffeeAutomat.Agent', 'QoffeeAutomat.SessionHost' -ErrorAction SilentlyContinue).Count -eq 0) 'no QoffeeAutomat process is left'
 }
 
+$usersSid = 'S-1-5-32-545'
+
+# The SIDs of the explicit and inherited access rules of a directory (language-independent, unlike the account names).
+function Get-AccessSids {
+    param([string]$Path)
+    $rules = (Get-Acl -LiteralPath $Path).GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
+    return @($rules | ForEach-Object { $_.IdentityReference.Value })
+}
+
+# Regression check: the stop of the service used to hang for the whole 30 s shutdown timeout before SCM got
+# SERVICE_STOPPED, and the process lived on after that. Stops the service, checks the time and the process, starts it again.
+function Assert-StopsQuickly {
+    $servicePid = (Get-ServiceInfo).ProcessId
+    Assert-That ($servicePid -gt 0) "the service has a process before the stop (pid $servicePid)"
+    $serviceProcess = Get-Process -Id $servicePid
+    $watch = [Diagnostics.Stopwatch]::StartNew()
+    Stop-Service -Name $serviceName -Force
+    $exited = $serviceProcess.WaitForExit(15000)
+    $watch.Stop()
+    Assert-That ((Get-Service -Name $serviceName).Status -eq 'Stopped') 'the service is stopped'
+    Assert-That $exited "the service process $servicePid has ended"
+    Assert-That ($watch.Elapsed.TotalSeconds -lt 15) "the stop took less than 15 s ($([int]$watch.Elapsed.TotalMilliseconds) ms)"
+
+    Start-Service -Name $serviceName
+    Assert-That ((Get-Service -Name $serviceName).Status -eq 'Running') 'the service runs again'
+    Assert-Healthy
+}
+
 function Show-Diagnostics {
     Write-Host '::group::Diagnostics'
     Write-Host "Service: $((Get-ServiceInfo | Format-List Name, State, StartName, PathName | Out-String).Trim())"
@@ -232,6 +263,8 @@ try {
     Write-Host "== 1. Silent install of $OldVersion"
     Invoke-Setup -Installer $OldInstaller -LogName 'setup-install.log'
     Assert-Installed -Version $OldVersion
+    Write-Host '   The service stops quickly'
+    Assert-StopsQuickly
 
     Write-Host '== 2. Silent upgrade to' $NewVersion
     $marker = Join-Path $dataRoot 'config\installer-test.marker'
@@ -240,10 +273,23 @@ try {
     $tokenBefore = (Get-FileHash -LiteralPath $tokenFile).Hash
     $index = Join-Path $installDirectory 'wwwroot\index.html'
     Add-Content -LiteralPath $index -Value '<!-- tampered by the installer test -->'
+
+    # What Windows Explorer does when someone clicks "Continue" on the logs folder: it adds the user (here: Users) to the ACL.
+    $logsDirectory = Join-Path $dataRoot 'logs'
+    & icacls.exe $logsDirectory /grant "*$($usersSid):(OI)(CI)R" | Out-Null
+    Assert-That ($LASTEXITCODE -eq 0) 'icacls added read access for Users to logs (simulated permission drift)'
+    Assert-That ((Get-AccessSids -Path $logsDirectory) -contains $usersSid) 'logs grants Users access before the upgrade'
+
     $pidBefore = (Get-ServiceInfo).ProcessId
     Assert-That ($pidBefore -gt 0) "the service has a process before the upgrade (pid $pidBefore)"
 
     Invoke-Setup -Installer $NewInstaller -LogName 'setup-upgrade.log'
+    $upgradeLog = Join-Path $LogDirectory 'setup-upgrade.log'
+    $lastLine = Get-Content -LiteralPath $upgradeLog | Where-Object { $_.Trim() } | Select-Object -Last 1
+    Assert-That ($lastLine -match 'Log closed\.\s*$') "setup-upgrade.log ends with 'Log closed.' (last line: $lastLine)"
+    $repair = Select-String -LiteralPath $upgradeLog -Pattern 'service repair -> 0' -SimpleMatch
+    Assert-That ($null -ne $repair) 'the upgrade ran "service repair" with exit code 0'
+    Assert-That (-not ((Get-AccessSids -Path $logsDirectory) -contains $usersSid)) 'service repair removed the access of Users from logs'
     Assert-Installed -Version $NewVersion
     $pidAfter = (Get-ServiceInfo).ProcessId
     Assert-That ($pidAfter -gt 0 -and $pidAfter -ne $pidBefore) "the service was restarted (pid $pidBefore -> $pidAfter)"

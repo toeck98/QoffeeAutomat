@@ -12,15 +12,25 @@ namespace QoffeeAutomat.Platform.Windows.Service;
 /// <see cref="WindowsPowerEvents"/> and <see cref="WindowsSessionMonitor"/> (PLAN.md S11). A shutdown is announced
 /// before the host stops, so the QoffeeLink clients get <c>bye</c> with the reason <c>shutdown</c> or <c>restart</c>.
 /// </summary>
+/// <remarks>
+/// The stop is coordinated by <see cref="ServiceStopCoordinator"/>: a stop of the control manager waits for
+/// <see cref="IHostApplicationLifetime.ApplicationStopped"/> and returns right after it, and a stop of the application
+/// reports the service as stopped once the host has stopped. Nothing waits inside an
+/// <see cref="IHostApplicationLifetime.ApplicationStopping"/> callback, which used to hold the stop for the whole
+/// shutdown timeout.
+/// </remarks>
 public sealed class QoffeeServiceLifetime : ServiceBase, IHostLifetime
 {
+    /// <summary>How long <see cref="Dispose(bool)"/> waits for the service control thread to end.</summary>
+    private static readonly TimeSpan ControlThreadExitTimeout = TimeSpan.FromSeconds(5);
+
     private readonly TaskCompletionSource<object?> _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly ManualResetEventSlim _stopped = new();
-    private readonly IHostApplicationLifetime _application;
-    private readonly HostOptions _hostOptions;
+    private readonly ServiceStopCoordinator _stop;
     private readonly WindowsPowerEvents _power;
     private readonly WindowsSessionMonitor _session;
     private readonly WindowsSessionManager _sessionHosts;
+    private Thread? _controlThread;
+    private int _disposed;
 
     /// <summary>Creates the lifetime.</summary>
     /// <param name="application">Stops the application when the control manager asks.</param>
@@ -44,8 +54,7 @@ public sealed class QoffeeServiceLifetime : ServiceBase, IHostLifetime
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(sessionHosts);
 
-        _application = application;
-        _hostOptions = hostOptions.Value;
+        _stop = new ServiceStopCoordinator(application, hostOptions.Value.ShutdownTimeout, Stop);
         _power = power;
         _session = session;
         _sessionHosts = sessionHosts;
@@ -64,9 +73,13 @@ public sealed class QoffeeServiceLifetime : ServiceBase, IHostLifetime
     public Task WaitForStartAsync(CancellationToken cancellationToken)
     {
         cancellationToken.Register(() => _started.TrySetCanceled(cancellationToken));
-        _application.ApplicationStopping.Register(Stop);
+
+        // Releases a waiting stop of the control manager once the host has stopped, and reports the service as stopped
+        // when the application stopped by itself.
+        _stop.Attach();
 
         var thread = new Thread(RunService) { IsBackground = true, Name = "QoffeeAutomat service control" };
+        _controlThread = thread;
         thread.Start();
         return _started.Task;
     }
@@ -74,8 +87,9 @@ public sealed class QoffeeServiceLifetime : ServiceBase, IHostLifetime
     /// <inheritdoc />
     public Task StopAsync(CancellationToken cancellationToken)
     {
-        // The host waits for this task before it reports the application as stopped, and Stop waits for that report.
-        _ = Task.Run(Stop, CancellationToken.None);
+        // Nothing to do here. A stop of the control manager already waits for ApplicationStopped, and a stop of the
+        // application reports the service as stopped from ApplicationStopped (ServiceStopCoordinator). Starting
+        // ServiceBase.Stop here would only run another OnStop that waits for the host.
         return Task.CompletedTask;
     }
 
@@ -89,18 +103,16 @@ public sealed class QoffeeServiceLifetime : ServiceBase, IHostLifetime
     /// <inheritdoc />
     protected override void OnStop()
     {
-        _application.StopApplication();
-        _stopped.Wait(_hostOptions.ShutdownTimeout);
+        // Called by the control manager, or by ServiceBase.Stop after the application stopped by itself (then it returns at once).
+        _stop.OnControlStop();
         base.OnStop();
     }
 
     /// <inheritdoc />
     protected override void OnShutdown()
     {
-        // First tell the clients (bye, flushed), then stop the host.
-        _power.HandleShutdown();
-        _application.StopApplication();
-        _stopped.Wait(_hostOptions.ShutdownTimeout);
+        // First tell the clients (bye, flushed), then stop the host and wait until it has stopped.
+        _stop.OnControlShutdown(_power.HandleShutdown);
         base.OnShutdown();
     }
 
@@ -123,9 +135,17 @@ public sealed class QoffeeServiceLifetime : ServiceBase, IHostLifetime
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && Interlocked.Exchange(ref _disposed, 1) == 0)
         {
-            _stopped.Set();
+            // Releases a stop of the control manager that still waits, also when ApplicationStopped never came.
+            _stop.Dispose();
+
+            // Let the control thread report the stop and leave the dispatcher before ServiceBase frees its state.
+            Thread? thread = _controlThread;
+            if (thread is not null && thread != Thread.CurrentThread && thread.IsAlive)
+            {
+                thread.Join(ControlThreadExitTimeout);
+            }
         }
 
         base.Dispose(disposing);
