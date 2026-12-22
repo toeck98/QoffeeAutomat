@@ -1002,6 +1002,8 @@
   <data name="Apps.Stopped" xml:space="preserve"><value>Stopped</value></data>
   <data name="Apps.Switch.Start" xml:space="preserve"><value>Start</value></data>
   <data name="Apps.Switch.Stop" xml:space="preserve"><value>Stop</value></data>
+  <data name="Apps.Switch.Starting" xml:space="preserve"><value>Starting…</value></data>
+  <data name="Apps.Switch.Stopping" xml:space="preserve"><value>Stopping…</value></data>
   <data name="Apps.Enabled" xml:space="preserve"><value>Enabled</value></data>
   <data name="Apps.ExposeToHa" xml:space="preserve"><value>Own switch in Home Assistant</value></data>
   <data name="Apps.ExposeToHa.Help" xml:space="preserve"><value>On: Home Assistant creates a dedicated switch entity for this app. Off: no extra entity; the app can still be started and stopped through the central app launcher, the running apps sensor and the start_app, stop_app and toggle_app actions.</value></data>
@@ -1036,6 +1038,10 @@
   <data name="Apps.Notice.Deleted" xml:space="preserve"><value>Deleted "{0}".</value></data>
   <data name="Apps.Notice.Started" xml:space="preserve"><value>Started "{0}".</value></data>
   <data name="Apps.Notice.Stopped" xml:space="preserve"><value>Stopped "{0}".</value></data>
+  <data name="Apps.Notice.Starting" xml:space="preserve"><value>Starting "{0}"…</value></data>
+  <data name="Apps.Notice.Stopping" xml:space="preserve"><value>Stopping "{0}"…</value></data>
+  <data name="Apps.Warning.StartTimeout" xml:space="preserve"><value>"{0}" did not start in time.</value></data>
+  <data name="Apps.Warning.StopTimeout" xml:space="preserve"><value>"{0}" did not stop in time.</value></data>
   <data name="Apps.Error.InvalidId" xml:space="preserve"><value>ID must start with a lowercase letter and contain only lowercase letters, digits and underscores (max 59 characters).</value></data>
   <data name="Apps.Error.NameRequired" xml:space="preserve"><value>Name is required.</value></data>
   <data name="Apps.Error.ExecutableRequired" xml:space="preserve"><value>Executable path is required.</value></data>

@@ -1002,6 +1002,8 @@
   <data name="Apps.Stopped" xml:space="preserve"><value>Beendet</value></data>
   <data name="Apps.Switch.Start" xml:space="preserve"><value>Starten</value></data>
   <data name="Apps.Switch.Stop" xml:space="preserve"><value>Beenden</value></data>
+  <data name="Apps.Switch.Starting" xml:space="preserve"><value>Wird gestartet…</value></data>
+  <data name="Apps.Switch.Stopping" xml:space="preserve"><value>Wird beendet…</value></data>
   <data name="Apps.Enabled" xml:space="preserve"><value>Aktiv</value></data>
   <data name="Apps.ExposeToHa" xml:space="preserve"><value>Eigener Schalter in Home Assistant</value></data>
   <data name="Apps.ExposeToHa.Help" xml:space="preserve"><value>An: Home Assistant legt für dieses Programm eine eigene Schalter-Entität an. Aus: keine zusätzliche Entität; das Programm lässt sich trotzdem über den zentralen Programmstarter, den Sensor für laufende Programme und die Aktionen start_app, stop_app und toggle_app starten und beenden.</value></data>
@@ -1036,6 +1038,10 @@
   <data name="Apps.Notice.Deleted" xml:space="preserve"><value>„{0}“ gelöscht.</value></data>
   <data name="Apps.Notice.Started" xml:space="preserve"><value>„{0}“ gestartet.</value></data>
   <data name="Apps.Notice.Stopped" xml:space="preserve"><value>„{0}“ beendet.</value></data>
+  <data name="Apps.Notice.Starting" xml:space="preserve"><value>„{0}“ wird gestartet…</value></data>
+  <data name="Apps.Notice.Stopping" xml:space="preserve"><value>„{0}“ wird beendet…</value></data>
+  <data name="Apps.Warning.StartTimeout" xml:space="preserve"><value>„{0}“ ist nicht rechtzeitig gestartet.</value></data>
+  <data name="Apps.Warning.StopTimeout" xml:space="preserve"><value>„{0}“ wurde nicht rechtzeitig beendet.</value></data>
   <data name="Apps.Error.InvalidId" xml:space="preserve"><value>Die ID muss mit einem Kleinbuchstaben beginnen und darf nur Kleinbuchstaben, Ziffern und Unterstriche enthalten (max. 59 Zeichen).</value></data>
   <data name="Apps.Error.NameRequired" xml:space="preserve"><value>Ein Name ist erforderlich.</value></data>
   <data name="Apps.Error.ExecutableRequired" xml:space="preserve"><value>Ein Programmpfad ist erforderlich.</value></data>
