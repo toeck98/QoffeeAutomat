@@ -142,8 +142,9 @@ Filename: "{code:UiUrl}"; Description: "Open the QoffeeAutomat UI"; Flags: posti
 ; Order matters: stop the service and the SessionHosts first, then remove the service (its Event Log source too) and the
 ; firewall rule while the executable still exists.
 Filename: "{sys}\net.exe"; Parameters: "stop QoffeeAutomat"; RunOnceId: "StopService"; Flags: runhidden
-Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM QoffeeAutomat.SessionHost.exe"; RunOnceId: "StopSessionHosts"; Flags: runhidden
-Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM QoffeeAutomat.Agent.exe"; RunOnceId: "StopAgent"; Flags: runhidden
+; No /T: only the named executables are stopped, never their process trees.
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM QoffeeAutomat.SessionHost.exe"; RunOnceId: "StopSessionHosts"; Flags: runhidden
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM QoffeeAutomat.Agent.exe"; RunOnceId: "StopAgent"; Flags: runhidden
 Filename: "{app}\QoffeeAutomat.Agent.exe"; Parameters: "service uninstall"; RunOnceId: "RemoveService"; Flags: runhidden
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""QoffeeAutomat QoffeeLink"""; RunOnceId: "RemoveFirewallRule"; Flags: runhidden
 
@@ -285,17 +286,29 @@ procedure StopServiceAndSessionHosts;
 begin
   if ServiceExists then
   begin
-    { Wait up to 30 s for SCM to reach Stopped so taskkill never races with STOP_PENDING or triggers failure recovery. }
+    { Stops the service and waits up to 45 s for SCM to report Stopped (0.6.0 and older hang for 30 s in the stop), so
+      taskkill never races with STOP_PENDING or triggers the failure recovery. Then waits up to 15 s more until the service
+      process (and any other agent process) has really ended. The service process is looked up before the stop, because
+      SCM forgets its ID once the service is stopped and the ID could be reused. }
     RunTool(
       ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
-      '-NoProfile -NonInteractive -Command "Stop-Service -Name ''' + ServiceName + ''' -Force -ErrorAction SilentlyContinue; ' +
-      '$s = Get-Service -Name ''' + ServiceName + ''' -ErrorAction SilentlyContinue; ' +
-      'if ($s -and $s.Status -ne ''Stopped'') { $s.WaitForStatus(''Stopped'', [TimeSpan]::FromSeconds(30)) }"');
+      '-NoProfile -NonInteractive -Command "' +
+      '$name = ''' + ServiceName + '''; ' +
+      '$service = Get-CimInstance -ClassName Win32_Service -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq $name }; ' +
+      '$processes = @(); ' +
+      'if ($service -and $service.ProcessId -gt 0) { $processes += @(Get-Process -Id $service.ProcessId -ErrorAction SilentlyContinue) }; ' +
+      'Stop-Service -Name $name -Force -NoWait -ErrorAction SilentlyContinue; ' +
+      '$s = Get-Service -Name $name -ErrorAction SilentlyContinue; ' +
+      'if ($s -and $s.Status -ne ''Stopped'') { try { $s.WaitForStatus(''Stopped'', [TimeSpan]::FromSeconds(45)) } catch { } }; ' +
+      '$processes += @(Get-Process -Name ''QoffeeAutomat.Agent'' -ErrorAction SilentlyContinue); ' +
+      '$deadline = (Get-Date).AddSeconds(15); ' +
+      'foreach ($p in $processes) { $left = [int]($deadline - (Get-Date)).TotalMilliseconds; if ($left -gt 0) { [void]$p.WaitForExit($left) } }"');
   end;
   { The agent stops its SessionHosts with the service; this catches the ones that did not follow and an agent that was
-    started by hand, because their executables would block the replacement of the files. }
-  RunTool(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM QoffeeAutomat.SessionHost.exe');
-  RunTool(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM QoffeeAutomat.Agent.exe');
+    started by hand, because their executables would block the replacement of the files. Never /T: during a self-update
+    this Setup is a child of QoffeeAutomat.Agent.exe, and killing the process tree would kill Setup itself. }
+  RunTool(ExpandConstant('{sys}\taskkill.exe'), '/F /IM QoffeeAutomat.SessionHost.exe');
+  RunTool(ExpandConstant('{sys}\taskkill.exe'), '/F /IM QoffeeAutomat.Agent.exe');
   Sleep(1500);
 end;
 
@@ -469,7 +482,13 @@ begin
   end;
 
   if WasInstalled and (not NeedServiceInstall) then
+  begin
     RunTool(ExpandConstant('{sys}\sc.exe'), 'config ' + ServiceName + ' start= auto');
+    { An upgrade keeps the service, so "service install" does not set the data directory permissions again. Repair them,
+      in case the directory was opened in Windows Explorer and "Continue" added the user to its permissions. }
+    if DirExists(DataRoot) then
+      RunTool(Agent, 'service repair');
+  end;
 
   { An existing rule stays as it is unless a port was given: the user may have changed the port in the settings. }
   LinkPort := ExplicitLinkPort;
@@ -482,7 +501,9 @@ begin
   begin
     InstallFailed := True;
     SuppressibleMsgBox('The QoffeeAutomat service was installed but did not start. See the Event Log and ' +
-      DataRoot + '\logs for details.', mbError, MB_OK, IDOK);
+      DataRoot + '\logs for details. Open that folder only from an elevated command prompt or PowerShell, not in ' +
+      'Windows Explorer: clicking "Continue" there changes the folder permissions, and the service may then refuse to start.',
+      mbError, MB_OK, IDOK);
     Exit;
   end;
 

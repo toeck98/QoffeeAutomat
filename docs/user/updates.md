@@ -96,7 +96,7 @@ takes no parameters, so nothing that Home Assistant sends can change what runs. 
 1. It asks GitHub for the newest release and stops with *already at the newest release* when the agent is not older.
 2. It downloads `SHA256SUMS.txt` and the installer of this PC's architecture (`QoffeeAutomat-Setup-<version>-x64.exe` or
    `-arm64.exe`) from `github.com` or `githubusercontent.com` over HTTPS (also after redirects), with a size limit and a time
-   limit, into a new folder below `%ProgramData%\QoffeeAutomat\updates` that only the system and administrators can write to.
+   limit, into a new folder below `%ProgramData%\QoffeeAutomat\data\updates` that only the system and administrators can write to.
 3. It compares the **SHA-256 checksum** of the installer with its line in `SHA256SUMS.txt`. A different checksum, a missing line
    or a missing checksum file **refuses the installer**: it is deleted and nothing is started.
 4. When the **running** agent is signed, the installer must carry a trusted **Authenticode signature** too, otherwise it is
@@ -127,4 +127,4 @@ integration in Home Assistant is updated through HACS; update the agent and the 
 | No update entity at all | The agent does not announce the feature `update` (not a Windows agent, or an agent older than this feature). |
 | *The installer is refused* | The message names the check that failed. Do not install by hand until you know why; [verify the download](verify-download.md). |
 | *The release has no installer for arm64* | The release has no installer for this PC's architecture. |
-| The agent does not come back | See `%ProgramData%\QoffeeAutomat\logs\update-installer.log` and start the service from the Services app. |
+| The agent does not come back | See `%ProgramData%\QoffeeAutomat\logs\update-installer.log` and start the service from the Services app. Read the log only from an elevated command prompt or PowerShell (for example `Get-Content "$env:ProgramData\QoffeeAutomat\logs\update-installer.log"`), not in Windows Explorer: clicking *Continue* there changes the folder permissions. If the permissions were changed or the service refuses to start because of them, run `qoffeeautomat service repair` (`QoffeeAutomat.Agent.exe service repair` in the installation folder) from an elevated prompt and start the service again. |
