@@ -289,7 +289,7 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
 
         cut.Find("[data-testid=test-form]").Submit();
 
-        Assert.NotNull(cut.Find("[data-testid=test-field-error-Count]"));
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=test-field-error-Count]")), Patience);
         Assert.Empty(_api.TestRequests);
     }
 

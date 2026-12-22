@@ -23,7 +23,7 @@ public sealed class UpdateCheckerTests
         await checker.StartAsync(CancellationToken.None);
         try
         {
-            await WaitUntilAsync(() => releases.LatestCalls >= 1);
+            await WaitUntilAsync(() => releases.LatestCalls >= 1 && checker.Current.LatestVersion == UpdateSamples.LatestVersion);
             Assert.Equal(UpdateSamples.LatestVersion, checker.Current.LatestVersion);
         }
         finally
@@ -49,7 +49,7 @@ public sealed class UpdateCheckerTests
 
             // Once the interval has elapsed, the periodic check runs.
             clock.Now += TimeSpan.FromHours(24);
-            await WaitUntilAsync(() => releases.LatestCalls >= 1);
+            await WaitUntilAsync(() => releases.LatestCalls >= 1 && checker.Current.LatestVersion == UpdateSamples.LatestVersion);
             Assert.Equal(UpdateSamples.LatestVersion, checker.Current.LatestVersion);
         }
         finally

@@ -144,20 +144,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Ignored HACS checks (all others run, T605):
+      # All HACS checks run (T605); none is ignored.
       # - description, topics: they read the description and the topics of the GitHub
-      #   repository, which only the owner can set (open item O-01: run
-      #   scripts/github/setup-repo.sh, see docs/maintainers/github-setup.md). On
-      #   2026-11-17 the repository still had neither. Remove this whole `ignore` line as
-      #   soon as the script has run; the checks are not unavoidable, only not done yet.
-      # The checks `brands` (the integration ships brand/ images, kept equal to
-      # assets/brand/ by scripts/dev/sync_brand.py --check in the python job) and
-      # `license` (LICENSE is on the default branch) are no longer ignored.
+      #   repository. Both are set now (open item O-01), so these checks are enabled too.
+      # - brands: the integration ships brand/ images, kept equal to assets/brand/ by
+      #   scripts/dev/sync_brand.py --check in the python job.
+      # - license: LICENSE is on the default branch.
       - name: Run HACS validation
         uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
         with:
           category: integration
-          ignore: description topics
           comment: "false"
 
   result:
