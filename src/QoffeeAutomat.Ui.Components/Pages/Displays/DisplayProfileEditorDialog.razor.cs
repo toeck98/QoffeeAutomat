@@ -209,9 +209,9 @@ public partial class DisplayProfileEditorDialog
 
         public int? CloneGroup { get; set; }
 
-        public int FootprintWidth => DisplayFootprint.Of(Width, Height, Rotation).Width;
+        public int FootprintWidth => DisplayGeometry.Footprint(Width, Height, Rotation).Width;
 
-        public int FootprintHeight => DisplayFootprint.Of(Width, Height, Rotation).Height;
+        public int FootprintHeight => DisplayGeometry.Footprint(Width, Height, Rotation).Height;
 
         public static MonitorDraft From(DisplayMonitorConfig config)
         {

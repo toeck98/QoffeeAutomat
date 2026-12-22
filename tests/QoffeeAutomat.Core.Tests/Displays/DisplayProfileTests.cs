@@ -165,6 +165,84 @@ public sealed class DisplayProfileTests : IDisposable
         Assert.Equal("desk", active);
     }
 
+    [Theory]
+    [InlineData(1920, 1080, 0, 1920, 1080)]
+    [InlineData(1080, 1920, 0, 1080, 1920)]
+    [InlineData(1920, 1080, 90, 1080, 1920)]
+    [InlineData(1920, 1080, 270, 1080, 1920)]
+    [InlineData(1080, 1920, 90, 1080, 1920)]
+    [InlineData(1080, 1920, 270, 1080, 1920)]
+    [InlineData(1920, 1080, 180, 1920, 1080)]
+    [InlineData(1080, 1920, 180, 1080, 1920)]
+    [InlineData(1080, 1080, 90, 1080, 1080)]
+    [InlineData(1080, 1080, 270, 1080, 1080)]
+    [InlineData(2560, 1440, 270, 1440, 2560)]
+    public void Footprint_is_upright_only_for_a_wider_than_tall_size_turned_by_90_or_270_degrees(int width, int height, int rotation, int expectedWidth, int expectedHeight)
+    {
+        Assert.Equal((expectedWidth, expectedHeight), DisplayGeometry.Footprint(width, height, rotation));
+    }
+
+    [Theory]
+    [InlineData(1920, 1080, 1920, 1080, 0, true)]
+    [InlineData(1920, 1080, 1080, 1920, 0, false)]
+    [InlineData(1920, 1080, 1080, 1920, 180, false)]
+    [InlineData(1080, 1920, 1920, 1080, 180, false)]
+    [InlineData(1920, 1080, 1920, 1080, 180, true)]
+    [InlineData(1080, 1920, 1920, 1080, 90, true)]
+    [InlineData(1920, 1080, 1080, 1920, 90, true)]
+    [InlineData(1080, 1920, 1920, 1080, 270, true)]
+    [InlineData(1920, 1080, 1080, 1920, 270, true)]
+    [InlineData(1920, 1080, 1920, 1080, 270, true)]
+    [InlineData(1080, 1920, 1080, 1920, 270, true)]
+    [InlineData(1080, 1080, 1080, 1080, 90, true)]
+    [InlineData(1920, 1200, 1920, 1080, 270, false)]
+    [InlineData(1200, 1920, 1920, 1080, 270, false)]
+    public void Dimensions_match_in_both_orientations_only_for_90_and_270_degrees(int actualWidth, int actualHeight, int wantedWidth, int wantedHeight, int rotation, bool expected)
+    {
+        Assert.Equal(expected, DisplayGeometry.DimensionsMatch(actualWidth, actualHeight, wantedWidth, wantedHeight, rotation));
+    }
+
+    [Theory]
+    [InlineData(1080, 1920, 270, true)]
+    [InlineData(1920, 1080, 270, true)]
+    [InlineData(1080, 1920, 90, true)]
+    [InlineData(1920, 1080, 90, true)]
+    [InlineData(1080, 1920, 0, false)]
+    [InlineData(1080, 1920, 180, false)]
+    public void A_profile_of_a_rotated_monitor_matches_the_live_topology_in_either_orientation(int liveWidth, int liveHeight, int rotation, bool expected)
+    {
+        // The profile of a real PC: the DELL AW2518HF is saved as 1920×1080 at the rotation under test.
+        DisplayProfileDocument profile = RotatedProfile(1920, 1080, rotation);
+
+        Assert.Equal(expected ? "rotated" : null, DisplayProfileEngine.FindActiveProfile(RotatedLive(liveWidth, liveHeight, rotation), [profile]));
+    }
+
+    [Theory]
+    [InlineData(1920, 1080, 270, true)]
+    [InlineData(1080, 1920, 270, true)]
+    [InlineData(1920, 1080, 0, true)]
+    [InlineData(1080, 1920, 0, false)]
+    [InlineData(1920, 1080, 180, true)]
+    [InlineData(1080, 1920, 180, false)]
+    public void A_profile_saved_in_the_desktop_orientation_matches_the_live_topology_in_either_orientation(int liveWidth, int liveHeight, int rotation, bool expected)
+    {
+        // Saved as 1080×1920 for the turned cases; for 0° and 180° the saved size is 1920×1080 and a swapped live size must not match.
+        int savedWidth = rotation is 90 or 270 ? 1080 : 1920;
+        int savedHeight = rotation is 90 or 270 ? 1920 : 1080;
+        DisplayProfileDocument profile = RotatedProfile(savedWidth, savedHeight, rotation);
+
+        Assert.Equal(expected ? "rotated" : null, DisplayProfileEngine.FindActiveProfile(RotatedLive(liveWidth, liveHeight, rotation), [profile]));
+    }
+
+    [Fact]
+    public void The_rotation_of_a_profile_is_still_compared_exactly()
+    {
+        DisplayProfileDocument profile = RotatedProfile(1920, 1080, 270);
+
+        Assert.Null(DisplayProfileEngine.FindActiveProfile(RotatedLive(1080, 1920, 90), [profile]));
+        Assert.Null(DisplayProfileEngine.FindActiveProfile(RotatedLive(1920, 1080, 0), [profile]));
+    }
+
     [Fact]
     public async Task Apply_switches_the_topology_and_raises_state_changed()
     {
@@ -507,6 +585,32 @@ public sealed class DisplayProfileTests : IDisposable
             [primary, secondary, tv],
             Enabled: enabled,
             ExposeToHa: exposeToHa);
+    }
+
+    private const string RotatedTvPath = @"\\?\DISPLAY#TCL9653#5&210cbdce&0&UID8453#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}";
+    private const string RotatedDellPath = @"\\?\DISPLAY#DELA101#5&210cbdce&0&UID8449#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}";
+
+    /// <summary>A 4K TV and a DELL monitor next to it that is turned by <paramref name="rotation"/>; the DELL is saved with the given size.</summary>
+    private static DisplayProfileDocument RotatedProfile(int dellWidth, int dellHeight, int rotation)
+    {
+        return new DisplayProfileDocument(
+            DocumentSchema.CurrentVersion,
+            "rotated",
+            "Rotated",
+            [
+                new DisplayMonitorConfig(RotatedTvPath, "Beyond TV", 8453, 27728, 38483, true, true, 0, 0, 3840, 2160, 120),
+                new DisplayMonitorConfig(RotatedDellPath, "DELL AW2518HF", 8449, 44048, 41217, true, false, 3840, 116, dellWidth, dellHeight, 119.982, rotation),
+            ]);
+    }
+
+    /// <summary>The live topology that belongs to <see cref="RotatedProfile"/>, with the DELL reported in the given size.</summary>
+    private static IReadOnlyList<DisplayMonitorLive> RotatedLive(int dellWidth, int dellHeight, int rotation)
+    {
+        return
+        [
+            new DisplayMonitorLive(RotatedTvPath, "Beyond TV", 8453, 27728, 38483, true, true, 0, 0, 3840, 2160, 120),
+            new DisplayMonitorLive(RotatedDellPath, "DELL AW2518HF", 8449, 44048, 41217, true, false, 3840, 116, dellWidth, dellHeight, 119.982, rotation),
+        ];
     }
 
     /// <summary>Only the 4K TV, primary at 150 % with HDR; everything else off.</summary>

@@ -92,10 +92,10 @@
         {
           <MudGrid Spacing="2" Class="mt-1">
             <MudItem xs="6" sm="3">
-              <MudNumericField T="int" @bind-Value="monitor.Width" Label="@L["Displays.Monitor.Width"]" Min="320" Max="15360" Disabled="@_saving" data-testid="@($"monitor-width-{position}")" />
+              <MudNumericField T="int" @bind-Value="monitor.Width" Immediate="true" Label="@L["Displays.Monitor.Width"]" Min="320" Max="15360" Disabled="@_saving" data-testid="@($"monitor-width-{position}")" />
             </MudItem>
             <MudItem xs="6" sm="3">
-              <MudNumericField T="int" @bind-Value="monitor.Height" Label="@L["Displays.Monitor.Height"]" Min="240" Max="8640" Disabled="@_saving" data-testid="@($"monitor-height-{position}")" />
+              <MudNumericField T="int" @bind-Value="monitor.Height" Immediate="true" Label="@L["Displays.Monitor.Height"]" Min="240" Max="8640" Disabled="@_saving" data-testid="@($"monitor-height-{position}")" />
             </MudItem>
             <MudItem xs="6" sm="3">
               <MudNumericField T="double" @bind-Value="monitor.RefreshRateHz" Label="@L["Displays.Monitor.RefreshHz"]" Min="1" Max="1000" Disabled="@_saving" data-testid="@($"monitor-hz-{position}")" />
@@ -109,10 +109,10 @@
               </MudSelect>
             </MudItem>
             <MudItem xs="6" sm="3">
-              <MudNumericField T="int" @bind-Value="monitor.X" Label="X" Disabled="@(_saving || monitor.Primary)" data-testid="@($"monitor-x-{position}")" />
+              <MudNumericField T="int" @bind-Value="monitor.X" Immediate="true" Label="X" Disabled="@(_saving || monitor.Primary)" data-testid="@($"monitor-x-{position}")" />
             </MudItem>
             <MudItem xs="6" sm="3">
-              <MudNumericField T="int" @bind-Value="monitor.Y" Label="Y" Disabled="@(_saving || monitor.Primary)" data-testid="@($"monitor-y-{position}")" />
+              <MudNumericField T="int" @bind-Value="monitor.Y" Immediate="true" Label="Y" Disabled="@(_saving || monitor.Primary)" data-testid="@($"monitor-y-{position}")" />
             </MudItem>
             <MudItem xs="6" sm="3">
               <MudSelect T="int?" @bind-Value="monitor.DpiScalePercent" Label="@L["Displays.Monitor.Dpi"]" Disabled="@_saving" data-testid="@($"monitor-dpi-{position}")">

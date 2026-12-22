@@ -1089,6 +1089,9 @@
   <data name="Displays.Pending.Revert" xml:space="preserve"><value>Sofort zurücksetzen</value></data>
   <data name="Displays.Preview.Label" xml:space="preserve"><value>Vorschau der Monitoranordnung</value></data>
   <data name="Displays.Preview.Empty" xml:space="preserve"><value>Keine aktiven Monitore.</value></data>
+  <data name="Displays.Preview.SavedSize" xml:space="preserve"><value>Gespeicherte Größe: {0}</value></data>
+  <data name="Displays.Preview.Cloned" xml:space="preserve"><value>Geklont: zeigt dasselbe Bild wie ein anderer Monitor.</value></data>
+  <data name="Displays.Preview.Overlap" xml:space="preserve"><value>Überlappt einen anderen Monitor. Windows lehnt dieses Layout möglicherweise ab.</value></data>
   <data name="Displays.Field.Id" xml:space="preserve"><value>Profil-ID</value></data>
   <data name="Displays.Field.Id.Help" xml:space="preserve"><value>Kleinbuchstaben, Ziffern und Unterstriche (z. B. gaming, arbeit_3_monitore).</value></data>
   <data name="Displays.Field.Name" xml:space="preserve"><value>Name</value></data>

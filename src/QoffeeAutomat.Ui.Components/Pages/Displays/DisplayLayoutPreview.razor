@@ -2,8 +2,9 @@
 @using QoffeeAutomat.Contracts.Config
 @inherits LocalizedComponentBase
 
-@* Visual SVG preview of a monitor topology (PLAN.md S11, D-054, T727): enabled monitors are drawn to scale at their (X, Y) positions,
-   disabled monitors appear as muted chips underneath. *@
+@* Visual SVG preview of a monitor topology (PLAN.md S11, D-054, T727): enabled monitors are drawn exactly to scale at their (X, Y)
+   positions, using the footprint on the desktop (DisplayGeometry.Footprint); overlapping monitors are marked, cloned monitors are shown
+   slightly offset; disabled monitors appear as muted chips underneath. *@
 <div class="qa-display-preview" data-testid="@TestId">
   @{
     List<DisplayMonitorConfig> active = [.. Monitors.Where(m => m.Enabled)];
@@ -16,40 +17,65 @@
   else
   {
     RectLayout layout = ComputeLayout(active);
+    string viewBox = string.Create(CultureInfo.InvariantCulture, $"0 0 {CanvasWidth:0} {layout.CanvasHeight:0.###}");
     <svg class="qa-display-svg"
-         viewBox="0 0 600 210"
+         viewBox="@viewBox"
          role="img"
          aria-label="@L["Displays.Preview.Label"]">
-      @foreach (MonitorBox box in layout.Boxes)
+      @for (int index = 0; index < layout.Boxes.Count; index++)
       {
+        MonitorBox box = layout.Boxes[index];
+        string clipId = $"qa-clip-{_instanceId}-{index}";
         bool selected = SelectedDevicePath is not null
             && string.Equals(SelectedDevicePath, box.Monitor.DevicePath, StringComparison.OrdinalIgnoreCase);
         string rectClass = box.Monitor.Primary
             ? "qa-display-rect qa-display-primary"
             : "qa-display-rect";
+        if (box.Cloned)
+        {
+          rectClass += " qa-display-cloned";
+        }
+
         if (selected)
         {
           rectClass += " qa-display-selected";
         }
 
-        string xStr = box.X.ToString("F1", CultureInfo.InvariantCulture);
-        string yStr = box.Y.ToString("F1", CultureInfo.InvariantCulture);
-        string wStr = box.Width.ToString("F1", CultureInfo.InvariantCulture);
-        string hStr = box.Height.ToString("F1", CultureInfo.InvariantCulture);
-        string cxStr = (box.X + (box.Width / 2.0)).ToString("F1", CultureInfo.InvariantCulture);
-        string cy1Str = (box.Y + (box.Height / 2.0) - 8.0).ToString("F1", CultureInfo.InvariantCulture);
-        string cy2Str = (box.Y + (box.Height / 2.0) + 10.0).ToString("F1", CultureInfo.InvariantCulture);
-        string title = box.Monitor.Primary ? "★ " + box.Monitor.FriendlyName : box.Monitor.FriendlyName;
-        string details = FormatDetails(box.Monitor);
+        if (box.Overlap)
+        {
+          rectClass += " qa-display-overlap";
+        }
+
+        string title = (box.Monitor.Primary ? "★ " : string.Empty) + (box.Cloned ? "⧉ " : string.Empty) + box.Monitor.FriendlyName;
+        double cx = box.X + (box.Width / 2.0);
+        double cy = box.Y + (box.Height / 2.0);
+        IReadOnlyList<LabelLine> lines = BuildLabel(box, title);
+        double lineHeight = lines[0].FontSize * 1.4;
 
         <g class="qa-display-box"
            data-testid="@($"preview-monitor-{box.Monitor.TargetId}")"
            data-primary="@(box.Monitor.Primary ? "true" : "false")"
-           data-orientation="@(box.Height > box.Width ? "portrait" : "landscape")"
+           data-orientation="@(box.FootprintHeight > box.FootprintWidth ? "portrait" : "landscape")"
+           data-footprint-width="@(box.FootprintWidth.ToString(CultureInfo.InvariantCulture))"
+           data-footprint-height="@(box.FootprintHeight.ToString(CultureInfo.InvariantCulture))"
+           data-overlap="@(box.Overlap ? "true" : "false")"
+           data-cloned="@(box.Cloned ? "true" : "false")"
            @onclick="@(() => SelectAsync(box.Monitor))">
-          <rect x="@xStr" y="@yStr" width="@wStr" height="@hStr" rx="6" class="@rectClass" />
-          <text x="@cxStr" y="@cy1Str" text-anchor="middle" class="qa-display-title">@title</text>
-          <text x="@cxStr" y="@cy2Str" text-anchor="middle" class="qa-display-meta">@details</text>
+          <title>@FormatTooltip(box)</title>
+          <defs>
+            <clipPath id="@clipId">
+              <rect x="@Format(box.X)" y="@Format(box.Y)" width="@Format(box.Width)" height="@Format(box.Height)" rx="6" />
+            </clipPath>
+          </defs>
+          <rect x="@Format(box.X)" y="@Format(box.Y)" width="@Format(box.Width)" height="@Format(box.Height)" rx="6" class="@rectClass" />
+          <g clip-path="@($"url(#{clipId})")">
+            @for (int lineIndex = 0; lineIndex < lines.Count; lineIndex++)
+            {
+              LabelLine line = lines[lineIndex];
+              double y = cy + ((lineIndex - ((lines.Count - 1) / 2.0)) * lineHeight);
+              @RenderText(cx, y, line)
+            }
+          </g>
         </g>
       }
     </svg>
@@ -73,6 +99,15 @@
 </div>
 
 @code {
+  private const double CanvasWidth = 600.0;
+  private const double Padding = 16.0;
+  private const double MinCanvasHeight = 160.0;
+  private const double MaxCanvasHeight = 320.0;
+  private const double CloneStep = 6.0;
+
+  // Makes the ids of the clip paths unique when several previews are on one page.
+  private readonly string _instanceId = Guid.NewGuid().ToString("N");
+
   /// <summary>The monitors to render.</summary>
   [Parameter, EditorRequired]
   public IReadOnlyList<DisplayMonitorConfig> Monitors { get; set; } = [];
@@ -89,65 +124,229 @@
   [Parameter]
   public string TestId { get; set; } = "display-preview";
 
+  private static string Format(double value) => value.ToString("F3", CultureInfo.InvariantCulture);
+
+  // Built as a render fragment because Razor parses a <text> tag inside a C# loop block as its own directive (RZ1023).
+  private static RenderFragment RenderText(double cx, double y, LabelLine line) => builder =>
+  {
+    builder.OpenElement(0, "text");
+    builder.AddAttribute(1, "x", Format(cx));
+    builder.AddAttribute(2, "y", Format(y));
+    builder.AddAttribute(3, "text-anchor", "middle");
+    builder.AddAttribute(4, "dominant-baseline", "central");
+    builder.AddAttribute(5, "class", line.IsTitle ? "qa-display-title" : "qa-display-meta");
+    builder.AddAttribute(6, "style", $"font-size:{Format(line.FontSize)}px");
+    builder.AddContent(7, line.Text);
+    builder.CloseElement();
+  };
+
   private Task SelectAsync(DisplayMonitorConfig monitor)
   {
     return OnSelectMonitor.HasDelegate ? OnSelectMonitor.InvokeAsync(monitor) : Task.CompletedTask;
   }
 
-  private static string FormatDetails(DisplayMonitorConfig monitor)
+  private static string FormatSize(MonitorBox box)
   {
-    string hz = monitor.RefreshRateHz > 0
-        ? string.Create(CultureInfo.InvariantCulture, $" @ {Math.Round(monitor.RefreshRateHz)}Hz")
+    string rotation = box.Monitor.Rotation != 0
+        ? string.Create(CultureInfo.InvariantCulture, $" · {box.Monitor.Rotation}°")
         : string.Empty;
-    string dpi = monitor.DpiScalePercent is > 0
-        ? string.Create(CultureInfo.InvariantCulture, $" · {monitor.DpiScalePercent}%")
-        : string.Empty;
-    string hdr = monitor.HdrEnabled == true ? " · HDR" : string.Empty;
-    string rotation = monitor.Rotation != 0
-        ? string.Create(CultureInfo.InvariantCulture, $" · {monitor.Rotation}°")
-        : string.Empty;
-    return string.Create(CultureInfo.InvariantCulture, $"{monitor.Width}×{monitor.Height}{hz}{dpi}{hdr}{rotation}");
+    return string.Create(CultureInfo.InvariantCulture, $"{box.FootprintWidth}×{box.FootprintHeight}{rotation}");
   }
 
-  // A rotated monitor is drawn upright, whichever orientation Windows reported its mode in (DisplayFootprint).
-  private static double FootprintWidth(DisplayMonitorConfig monitor) => Math.Max(DisplayFootprint.Of(monitor.Width, monitor.Height, monitor.Rotation).Width, 480);
+  // "@ 120Hz · 125% · HDR": the part of the label that is left out first when a box is small.
+  private static string FormatRate(DisplayMonitorConfig monitor)
+  {
+    var parts = new List<string>(3);
+    if (monitor.RefreshRateHz > 0)
+    {
+      parts.Add(string.Create(CultureInfo.InvariantCulture, $"@ {Math.Round(monitor.RefreshRateHz)}Hz"));
+    }
 
-  private static double FootprintHeight(DisplayMonitorConfig monitor) => Math.Max(DisplayFootprint.Of(monitor.Width, monitor.Height, monitor.Rotation).Height, 480);
+    if (monitor.DpiScalePercent is > 0)
+    {
+      parts.Add(string.Create(CultureInfo.InvariantCulture, $"{monitor.DpiScalePercent}%"));
+    }
+
+    if (monitor.HdrEnabled == true)
+    {
+      parts.Add("HDR");
+    }
+
+    return string.Join(" · ", parts);
+  }
+
+  // The label of a box is shortened by the height and set smaller by the width of the box; the full text is in the tooltip.
+  private static IReadOnlyList<LabelLine> BuildLabel(MonitorBox box, string title)
+  {
+    double titleFont = box.Width >= 140.0 ? 13.0 : box.Width >= 90.0 ? 11.0 : 9.0;
+    double metaFont = titleFont - 2.0;
+    var lines = new List<LabelLine> { new(title, titleFont, true) };
+    if (box.Height >= 36.0)
+    {
+      lines.Add(new LabelLine(FormatSize(box), metaFont, false));
+    }
+
+    if (box.Height >= 64.0)
+    {
+      string rate = FormatRate(box.Monitor);
+      if (rate.Length > 0)
+      {
+        lines.Add(new LabelLine(rate, metaFont, false));
+      }
+    }
+
+    return lines;
+  }
+
+  private string FormatTooltip(MonitorBox box)
+  {
+    DisplayMonitorConfig monitor = box.Monitor;
+    var lines = new List<string>
+    {
+        (monitor.Primary ? "★ " : string.Empty) + monitor.FriendlyName,
+        string.Create(CultureInfo.InvariantCulture, $"{box.FootprintWidth}×{box.FootprintHeight}"),
+    };
+    if (monitor.Width != box.FootprintWidth || monitor.Height != box.FootprintHeight)
+    {
+      lines.Add(L.Format("Displays.Preview.SavedSize", string.Create(CultureInfo.InvariantCulture, $"{monitor.Width}×{monitor.Height}")));
+    }
+
+    if (monitor.RefreshRateHz > 0)
+    {
+      // The exact rate (119.982) is more useful in the tooltip than the rounded one of the label.
+      lines.Add(string.Create(CultureInfo.InvariantCulture, $"{monitor.RefreshRateHz:0.###} Hz"));
+    }
+
+    if (monitor.DpiScalePercent is > 0)
+    {
+      lines.Add(string.Create(CultureInfo.InvariantCulture, $"{monitor.DpiScalePercent}%"));
+    }
+
+    if (monitor.HdrEnabled is not null)
+    {
+      lines.Add(monitor.HdrEnabled == true ? "HDR " + L["Common.On"] : "HDR " + L["Common.Off"]);
+    }
+
+    lines.Add(string.Create(CultureInfo.InvariantCulture, $"{monitor.Rotation}°"));
+    lines.Add(string.Create(CultureInfo.InvariantCulture, $"X={monitor.X}, Y={monitor.Y}"));
+    if (box.Cloned)
+    {
+      lines.Add("⧉ " + L["Displays.Preview.Cloned"]);
+    }
+
+    if (box.Overlap)
+    {
+      lines.Add("⚠ " + L["Displays.Preview.Overlap"]);
+    }
+
+    return string.Join("\n", lines);
+  }
+
+  // Two monitors are clones when they share a clone group, or when they cover exactly the same rectangle (an implicit clone).
+  private static bool AreClones(PlacedMonitor a, PlacedMonitor b)
+  {
+    if (a.Monitor.CloneGroup is not null && a.Monitor.CloneGroup == b.Monitor.CloneGroup)
+    {
+      return true;
+    }
+
+    return a.Monitor.X == b.Monitor.X && a.Monitor.Y == b.Monitor.Y && a.Width == b.Width && a.Height == b.Height;
+  }
+
+  private static bool Intersects(PlacedMonitor a, PlacedMonitor b)
+  {
+    return a.Monitor.X < b.Monitor.X + b.Width && b.Monitor.X < a.Monitor.X + a.Width
+        && a.Monitor.Y < b.Monitor.Y + b.Height && b.Monitor.Y < a.Monitor.Y + a.Height;
+  }
 
   private static RectLayout ComputeLayout(IReadOnlyList<DisplayMonitorConfig> active)
   {
-    const double canvasW = 600.0;
-    const double canvasH = 210.0;
-    const double pad = 16.0;
-
-    double minX = active.Min(m => (double)m.X);
-    double minY = active.Min(m => (double)m.Y);
-    double maxX = active.Max(m => m.X + FootprintWidth(m));
-    double maxY = active.Max(m => m.Y + FootprintHeight(m));
-
-    double spanW = Math.Max(1.0, maxX - minX);
-    double spanH = Math.Max(1.0, maxY - minY);
-    double scale = Math.Min((canvasW - (2 * pad)) / spanW, (canvasH - (2 * pad)) / spanH);
-
-    double usedW = spanW * scale;
-    double usedH = spanH * scale;
-    double offsetX = (canvasW - usedW) / 2.0;
-    double offsetY = (canvasH - usedH) / 2.0;
-
-    var boxes = new List<MonitorBox>(active.Count);
-    foreach (DisplayMonitorConfig monitor in active)
+    List<PlacedMonitor> placed = [.. active.Select(m =>
     {
-      double w = Math.Max(36.0, FootprintWidth(monitor) * scale - 4.0);
-      double h = Math.Max(36.0, FootprintHeight(monitor) * scale - 4.0);
-      double x = offsetX + ((monitor.X - minX) * scale) + 2.0;
-      double y = offsetY + ((monitor.Y - minY) * scale) + 2.0;
-      boxes.Add(new MonitorBox(monitor, x, y, w, h));
+      (int width, int height) = DisplayGeometry.Footprint(m.Width, m.Height, m.Rotation);
+      return new PlacedMonitor(m, width, height);
+    })];
+
+    var cloneIndex = new int[placed.Count];
+    var cloned = new bool[placed.Count];
+    var overlap = new bool[placed.Count];
+    for (int i = 0; i < placed.Count; i++)
+    {
+      for (int j = 0; j < placed.Count; j++)
+      {
+        if (i == j)
+        {
+          continue;
+        }
+
+        if (AreClones(placed[i], placed[j]))
+        {
+          cloned[i] = true;
+          if (j < i)
+          {
+            cloneIndex[i]++;
+          }
+        }
+        else if (Intersects(placed[i], placed[j]))
+        {
+          overlap[i] = true;
+        }
+      }
     }
 
-    return new RectLayout(boxes);
+    // Room for the offset of the cloned monitors, so that they are not cut off by the edge of the canvas.
+    double reserve = CloneStep * cloneIndex.Max();
+
+    double minX = placed.Min(p => (double)p.Monitor.X);
+    double minY = placed.Min(p => (double)p.Monitor.Y);
+    double maxX = placed.Max(p => p.Monitor.X + (double)Math.Max(1, p.Width));
+    double maxY = placed.Max(p => p.Monitor.Y + (double)Math.Max(1, p.Height));
+    double spanW = Math.Max(1.0, maxX - minX);
+    double spanH = Math.Max(1.0, maxY - minY);
+
+    // The height of the canvas follows the shape of the desktop; the scale is the same for both axes, so nothing is distorted.
+    double availW = Math.Max(1.0, CanvasWidth - (2 * Padding) - reserve);
+    double canvasH = Math.Clamp((spanH / spanW * availW) + (2 * Padding) + reserve, MinCanvasHeight, MaxCanvasHeight);
+    double availH = Math.Max(1.0, canvasH - (2 * Padding) - reserve);
+    double scale = Math.Min(availW / spanW, availH / spanH);
+
+    double offsetX = (CanvasWidth - (spanW * scale) - reserve) / 2.0;
+    double offsetY = (canvasH - (spanH * scale) - reserve) / 2.0;
+
+    var boxes = new List<MonitorBox>(placed.Count);
+    for (int i = 0; i < placed.Count; i++)
+    {
+      PlacedMonitor p = placed[i];
+      double step = cloneIndex[i] * CloneStep;
+      boxes.Add(new MonitorBox(
+          p.Monitor,
+          p.Width,
+          p.Height,
+          offsetX + ((p.Monitor.X - minX) * scale) + step,
+          offsetY + ((p.Monitor.Y - minY) * scale) + step,
+          Math.Max(1, p.Width) * scale,
+          Math.Max(1, p.Height) * scale,
+          cloned[i],
+          overlap[i]));
+    }
+
+    return new RectLayout(canvasH, boxes);
   }
 
-  private sealed record MonitorBox(DisplayMonitorConfig Monitor, double X, double Y, double Width, double Height);
+  private sealed record PlacedMonitor(DisplayMonitorConfig Monitor, int Width, int Height);
 
-  private sealed record RectLayout(IReadOnlyList<MonitorBox> Boxes);
+  private sealed record MonitorBox(
+      DisplayMonitorConfig Monitor,
+      int FootprintWidth,
+      int FootprintHeight,
+      double X,
+      double Y,
+      double Width,
+      double Height,
+      bool Cloned,
+      bool Overlap);
+
+  private sealed record LabelLine(string Text, double FontSize, bool IsTitle);
+
+  private sealed record RectLayout(double CanvasHeight, IReadOnlyList<MonitorBox> Boxes);
 }
