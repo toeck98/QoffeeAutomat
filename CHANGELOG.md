@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.4](https://github.com/toeck98/QoffeeAutomat/compare/v0.6.3...v0.6.4) (2026-12-23)
+
+
+### Bug Fixes
+
+* **ui:** accurately reflect monitor rotation, geometry and overflow in display preview ([#197](https://github.com/toeck98/QoffeeAutomat/issues/197)) ([a68e177](https://github.com/toeck98/QoffeeAutomat/commit/a68e1772fa5c00cc2361437a395ab7a174778cc9))
+* **ui:** fix apps start/stop switch state, label and live refresh ([#196](https://github.com/toeck98/QoffeeAutomat/issues/196)) ([0d4b1d3](https://github.com/toeck98/QoffeeAutomat/commit/0d4b1d3baed9da7e1ffe98d6e991bf7f3d19964f))
+* **windows:** fix display profile switching for inactive and rotated monitors ([#194](https://github.com/toeck98/QoffeeAutomat/issues/194)) ([8f5555d](https://github.com/toeck98/QoffeeAutomat/commit/8f5555d34985cb1bd62ebfe5394f5e424117ba8f))
+* **windows:** improve audio diagnostics, rename mute switch and fix media controls ([#198](https://github.com/toeck98/QoffeeAutomat/issues/198)) ([7261e18](https://github.com/toeck98/QoffeeAutomat/commit/7261e18c2185b501ca2388d5f4af28ce5cc056ce))
+
+
+### Performance
+
+* **ci:** optimize test suites, test hosts and CI workflows ([#204](https://github.com/toeck98/QoffeeAutomat/issues/204)) ([252c711](https://github.com/toeck98/QoffeeAutomat/commit/252c711312eabb673377a7034b38d7c025ae9380))
+
 ## [0.6.3](https://github.com/toeck98/QoffeeAutomat/compare/v0.6.2...v0.6.3) (2026-12-22)
 
 
