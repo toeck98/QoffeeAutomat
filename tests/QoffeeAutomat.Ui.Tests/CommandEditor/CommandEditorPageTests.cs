@@ -339,7 +339,7 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
 
         cut.WaitForAssertion(() => Assert.Equal(["", "custom.mode"], OptionValues(cut, "ha-state-metric")), Patience);
         cut.Find("[data-testid=ha-state-metric]").Change("custom.mode");
-        Assert.Contains("custom.mode", cut.Find("[data-testid=ha-entity-state]").TextContent, StringComparison.Ordinal);
+        cut.WaitForAssertion(() => Assert.Contains("custom.mode", cut.Find("[data-testid=ha-entity-state]").TextContent, StringComparison.Ordinal), Patience);
     }
 
     [Fact]
@@ -355,8 +355,8 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
 
         cut.Find("[data-testid=field-runas]").Change(RunAsValues.UserElevated);
 
-        Assert.NotNull(cut.Find("[data-testid=runas-not-admin]"));
-        Assert.Equal("true", cut.Find("[data-testid=runas-help-user_elevated]").GetAttribute("data-selected"));
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=runas-not-admin]")), Patience);
+        cut.WaitForAssertion(() => Assert.Equal("true", cut.Find("[data-testid=runas-help-user_elevated]").GetAttribute("data-selected")), Patience);
     }
 
     [Fact]
@@ -418,7 +418,7 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
         cut.Find("[data-testid=field-process-file] input").Input(@"C:\Windows\System32\cmd.exe");
         cut.Find("[data-testid=field-process-args] textarea").Input("/c\necho {{Msg}}");
 
-        Assert.Contains("Msg", cut.Find("[data-testid=process-shell-warning]").TextContent, StringComparison.Ordinal);
+        cut.WaitForAssertion(() => Assert.Contains("Msg", cut.Find("[data-testid=process-shell-warning]").TextContent, StringComparison.Ordinal), Patience);
 
         cut.Find("[data-testid=param-0-pattern] input").Input("^[a-z]+$");
 
@@ -436,7 +436,7 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
         cut.Find("[data-testid=field-process-file] input").Input("/bin/bash");
         cut.Find("[data-testid=field-process-args] textarea").Input("-c\n{{Mode}}");
 
-        Assert.Contains("Mode", cut.Find("[data-testid=process-shell-warning]").TextContent, StringComparison.Ordinal);
+        cut.WaitForAssertion(() => Assert.Contains("Mode", cut.Find("[data-testid=process-shell-warning]").TextContent, StringComparison.Ordinal), Patience);
 
         cut.Find("[data-testid=param-0-options] textarea").Input("start");
 
@@ -573,7 +573,7 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
-    public void Leaving_with_unsaved_changes_asks_first_and_staying_keeps_the_editor()
+    public async Task Leaving_with_unsaved_changes_asks_first_and_staying_keeps_the_editor()
     {
         IRenderedComponent<CommandEditorPage> cut = RenderEditor(out IRenderedComponent<MudDialogProvider> dialogs);
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
@@ -583,14 +583,16 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
         navigation.NavigateTo("/commands");
         dialogs.WaitForElement(".mud-message-box__cancel-button", Patience).Click();
 
-        cut.WaitForAssertion(() => Assert.Empty(dialogs.FindAll(".mud-message-box__cancel-button")), Patience);
+        // The dialog is closed by the provider, not by the editor: wait on the provider, `cut` need not render again.
+        dialogs.WaitForAssertion(() => Assert.Empty(dialogs.FindAll(".mud-message-box__cancel-button")), Patience);
+        await Task.Delay(50);
         Assert.Equal(start, navigation.Uri);
         Assert.Equal("draft", cut.Find("[data-testid=field-id] input").GetAttribute("value"));
         Assert.NotNull(cut.Find("[data-testid=dirty-indicator]"));
     }
 
     [Fact]
-    public void Leaving_with_unsaved_changes_goes_on_when_the_user_confirms()
+    public async Task Leaving_with_unsaved_changes_goes_on_when_the_user_confirms()
     {
         IRenderedComponent<CommandEditorPage> cut = RenderEditor(out IRenderedComponent<MudDialogProvider> dialogs);
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
@@ -599,18 +601,21 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
         navigation.NavigateTo("/commands");
         dialogs.WaitForElement(".mud-message-box__yes-button", Patience).Click();
 
-        cut.WaitForAssertion(() => Assert.EndsWith("/commands", navigation.Uri, StringComparison.Ordinal), Patience);
+        // The click is handled in the dialog provider and finishes the navigation asynchronously; `cut` need not render again.
+        await WaitUntilAsync(() => navigation.Uri.EndsWith("/commands", StringComparison.Ordinal), Patience);
+        Assert.EndsWith("/commands", navigation.Uri, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Leaving_without_changes_asks_nothing()
+    public async Task Leaving_without_changes_asks_nothing()
     {
-        IRenderedComponent<CommandEditorPage> cut = RenderEditor(out IRenderedComponent<MudDialogProvider> dialogs);
+        RenderEditor(out IRenderedComponent<MudDialogProvider> dialogs);
         NavigationManager navigation = Services.GetRequiredService<NavigationManager>();
 
         navigation.NavigateTo("/commands");
 
-        cut.WaitForAssertion(() => Assert.EndsWith("/commands", navigation.Uri, StringComparison.Ordinal), Patience);
+        await WaitUntilAsync(() => navigation.Uri.EndsWith("/commands", StringComparison.Ordinal), Patience);
+        Assert.EndsWith("/commands", navigation.Uri, StringComparison.Ordinal);
         Assert.Empty(dialogs.FindAll(".mud-message-box__yes-button"));
     }
 
@@ -651,6 +656,19 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
     private static string[] OptionValues(IRenderedComponent<CommandEditorPage> cut, string testId)
     {
         return [.. cut.Find("[data-testid=" + testId + "]").QuerySelectorAll("option").Select(option => option.GetAttribute("value")!)];
+    }
+
+    /// <summary>
+    /// Polls until the condition holds or the timeout has passed. <c>WaitForAssertion</c> on a component only checks again when
+    /// that component renders, which is no help for state that changes elsewhere, such as the URI of the navigation manager.
+    /// </summary>
+    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+    {
+        long deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
+        while (!condition() && Environment.TickCount64 < deadline)
+        {
+            await Task.Delay(10);
+        }
     }
 
     private static MetricInfo Metric(string id, string valueType)
