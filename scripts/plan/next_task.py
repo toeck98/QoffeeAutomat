@@ -23,6 +23,10 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_TASKS_FILE = REPO_ROOT / "docs" / "plan" / "tasks.yaml"
 YAML_OPTIONS: dict[str, Any] = {"sort_keys": False, "allow_unicode": True, "width": 100}
+# The safe loader and dumper of libyaml are several times faster; PyYAML without libyaml
+# falls back to the pure-Python ones. Both only handle plain Python objects.
+SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+SAFE_DUMPER = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
 
 
 def eligible_tasks(tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -60,7 +64,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         with args.tasks_file.open(encoding="utf-8") as handle:
-            data = yaml.safe_load(handle)
+            # SAFE_LOADER is CSafeLoader or SafeLoader, which ruff cannot see through.
+            data = yaml.load(handle, Loader=SAFE_LOADER)  # noqa: S506
         eligible = eligible_tasks(data["tasks"])
     except (OSError, yaml.YAMLError, KeyError, TypeError) as exc:
         print(f"ERROR: cannot read the task file: {exc}", file=sys.stderr)
@@ -72,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
             print(task["id"])
     elif args.all or selected:
         document = selected if args.all else selected[0]
-        print(yaml.safe_dump(document, **YAML_OPTIONS))
+        print(yaml.dump(document, Dumper=SAFE_DUMPER, **YAML_OPTIONS))
 
     if not selected and not args.all:
         print("No eligible task: all are done, blocked or waiting.", file=sys.stderr)

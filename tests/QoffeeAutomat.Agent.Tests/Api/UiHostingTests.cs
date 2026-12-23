@@ -10,16 +10,15 @@ namespace QoffeeAutomat.Agent.Tests.Api;
 /// <summary>
 /// The agent serves the web UI as static files (T401, PLAN.md D-015, D-018): the app page for the root and for client
 /// routes, the files of the app, the MudBlazor assets from the package, all gated by remote UI on the LAN, and never in
-/// the way of <c>/api</c>, <c>/link</c> or <c>/healthz</c>.
+/// the way of <c>/api</c>, <c>/link</c> or <c>/healthz</c>. The tests only read, so they share one agent with remote UI off
+/// (<see cref="StartedAgentFixture"/>); the test that turns remote UI on starts an agent of its own.
 /// </summary>
 [Trait("Category", "Ui")]
-public sealed class UiHostingTests : IDisposable
+public sealed class UiHostingTests(StartedAgentFixture fixture) : IClassFixture<StartedAgentFixture>
 {
     private const string LanAddress = "192.168.1.50";
 
-    private readonly TempDataDirectory _data = new();
-
-    public void Dispose() => _data.Dispose();
+    private TestAgent Agent => fixture.Agent;
 
     [Theory]
     [InlineData("/")]
@@ -28,8 +27,7 @@ public sealed class UiHostingTests : IDisposable
     [InlineData("/commands/some-id/edit")]
     public async Task The_root_and_client_routes_answer_with_the_app_page(string path)
     {
-        await using var agent = new TestAgent(_data.Path);
-        using HttpClient client = agent.CreateApiClient();
+        using HttpClient client = Agent.CreateApiClient();
 
         using HttpResponseMessage response = await TestAgent.SendAsync(client, HttpMethod.Get, path);
 
@@ -57,8 +55,7 @@ public sealed class UiHostingTests : IDisposable
     [InlineData("/_framework/blazor.webassembly.js")]
     public async Task The_files_of_the_app_and_its_component_library_are_served_locally(string path)
     {
-        await using var agent = new TestAgent(_data.Path);
-        using HttpClient client = agent.CreateApiClient();
+        using HttpClient client = Agent.CreateApiClient();
 
         using HttpResponseMessage response = await TestAgent.SendAsync(client, HttpMethod.Get, path);
 
@@ -72,8 +69,7 @@ public sealed class UiHostingTests : IDisposable
     [InlineData("/_content/QoffeeAutomat.Ui.Components/qoffeeautomat.js")]
     public async Task Static_files_are_revalidated_so_that_an_update_never_runs_stale_scripts(string path)
     {
-        await using var agent = new TestAgent(_data.Path);
-        using HttpClient client = agent.CreateApiClient();
+        using HttpClient client = Agent.CreateApiClient();
 
         using HttpResponseMessage response = await TestAgent.SendAsync(client, HttpMethod.Get, path);
 
@@ -84,8 +80,7 @@ public sealed class UiHostingTests : IDisposable
     [Fact]
     public async Task A_missing_file_is_a_404_and_not_the_app_page()
     {
-        await using var agent = new TestAgent(_data.Path);
-        using HttpClient client = agent.CreateApiClient();
+        using HttpClient client = Agent.CreateApiClient();
 
         using HttpResponseMessage response = await TestAgent.SendAsync(client, HttpMethod.Get, "/css/missing.css");
 
@@ -101,8 +96,7 @@ public sealed class UiHostingTests : IDisposable
     [InlineData("/local/v1/nothing-here")]
     public async Task The_app_page_never_shadows_the_api_the_link_or_the_health_check(string path)
     {
-        await using var agent = new TestAgent(_data.Path);
-        using HttpClient client = agent.CreateApiClient();
+        using HttpClient client = Agent.CreateApiClient();
 
         using HttpResponseMessage response = await TestAgent.SendAsync(client, HttpMethod.Get, path);
 
@@ -113,8 +107,7 @@ public sealed class UiHostingTests : IDisposable
     [Fact]
     public async Task The_real_endpoints_still_win_over_the_fallback()
     {
-        await using var agent = new TestAgent(_data.Path);
-        using HttpClient client = agent.CreateApiClient();
+        using HttpClient client = Agent.CreateApiClient();
 
         using HttpResponseMessage health = await TestAgent.SendAsync(client, HttpMethod.Get, "/healthz");
         using HttpResponseMessage me = await TestAgent.SendAsync(client, HttpMethod.Get, "/api/v1/auth/me");
@@ -128,8 +121,7 @@ public sealed class UiHostingTests : IDisposable
     [Fact]
     public async Task Other_methods_on_a_client_route_are_not_answered_with_the_app_page()
     {
-        await using var agent = new TestAgent(_data.Path);
-        using HttpClient client = agent.CreateApiClient();
+        using HttpClient client = Agent.CreateApiClient();
 
         using HttpResponseMessage response = await TestAgent.SendAsync(client, HttpMethod.Post, "/login", json: "{}");
 
@@ -139,8 +131,7 @@ public sealed class UiHostingTests : IDisposable
     [Fact]
     public async Task Other_pcs_get_neither_the_app_page_nor_its_files_while_remote_ui_is_off()
     {
-        await using var agent = new TestAgent(_data.Path);
-        using HttpClient client = agent.CreateApiClient();
+        using HttpClient client = Agent.CreateApiClient();
 
         foreach (string path in new[] { "/", "/login", "/index.html", "/_framework/blazor.webassembly.js", "/icon.svg" })
         {
@@ -159,6 +150,7 @@ public sealed class UiHostingTests : IDisposable
     [Fact]
     public async Task Other_pcs_get_the_app_page_once_remote_ui_is_on()
     {
+        // Turns remote UI on: an agent of its own, never the shared one.
         await using ApiTestHost host = await ApiTestHost.StartAsync();
         using HttpResponseMessage saved = await host.PutAsync("/api/v1/settings", "{\"schemaVersion\":1,\"name\":\"PC\",\"remoteUi\":true}");
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
@@ -173,8 +165,7 @@ public sealed class UiHostingTests : IDisposable
     [Fact]
     public async Task The_published_app_page_loads_nothing_from_another_host()
     {
-        await using var agent = new TestAgent(_data.Path);
-        using HttpClient client = agent.CreateApiClient();
+        using HttpClient client = Agent.CreateApiClient();
 
         using HttpResponseMessage response = await TestAgent.SendAsync(client, HttpMethod.Get, "/");
         string html = await response.Content.ReadAsStringAsync();

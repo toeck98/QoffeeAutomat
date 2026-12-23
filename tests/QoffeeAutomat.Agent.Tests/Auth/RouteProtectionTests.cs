@@ -12,11 +12,15 @@ namespace QoffeeAutomat.Agent.Tests.Auth;
 /// <summary>
 /// The management API is closed unless a route is documented as open (T212, PLAN.md S08, D-017). The
 /// tests enumerate the endpoint data source, so a route added later is covered without touching them.
+/// The tests that only read (requests without a session, the endpoints, the host guard) share one agent without the first-run setup
+/// (<see cref="StartedAgentFixture"/>); the tests that set the password or make a pairing attempt start an agent of their own.
 /// </summary>
 [Trait("Category", "Auth")]
-public sealed partial class RouteProtectionTests : IDisposable
+public sealed partial class RouteProtectionTests(StartedAgentFixture fixture) : IClassFixture<StartedAgentFixture>, IDisposable
 {
     private readonly TempDataDirectory _data = new();
+
+    private TestAgent Shared => fixture.Agent;
 
     public void Dispose() => _data.Dispose();
 
@@ -26,7 +30,7 @@ public sealed partial class RouteProtectionTests : IDisposable
     [Fact]
     public async Task Every_api_route_except_the_documented_exceptions_returns_401_without_a_session()
     {
-        await using var agent = new TestAgent(_data.Path);
+        TestAgent agent = Shared;
         using HttpClient client = agent.CreateApiClient();
         List<(string Method, string Path, string Pattern)> routes = ApiRoutes(agent);
 
@@ -58,8 +62,7 @@ public sealed partial class RouteProtectionTests : IDisposable
     [Fact]
     public void Only_the_documented_routes_allow_anonymous_access()
     {
-        using var agent = new TestAgent(_data.Path);
-        EndpointDataSource source = agent.Services.GetRequiredService<EndpointDataSource>();
+        EndpointDataSource source = Shared.Services.GetRequiredService<EndpointDataSource>();
 
         string[] anonymous =
         [
@@ -77,8 +80,7 @@ public sealed partial class RouteProtectionTests : IDisposable
     [Fact]
     public void Every_api_route_requires_the_management_policy_unless_it_is_documented_as_open()
     {
-        using var agent = new TestAgent(_data.Path);
-        EndpointDataSource source = agent.Services.GetRequiredService<EndpointDataSource>();
+        EndpointDataSource source = Shared.Services.GetRequiredService<EndpointDataSource>();
 
         foreach (RouteEndpoint endpoint in source.Endpoints.OfType<RouteEndpoint>().Where(endpoint => IsApi(endpoint.RoutePattern)))
         {
@@ -101,6 +103,7 @@ public sealed partial class RouteProtectionTests : IDisposable
     [Fact]
     public async Task Health_pairing_and_static_paths_stay_outside_the_api_protection()
     {
+        // A wrong pairing code counts as a failed attempt: an agent of its own, never the shared one.
         await using var agent = new TestAgent(_data.Path);
         using HttpClient client = agent.CreateApiClient();
 
@@ -122,6 +125,7 @@ public sealed partial class RouteProtectionTests : IDisposable
     [Fact]
     public async Task The_management_api_is_only_served_to_this_pc_while_remote_ui_is_off()
     {
+        // Sets the password and makes a sign-in attempt: an agent of its own, never the shared one.
         await using var agent = new TestAgent(_data.Path);
         using HttpClient client = agent.CreateApiClient();
         string cookie = await agent.SetUpAsync(client);
@@ -145,8 +149,7 @@ public sealed partial class RouteProtectionTests : IDisposable
     [InlineData("LOCALHOST")]
     public async Task The_loopback_listener_accepts_loopback_host_names(string host)
     {
-        await using var agent = new TestAgent(_data.Path);
-        using HttpClient client = agent.CreateApiClient();
+        using HttpClient client = Shared.CreateApiClient();
 
         using HttpResponseMessage response = await SendWithHostAsync(client, "/healthz", host);
 
@@ -159,8 +162,7 @@ public sealed partial class RouteProtectionTests : IDisposable
     [InlineData("/")]
     public async Task The_loopback_listener_rejects_a_foreign_host_name_against_dns_rebinding(string path)
     {
-        await using var agent = new TestAgent(_data.Path);
-        using HttpClient client = agent.CreateApiClient();
+        using HttpClient client = Shared.CreateApiClient();
 
         using HttpResponseMessage response = await SendWithHostAsync(client, path, "attacker.example:8480");
 
@@ -171,8 +173,7 @@ public sealed partial class RouteProtectionTests : IDisposable
     [Fact]
     public async Task The_host_guard_leaves_https_requests_with_a_lan_host_name_alone()
     {
-        await using var agent = new TestAgent(_data.Path);
-        using HttpClient client = agent.CreateApiClient(https: true);
+        using HttpClient client = Shared.CreateApiClient(https: true);
 
         using HttpResponseMessage response = await SendWithHostAsync(client, "/healthz", "gaming-pc.lan:8481");
 

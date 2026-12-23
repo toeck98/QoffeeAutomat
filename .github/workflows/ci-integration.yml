@@ -92,9 +92,13 @@ jobs:
         run: ruff format --check .
       - name: Mypy
         run: mypy custom_components/qoffeeautomat
+      # pytest-xdist and pytest-cov come with pytest-homeassistant-custom-component; with
+      # -n auto pytest-cov combines the coverage of the workers into .coverage.
       - name: Pytest with coverage
         run: >-
           pytest tests_integration
+          -n auto
+          --durations=20
           --cov=custom_components.qoffeeautomat
           --cov-report=term-missing
           --cov-report=xml

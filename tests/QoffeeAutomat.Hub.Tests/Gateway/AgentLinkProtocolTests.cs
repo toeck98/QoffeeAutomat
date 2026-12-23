@@ -27,12 +27,13 @@ public sealed class AgentLinkProtocolTests
         int sendQueueCapacity = 128,
         TimeSpan? handshakeTimeout = null,
         TimeSpan? sendTimeout = null,
-        IReadOnlyList<string>? features = null)
+        IReadOnlyList<string>? features = null,
+        TimeSpan? closeTimeout = null)
     {
         return new GatewayOptions
         {
             HandshakeTimeout = handshakeTimeout ?? TimeSpan.FromSeconds(5),
-            CloseTimeout = TimeSpan.FromSeconds(5),
+            CloseTimeout = closeTimeout ?? TimeSpan.FromSeconds(5),
             SendTimeout = sendTimeout ?? TimeSpan.FromSeconds(10),
             RequestTimeout = TimeSpan.FromSeconds(10),
             MaxFrameBytes = maxFrameBytes,
@@ -288,7 +289,10 @@ public sealed class AgentLinkProtocolTests
     [Fact]
     public async Task An_agent_that_does_not_read_its_frames_is_disconnected_and_waiting_requests_fail()
     {
-        GatewayOptions options = Options(sendQueueCapacity: 2, sendTimeout: TimeSpan.FromSeconds(4));
+        // The full queue closes the connection; the writer, stuck on the stalled client_hello, never gets to the close frame, so the close timer
+        // (a real timer, also with the manual clock of the test hub) drops the agent. A short close timeout ends the test in about a second instead of at the send timeout;
+        // the send timeout stays long, so the stalled client_hello is still in the socket while the runs fill the queue, even on a busy runner.
+        GatewayOptions options = Options(sendQueueCapacity: 2, sendTimeout: TimeSpan.FromSeconds(4), closeTimeout: TimeSpan.FromSeconds(1));
         await using GatewayRig rig = await StartAsync(options);
         (ScriptedAgentSocket socket, Task serving) = Serve(rig, stall: true);
         socket.SendText(ScriptedAgent.Hello(AgentId, FirstRev));

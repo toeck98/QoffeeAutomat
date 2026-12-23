@@ -1,0 +1,6 @@
+# Dependencies of the end-to-end tests in tests/e2e (workflow e2e.yml).
+# Install with: python -m pip install -r requirements-e2e.txt
+# The drivers use only the standard library, so pytest is all they need; the version is the one
+# that pytest-homeassistant-custom-component in requirements-dev.txt pins (looked up on 2026-12-23,
+# PLAN.md S01 rule 9). Dependabot keeps it current.
+pytest==9.0.3

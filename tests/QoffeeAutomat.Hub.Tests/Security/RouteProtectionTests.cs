@@ -6,15 +6,17 @@ namespace QoffeeAutomat.Hub.Tests.Security;
 
 /// <summary>
 /// Every route below /api/v1 needs authentication, except the documented first-run setup and sign-in routes (T903). The routes are
-/// enumerated from the endpoints that are really mapped, so a new route that is open by mistake fails here.
+/// enumerated from the endpoints that are really mapped, so a new route that is open by mistake fails here. The tests only read or send requests
+/// that the hub refuses, so they share one hub with the setup done (<see cref="HubHostFixture"/>); the test of the setup and sign-in routes makes
+/// a failed sign-in attempt on a hub of its own.
 /// </summary>
 [Trait("Category", "Security")]
-public sealed class RouteProtectionTests
+public sealed class RouteProtectionTests(HubHostFixture fixture) : IClassFixture<HubHostFixture>
 {
     [Fact]
     public async Task The_anonymous_routes_are_exactly_the_documented_setup_and_login_routes()
     {
-        await using HubTestHost host = await HubTestHost.StartAsync();
+        HubTestHost host = fixture.Host;
 
         IReadOnlyList<HubOperation> all = HubRoutes.All(host);
         string[] anonymous = [.. all.Where(operation => operation.Anonymous).Select(operation => operation.Key).Order(StringComparer.Ordinal)];
@@ -29,7 +31,7 @@ public sealed class RouteProtectionTests
     [Fact]
     public async Task Every_other_operation_names_an_authorization_policy()
     {
-        await using HubTestHost host = await HubTestHost.StartAsync();
+        HubTestHost host = fixture.Host;
 
         foreach (HubOperation operation in HubRoutes.All(host).Where(operation => !operation.Anonymous))
         {
@@ -40,7 +42,7 @@ public sealed class RouteProtectionTests
     [Fact]
     public async Task Every_other_operation_answers_401_without_credentials()
     {
-        await using HubTestHost host = await HubTestHost.StartAsync();
+        HubTestHost host = fixture.Host;
         IReadOnlyList<HubOperation> protectedOperations = [.. HubRoutes.All(host).Where(operation => !operation.Anonymous)];
 
         Assert.NotEmpty(protectedOperations);
@@ -56,7 +58,7 @@ public sealed class RouteProtectionTests
     [Fact]
     public async Task A_made_up_session_or_a_made_up_token_is_no_credential()
     {
-        await using HubTestHost host = await HubTestHost.StartAsync();
+        HubTestHost host = fixture.Host;
         var forged = host.CreateClient();
         forged.Cookie = "qoffeeautomat.hub.session=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
         var guessed = host.CreateClient();
@@ -76,7 +78,7 @@ public sealed class RouteProtectionTests
     [Fact]
     public async Task The_openapi_document_and_the_hub_identity_need_authentication_but_healthz_does_not()
     {
-        await using HubTestHost host = await HubTestHost.StartAsync();
+        HubTestHost host = fixture.Host;
 
         using HttpResponseMessage openApi = await host.Anonymous.GetAsync(HubRoutes.OpenApiPath);
         using HttpResponseMessage hub = await host.Anonymous.GetAsync("/api/v1/hub");
@@ -91,7 +93,8 @@ public sealed class RouteProtectionTests
     [Fact]
     public async Task The_documented_open_routes_work_without_credentials()
     {
-        await using HubTestHost host = HubTestHost.StartFresh();
+        // Needs the setup still open and counts a failed sign-in: a hub of its own, never the shared one.
+        await using HubTestHost host = await HubTestHost.StartFreshAsync();
 
         using HttpResponseMessage state = await host.Anonymous.GetAsync("/api/v1/auth/setup");
         using HttpResponseMessage login = await host.Anonymous.PostAsync("/api/v1/auth/login", HubApiClient.Json(("username", "nobody"), ("password", "not the password")));
@@ -104,7 +107,7 @@ public sealed class RouteProtectionTests
     [Fact]
     public async Task Api_answers_are_not_cached_and_carry_no_sniffing_hints()
     {
-        await using HubTestHost host = await HubTestHost.StartAsync();
+        HubTestHost host = fixture.Host;
 
         using HttpResponseMessage response = await host.Admin.GetAsync("/api/v1/hub");
 

@@ -13,8 +13,12 @@ namespace QoffeeAutomat.Hub.Tests.Metrics;
 /// Time is simulated: the clock moves one second per step and the collector flushes every 5 seconds and runs its roll-up job every minute, as it does in the hub. The CPU time of
 /// the process is divided by the simulated time, which is the share of one core that the hub would use; the frames are built before the measurement so that the test's own
 /// work is not counted. The test writes its measurements to the test output (run with <c>--logger "console;verbosity=detailed"</c>); <c>docs/user/hub-sizing.md</c> explains them.
+/// The CPU time is that of the whole process, so the class runs on its own, after the parallel test classes (<see cref="ProcessStateGroup"/>): the hosts of other tests
+/// must not count, and the throughput limits must not depend on what else runs.
 /// </summary>
 [Trait("Category", "Metrics")]
+[Trait("Category", "Load")]
+[Collection(ProcessStateGroup.Name)]
 public sealed class MetricLoadTests(ITestOutputHelper output)
 {
     private const int Agents = 50;

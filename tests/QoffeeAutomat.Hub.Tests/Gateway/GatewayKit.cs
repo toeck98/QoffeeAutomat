@@ -2,14 +2,14 @@ using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using QoffeeAutomat.Agent.Discovery;
 using QoffeeAutomat.Agent.Hosting;
 using QoffeeAutomat.Agent.Hub;
 using QoffeeAutomat.Agent.Link.Outbound;
+using QoffeeAutomat.Agent.Tests;
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Contracts.Link;
 using QoffeeAutomat.Core.Commands;
@@ -293,25 +293,32 @@ internal sealed class HubTestLink : IOutboundWebSocketConnector, IHubHttpClientF
     }
 }
 
-/// <summary>The agent as a test hosts it: the whole agent on the simulated platform in a temporary data directory, dialling the in-process hub.</summary>
+/// <summary>
+/// The agent as a test hosts it: the whole agent on the simulated platform in a temporary data directory, dialling the in-process hub. It is built by
+/// <see cref="AgentHost.Build"/> on the <c>TestServer</c> (see <see cref="InMemoryApp"/>) and starts on <see cref="StartAsync"/> or on first use.
+/// </summary>
 internal sealed class SimulatedAgent : IAsyncDisposable
 {
     public const string CommandId = "set_level";
 
+    /// <summary>The name of the product assembly of the agent.</summary>
+    private const string ApplicationName = "QoffeeAutomat.Agent";
+
     private readonly TempDirectory _data = new();
-    private readonly AgentFactory _factory;
+    private readonly InMemoryApp _app;
 
     public SimulatedAgent(HubTestHost hub)
     {
         Link = new HubTestLink(hub);
-        _factory = new AgentFactory(_data.Path, Link, Launcher);
+        _app = new InMemoryApp(Build);
     }
 
     public HubTestLink Link { get; }
 
     public QuietLauncher Launcher { get; } = new();
 
-    public IServiceProvider Services => _factory.Services;
+    /// <summary>The services of the running agent; starts it on first use.</summary>
+    public IServiceProvider Services => _app.Services;
 
     public string Id => Services.GetRequiredService<AgentIdentity>().Current().Id;
 
@@ -326,6 +333,9 @@ internal sealed class SimulatedAgent : IAsyncDisposable
     public QoffeeAutomat.Core.Events.IEventBus Events => Services.GetRequiredService<QoffeeAutomat.Core.Events.IEventBus>();
 
     public string? Credential => Manager.GetStateAsync(CancellationToken.None).GetAwaiter().GetResult()?.Credential;
+
+    /// <summary>Builds and starts the agent; later calls wait for the same start.</summary>
+    public Task StartAsync() => _app.StartAsync();
 
     /// <summary>Joins the hub with an enrollment string.</summary>
     public async Task JoinAsync(string enrollmentString)
@@ -355,67 +365,54 @@ internal sealed class SimulatedAgent : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        await _factory.DisposeAsync();
+        await _app.DisposeAsync();
         _data.Dispose();
     }
 
-    /// <summary>The agent in an in-process test server, without anything that touches the network of the machine.</summary>
-    private sealed class AgentFactory : WebApplicationFactory<QoffeeAutomat.Agent.Program>
+    private WebApplication Build()
     {
-        private readonly string _dataDirectory;
-        private readonly HubTestLink _link;
-        private readonly QuietLauncher _launcher;
+        // Everything is passed per host, nothing through the environment of the process: the simulated platform, the data directory and the
+        // options of ASP.NET Core (see InMemoryApp.HostArguments).
+        var options = new AgentOptions(
+            DataDir: _data.Path,
+            Platform: "simulated",
+            PassThrough: InMemoryApp.HostArguments(ApplicationName));
+        return AgentHost.Build(options, ConfigureServices);
+    }
 
-        static AgentFactory()
+    /// <summary>The agent in an in-process test server, without anything that touches the network of the machine.</summary>
+    private void ConfigureServices(IServiceCollection services)
+    {
+        InMemoryApp.UseTestServer(services);
+        services.RemoveAll<IAppPaths>();
+        services.AddSingleton<IAppPaths>(AppPaths.ForRoot(_data.Path));
+
+        // Nothing touches the network of the machine: no multicast DNS, no network change events, no real process.
+        services.RemoveAll<IServiceAdvertiser>();
+        services.AddSingleton<IServiceAdvertiser>(provider => provider.GetRequiredService<SimulatedPlatform>().Advertiser);
+        services.RemoveAll<INetworkChangeSource>();
+        services.AddSingleton<INetworkChangeSource, NoNetworkChanges>();
+        services.RemoveAll<IProcessLauncher>();
+        services.AddSingleton<IProcessLauncher>(Launcher);
+
+        // The hub link dials the in-process hub, quickly and without jitter.
+        services.RemoveAll<OutboundOptions>();
+        services.AddSingleton(new OutboundOptions
         {
-            // Prevent WebApplication.CreateBuilder from allocating Linux inotify FileSystemWatchers on every test host.
-            Environment.SetEnvironmentVariable("DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE", "false");
+            BackoffMin = TimeSpan.FromMilliseconds(20),
+            BackoffMax = TimeSpan.FromMilliseconds(80),
+            ConnectTimeout = TimeSpan.FromSeconds(5),
+            Random = () => 1.0,
+        });
+        services.RemoveAll<IOutboundWebSocketConnector>();
+        services.AddSingleton<IOutboundWebSocketConnector>(Link);
+        services.RemoveAll<IHubHttpClientFactory>();
+        services.AddSingleton<IHubHttpClientFactory>(Link);
+        services.RemoveAll<HubLinkOptions>();
+        services.AddSingleton(new HubLinkOptions { PendingDelayScale = 0.01 });
 
-            // The entry point starts the host with an empty command line, which on Linux would select the real Linux platform; the tests run on the simulated one.
-            Environment.SetEnvironmentVariable("QOFFEE_PLATFORM", "simulated");
-        }
-
-        public AgentFactory(string dataDirectory, HubTestLink link, QuietLauncher launcher)
-        {
-            _dataDirectory = dataDirectory;
-            _link = link;
-            _launcher = launcher;
-        }
-
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            ArgumentNullException.ThrowIfNull(builder);
-
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IAppPaths>();
-                services.AddSingleton<IAppPaths>(AppPaths.ForRoot(_dataDirectory));
-
-                // Nothing touches the network of the machine: no multicast DNS, no network change events, no real process.
-                services.RemoveAll<IServiceAdvertiser>();
-                services.AddSingleton<IServiceAdvertiser>(provider => provider.GetRequiredService<SimulatedPlatform>().Advertiser);
-                services.RemoveAll<INetworkChangeSource>();
-                services.AddSingleton<INetworkChangeSource, NoNetworkChanges>();
-                services.RemoveAll<IProcessLauncher>();
-                services.AddSingleton<IProcessLauncher>(_launcher);
-
-                // The hub link dials the in-process hub, quickly and without jitter.
-                services.RemoveAll<OutboundOptions>();
-                services.AddSingleton(new OutboundOptions
-                {
-                    BackoffMin = TimeSpan.FromMilliseconds(20),
-                    BackoffMax = TimeSpan.FromMilliseconds(80),
-                    ConnectTimeout = TimeSpan.FromSeconds(5),
-                    Random = () => 1.0,
-                });
-                services.RemoveAll<IOutboundWebSocketConnector>();
-                services.AddSingleton<IOutboundWebSocketConnector>(_link);
-                services.RemoveAll<IHubHttpClientFactory>();
-                services.AddSingleton<IHubHttpClientFactory>(_link);
-                services.RemoveAll<HubLinkOptions>();
-                services.AddSingleton(new HubLinkOptions { PendingDelayScale = 0.01 });
-            });
-        }
+        // Should a test set the management password of the agent, it costs 1 000 iterations, not 600 000 (the hub's side is in InMemoryHub).
+        FastTestPasswordHasher.Use(services);
     }
 }
 
@@ -476,9 +473,9 @@ internal sealed class GatewayRig : IAsyncDisposable
     };
 
     /// <param name="options">The options of the gateway; null uses <see cref="FastOptions"/>.</param>
-    /// <param name="withUsers">True to create an operator and a viewer next to the administrator; each account costs a password hash.</param>
+    /// <param name="withUsers">True to create and sign in an operator and a viewer next to the administrator; only tests that use <see cref="HubTestHost.Operator"/> or <see cref="HubTestHost.Viewer"/> need them.</param>
     /// <param name="configure">Changes the service collection of the hub after the gateway options are set, for example to replace the metric options.</param>
-    public static async Task<GatewayRig> StartAsync(GatewayOptions? options = null, bool withUsers = true, Action<IServiceCollection>? configure = null)
+    public static async Task<GatewayRig> StartAsync(GatewayOptions? options = null, bool withUsers = false, Action<IServiceCollection>? configure = null)
     {
         HubTestHost hub = await HubTestHost.StartAsync(
             withUsers: withUsers,
@@ -508,6 +505,7 @@ internal sealed class GatewayRig : IAsyncDisposable
     {
         var agent = new SimulatedAgent(Hub);
         _agents.Add(agent);
+        await agent.StartAsync();
         if (withCommand)
         {
             _ = await agent.AddCommandAsync();

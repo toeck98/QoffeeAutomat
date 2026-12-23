@@ -199,7 +199,8 @@ on that date and should be re-checked when the related task starts.
 ├── tests/
 │   ├── QoffeeAutomat.Contracts.Tests/
 │   ├── QoffeeAutomat.Core.Tests/
-│   ├── QoffeeAutomat.Agent.Tests/           (WebApplicationFactory, link and API tests)
+│   ├── QoffeeAutomat.Agent.Tests/           (AgentHost on TestServer, link and API tests)
+│   ├── QoffeeAutomat.Hub.Tests/             (HubHost on TestServer; Linux only, D-024)  (M9)
 │   ├── QoffeeAutomat.Platform.Windows.Tests/ (run on windows-latest only)
 │   ├── QoffeeAutomat.Ui.Tests/              (bUnit)
 │   └── e2e/                                (docker compose: Home Assistant + agent)
@@ -1026,15 +1027,15 @@ concurrency groups and actions pinned by commit SHA:
 
 | File | Trigger | Content |
 |------|---------|---------|
-| `ci-dotnet.yml` | PR, push to main (path filtered) | restore, `dotnet format --verify-no-changes`, build with warnings as errors, tests with coverage on `ubuntu-latest` and `windows-latest`, upload test results. |
-| `ci-integration.yml` | PR, push to main (path filtered) | ruff, mypy, pytest with coverage, hassfest action, HACS validation action. |
+| `ci-dotnet.yml` | PR, push to main (path filtered) | `dotnet format --verify-no-changes` in a parallel job `format`; restore, build with warnings as errors and tests on `ubuntu-latest` and `windows-latest`, with coverage on `ubuntu-latest` only; `Hub.Tests` run on `ubuntu-latest` only, as the hub is Linux-only (D-024); one `.trx` file per test project is uploaded as test results; the Playwright browser of the UI smoke test is cached. |
+| `ci-integration.yml` | PR, push to main (path filtered) | ruff, mypy, pytest with coverage in parallel workers (`pytest-xdist`), hassfest action, HACS validation action. |
 | `ci-protocol.yml` | PR touching `protocol/` | Schema lint and fixture validation. |
 | `ci-meta.yml` | PR | Plan validation (`scripts/plan/validate.py`), actionlint, workflow security lint, markdown link check. |
 | `pr-title.yml` | PR | Conventional Commit title check. |
 | `labeler.yml` | PR | Path-based labels. |
 | `codeql.yml` | PR, push, weekly | CodeQL for `csharp`, `python`, `actions`. |
 | `dependency-review.yml` | PR | Blocks vulnerable or disallowed-license dependencies. |
-| `e2e.yml` | nightly, manual, release PRs | Docker compose end-to-end test with Home Assistant (T508). |
+| `e2e.yml` | nightly, manual, release PRs | Docker compose end-to-end test with Home Assistant (T508); the images are built first with a Buildx layer cache in the GitHub Actions cache. |
 | `release-please.yml` | push to main | Maintains the release PR; when it is merged, creates the tag and a draft GitHub release and calls `release.yml`. |
 | `release.yml` | called by `release-please.yml`, manual for prereleases | Builds artifacts, checksums, SBOM, attestations and signatures, attaches them to the draft release and then publishes it (S13). |
 | `docs.yml` | push to main (docs paths) | Builds MkDocs and deploys to GitHub Pages. |
@@ -1104,9 +1105,9 @@ python scripts/plan/validate.py
 | Layer | Tooling | Notes |
 |-------|---------|-------|
 | .NET unit | xUnit, coverage through `dotnet test` | Core and Contracts at 80 % line coverage or more. |
-| .NET integration | `WebApplicationFactory`, real WebSocket and HTTP against the in-memory host with `Platform.Simulated` | Covers link server, pairing, API, auth. |
+| .NET integration | `AgentHost.Build` and `HubHost.Build` with `Platform.Simulated` on the in-memory `TestServer` (`Microsoft.AspNetCore.TestHost`, no `WebApplicationFactory`), real WebSocket and HTTP against it | Covers link server, pairing, API, auth, hub. Each host gets its options, its data directory and its services passed in, nothing through process-wide environment variables, so test classes run in parallel; read-only test classes share one host through `IClassFixture`, and classes that touch process-wide state (console, CPU time of the process) run in a collection with `DisableParallelization`. |
 | Protocol conformance | Shared fixtures validated by both languages | Fails CI when either side drifts. |
-| Windows | Tests on `windows-latest`; manual checklist for session features | Tasks carry `human_verify: true` where needed. |
+| Windows | Tests on `windows-latest`; manual checklist for session features | Tasks carry `human_verify: true` where needed. `QoffeeAutomat.Hub.Tests` run on Linux only, as the hub is Linux-only (D-024); the Windows job passes `-p:ExcludeHubTests=true`. |
 | UI | bUnit for components, Playwright smoke test against the agent with `Platform.Simulated` | |
 | Integration | `pytest-homeassistant-custom-component`, fake agent server replaying fixtures | Config flow at 100 % coverage (quality scale rule). |
 | End to end | Docker compose: Home Assistant container and Linux agent with `Platform.Simulated` | Pairs, checks entities, runs a command with variables. |

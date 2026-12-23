@@ -5,8 +5,8 @@ using QoffeeAutomat.Hub.Hosting;
 namespace QoffeeAutomat.Hub;
 
 /// <summary>
-/// Entry point of the hub: <c>qoffeeautomat-hub [options]</c> (PLAN.md S20, T902). The class is public and not static so that
-/// <c>WebApplicationFactory&lt;Program&gt;</c> can start the host in tests.
+/// Entry point of the hub: <c>qoffeeautomat-hub [options]</c> (PLAN.md S20, T902). The test hosts do not use the entry point but build
+/// the hub with <see cref="HubHost.Build"/> on the in-memory test server.
 /// </summary>
 public sealed class Program
 {

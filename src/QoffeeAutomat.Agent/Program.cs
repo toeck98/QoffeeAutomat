@@ -8,8 +8,8 @@ namespace QoffeeAutomat.Agent;
 
 /// <summary>
 /// Entry point of the agent: <c>qoffeeautomat [run|version|service|emit|state|reset-password] [options]</c> (PLAN.md T201).
-/// The class is public and not static so that <c>WebApplicationFactory&lt;Program&gt;</c> can start the
-/// host in tests.
+/// The class is public so that the command-line tests can call <see cref="Main"/>; the test hosts do not use the
+/// entry point but build the agent with <see cref="AgentHost.Build"/> on the in-memory test server.
 /// </summary>
 public sealed class Program
 {

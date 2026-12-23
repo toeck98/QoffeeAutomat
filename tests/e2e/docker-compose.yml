@@ -13,6 +13,9 @@ name: qoffeeautomat-e2e
 
 services:
   agent:
+    # A fixed tag, so that a prebuilt image can be used: e2e.yml builds it with a layer cache and pytest then runs
+    # with E2E_NO_BUILD=1 (`docker compose up --no-build`).
+    image: qoffeeautomat-e2e-agent:local
     build:
       context: ../..
       dockerfile: tests/e2e/agent.Dockerfile

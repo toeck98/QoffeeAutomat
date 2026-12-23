@@ -17,6 +17,13 @@ name: e2e
 # Runs every night, on demand, and on pull requests that carry the label `release`. The
 # matrix tests the `stable` and the `beta` Home Assistant image. This workflow is not part
 # of the required checks of ordinary pull requests.
+#
+# The images of the stacks are built before pytest with Buildx and a layer cache in the
+# GitHub Actions cache (scope `e2e-agent` for tests/e2e/agent.Dockerfile, shared by both
+# jobs, and `e2e-hub` for packaging/hub/Dockerfile), loaded into Docker under the tags of
+# the compose files, and pytest starts the stacks with E2E_NO_BUILD=1 (`docker compose up
+# --no-build`). The cache needs no extra token permission. The drivers only need pytest
+# (requirements-e2e.txt).
 
 on:
   schedule:
@@ -61,14 +68,31 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
-          cache-dependency-path: requirements-dev.txt
+          cache-dependency-path: requirements-e2e.txt
       - name: Install dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: python -m pip install -r requirements-e2e.txt
       - name: Validate the compose file
         run: docker compose -f tests/e2e/docker-compose.yml config --quiet
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The tag is the `image` of the agent service in tests/e2e/docker-compose.yml.
+      - name: Build the agent image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: tests/e2e/agent.Dockerfile
+          tags: qoffeeautomat-e2e-agent:local
+          push: false
+          load: true
+          provenance: false
+          cache-from: type=gha,scope=e2e-agent
+          cache-to: type=gha,mode=max,scope=e2e-agent
       - name: Run the end-to-end test
         # The hub scenario in tests/e2e/hub has its own stack and its own job below.
-        # Disable pytest-homeassistant-custom-component / pytest-socket so E2E tests can talk to Docker containers.
+        # -p no:... keeps pytest-homeassistant-custom-component / pytest-socket out when they are installed (as in a
+        # development environment), so the tests can talk to the Docker containers.
+        env:
+          E2E_NO_BUILD: "1"
         run: pytest tests/e2e --ignore=tests/e2e/hub -p no:homeassistant -p no:socket -v
       - name: Collect the container logs
         if: failure()
@@ -115,13 +139,41 @@ jobs:
         with:
           python-version: "3.14"
           cache: pip
-          cache-dependency-path: requirements-dev.txt
+          cache-dependency-path: requirements-e2e.txt
       - name: Install dependencies
-        run: python -m pip install -r requirements-dev.txt
+        run: python -m pip install -r requirements-e2e.txt
       - name: Validate the compose file
         run: docker compose -f tests/e2e/hub/docker-compose.yml config --quiet
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The tags are the `image` of the services in tests/e2e/hub/docker-compose.yml.
+      - name: Build the hub image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: packaging/hub/Dockerfile
+          tags: qoffeeautomat-e2e-hub:local
+          push: false
+          load: true
+          provenance: false
+          cache-from: type=gha,scope=e2e-hub
+          cache-to: type=gha,mode=max,scope=e2e-hub
+      - name: Build the agent image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: tests/e2e/agent.Dockerfile
+          tags: qoffeeautomat-e2e-hub-agent:local
+          push: false
+          load: true
+          provenance: false
+          cache-from: type=gha,scope=e2e-agent
+          cache-to: type=gha,mode=max,scope=e2e-agent
       - name: Run the hub end-to-end test
-        # Disable pytest-homeassistant-custom-component / pytest-socket so E2E tests can talk to Docker containers.
+        # -p no:... keeps pytest-homeassistant-custom-component / pytest-socket out when they are installed (as in a
+        # development environment), so the tests can talk to the Docker containers.
+        env:
+          E2E_NO_BUILD: "1"
         run: pytest tests/e2e/hub -p no:homeassistant -p no:socket -v
       - name: Collect the container logs
         if: failure()

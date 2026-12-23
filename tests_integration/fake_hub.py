@@ -108,7 +108,9 @@ class FakeHub:
         app = web.Application()
         app.router.add_post("/hub/v1/pair", self._pair)
         app.router.add_get("/hub/v1/fleet", self._fleet)
-        runner = web.AppRunner(app, handle_signals=False)
+        # stop() aborts the connections first, so the graceful shutdown of aiohttp has
+        # nothing to wait for; the short timeout only bounds what is still in flight.
+        runner = web.AppRunner(app, handle_signals=False, shutdown_timeout=1.0)
         await runner.setup()
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -120,10 +122,17 @@ class FakeHub:
         self._runner = runner
 
     async def stop(self) -> None:
-        """Close all connections and stop listening."""
+        """Abort all connections and stop listening (calling it again does nothing).
+
+        An open WebSocket would hold ``runner.cleanup()`` until the shutdown timeout,
+        and a graceful TLS close would leave the SSL shutdown timer of asyncio running,
+        so the connections are aborted first.
+        """
         runner, self._runner = self._runner, None
-        if runner is not None:
-            await runner.cleanup()
+        if runner is None:
+            return
+        self.drop_connections()
+        await runner.cleanup()
 
     # -- agents --------------------------------------------------------------
 
@@ -235,10 +244,15 @@ class FakeHub:
         ]
 
     def drop_connections(self) -> None:
-        """Abort the TCP connections without a closing handshake."""
+        """Abort the TCP connections without a closing handshake.
+
+        Connections that are already closed are skipped, so this can run any number
+        of times.
+        """
         for connection in self.connections:
-            if connection.transport is not None:
-                connection.transport.abort()
+            transport = connection.transport
+            if transport is not None and not transport.is_closing():
+                transport.abort()
 
     async def close_connections(self, code: int) -> None:
         """Close every open connection with a WebSocket close code."""

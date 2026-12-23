@@ -16,40 +16,45 @@ public enum CreateUserOutcome
 /// <summary>
 /// The local accounts of the hub (PLAN.md S09 item 1, S20 "Hub security" item 1): the rules for names and passwords, the
 /// verification of a password, and the changes to an account together with the end of its sessions. Passwords are stored as salted
-/// PBKDF2-SHA256 hashes with at least 600 000 iterations (<see cref="PasswordHasher"/>).
+/// PBKDF2-SHA256 hashes with at least 600 000 iterations (<see cref="Pbkdf2PasswordHasher"/>, injected as <see cref="IPasswordHasher"/>).
 /// </summary>
 public sealed class UserService
 {
     private const int MinUsernameLength = 2;
     private const int MaxUsernameLength = 64;
 
-    // A hash of a random password: verifying against it takes as long as a real check, so the response time does not tell
-    // whether a user name exists.
-    private static readonly Lazy<string> DummyHash = new(
-        () => PasswordHasher.Hash(Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)),
-        LazyThreadSafetyMode.ExecutionAndPublication);
-
     private readonly UserStore _store;
     private readonly HubSessionStore _sessions;
     private readonly HubAuthOptions _options;
     private readonly TimeProvider _time;
+    private readonly IPasswordHasher _hasher;
+
+    // A hash of a random password, made by the same hasher as the real ones: verifying against it takes as long as a real check,
+    // so the response time does not tell whether a user name exists.
+    private readonly Lazy<string> _dummyHash;
 
     /// <summary>Creates the service.</summary>
     /// <param name="store">The table of accounts.</param>
     /// <param name="sessions">The sessions; they end when an account changes.</param>
     /// <param name="options">The password limits.</param>
     /// <param name="time">The clock.</param>
-    public UserService(UserStore store, HubSessionStore sessions, HubAuthOptions options, TimeProvider time)
+    /// <param name="hasher">Hashes and checks passwords; the product registers <see cref="Pbkdf2PasswordHasher"/>.</param>
+    public UserService(UserStore store, HubSessionStore sessions, HubAuthOptions options, TimeProvider time, IPasswordHasher hasher)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(sessions);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(hasher);
 
         _store = store;
         _sessions = sessions;
         _options = options;
         _time = time;
+        _hasher = hasher;
+        _dummyHash = new Lazy<string>(
+            () => hasher.Hash(Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture)),
+            LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     /// <summary>Checks a sign-in name: 2 to 64 characters, letters, digits and <c>. _ - @</c>, starting with a letter or digit.</summary>
@@ -142,10 +147,9 @@ public sealed class UserService
         }
 
         HubUserRecord? record = await _store.FindByUsernameAsync(username, cancellationToken).ConfigureAwait(false);
-        string hash = record?.PasswordHash ?? DummyHash.Value;
 
-        // 600 000 PBKDF2 iterations keep a core busy for a quarter of a second: not on the request thread.
-        bool matches = await Task.Run(() => PasswordHasher.Verify(password, hash), cancellationToken).ConfigureAwait(false);
+        // 600 000 PBKDF2 iterations keep a core busy for a quarter of a second: not on the request thread (the dummy hash is made there too).
+        bool matches = await Task.Run(() => _hasher.Verify(password, record?.PasswordHash ?? _dummyHash.Value), cancellationToken).ConfigureAwait(false);
         if (record is null || !matches || record.User.Disabled)
         {
             return null;
@@ -172,8 +176,7 @@ public sealed class UserService
         }
 
         HubUserRecord? record = await _store.FindByIdAsync(userId, cancellationToken).ConfigureAwait(false);
-        string hash = record?.PasswordHash ?? DummyHash.Value;
-        bool matches = await Task.Run(() => PasswordHasher.Verify(password, hash), cancellationToken).ConfigureAwait(false);
+        bool matches = await Task.Run(() => _hasher.Verify(password, record?.PasswordHash ?? _dummyHash.Value), cancellationToken).ConfigureAwait(false);
         return record is not null && matches;
     }
 
@@ -188,7 +191,7 @@ public sealed class UserService
         ArgumentNullException.ThrowIfNull(userId);
         ArgumentNullException.ThrowIfNull(newPassword);
 
-        string hash = await Task.Run(() => PasswordHasher.Hash(newPassword), cancellationToken).ConfigureAwait(false);
+        string hash = await Task.Run(() => _hasher.Hash(newPassword), cancellationToken).ConfigureAwait(false);
         bool found = await _store.SetPasswordHashAsync(userId, hash, _time.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         if (found)
         {
@@ -271,6 +274,6 @@ public sealed class UserService
             UpdatedAt: now,
             PasswordChangedAt: now,
             LastLoginAt: null);
-        return new HubUserRecord(user, PasswordHasher.Hash(password));
+        return new HubUserRecord(user, _hasher.Hash(password));
     }
 }

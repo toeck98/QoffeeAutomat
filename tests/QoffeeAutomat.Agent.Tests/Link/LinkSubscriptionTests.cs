@@ -18,6 +18,19 @@ public sealed class LinkSubscriptionTests
     private const string Cpu = SimulatedMetricProvider.CpuId;
     private const string Toggle = SimulatedMetricProvider.ToggleId;
 
+    /// <summary>
+    /// How long a test watches for a frame that must not come once a condition has shown that nothing produces one any more. It only
+    /// catches a frame on its way through the server; a negative check cannot fail by being short, it can only see less.
+    /// </summary>
+    private static readonly TimeSpan QuietWindow = TimeSpan.FromMilliseconds(300);
+
+    private static MetricEngine Engine(LinkTestHost host) => host.Agent.Services.GetRequiredService<MetricEngine>();
+
+    private static Func<JsonElement, bool> IsStateWith(string metric)
+    {
+        return frame => LinkTestClient.TypeOf(frame) == MessageTypes.State && LinkTestClient.MetricsOf(frame).Contains(metric);
+    }
+
     [Fact]
     public async Task A_subscription_is_answered_with_a_result_and_then_a_full_snapshot_of_exactly_the_subscribed_metrics()
     {
@@ -80,12 +93,11 @@ public sealed class LinkSubscriptionTests
         int afterSnapshot = client.IndexOf(snapshot) + 1;
         Assert.Contains(Cpu, LinkTestClient.MetricsOf(snapshot));
 
-        // The sine keeps changing while the counter, which also changes every second, stays at the value of the snapshot.
-        await client.WaitForAsync(
-            frame => LinkTestClient.TypeOf(frame) == MessageTypes.State && LinkTestClient.MetricsOf(frame).Contains(Cpu),
-            "a later value of the sine",
-            afterSnapshot);
-        await Task.Delay(1500);
+        // The sine keeps changing while the counter, which also changes every second, stays at the value of the snapshot. Two later
+        // values of the sine are two sampling cycles of one second each, sampled together with the counter: had the interval not been
+        // honoured, the counter would have come with them.
+        JsonElement firstChange = await client.WaitForAsync(IsStateWith(Cpu), "a later value of the sine", afterSnapshot);
+        await client.WaitForAsync(IsStateWith(Cpu), "a second later value of the sine", client.IndexOf(firstChange) + 1);
         Assert.DoesNotContain(
             client.FramesOf(MessageTypes.State, afterSnapshot),
             frame => LinkTestClient.MetricsOf(frame).Contains(Counter));
@@ -102,11 +114,11 @@ public sealed class LinkSubscriptionTests
         long second = await client.SendRequestAsync(MessageTypes.Subscribe, "\"metrics\":[\"" + Cpu + "\"]");
         JsonElement result = await client.WaitForResultAsync(second);
         int afterResult = client.IndexOf(result) + 1;
-        await client.WaitForAsync(
-            frame => LinkTestClient.TypeOf(frame) == MessageTypes.State && LinkTestClient.MetricsOf(frame).Contains(Cpu),
-            "the snapshot of the new subscription",
-            afterResult);
-        await Task.Delay(1500);
+        JsonElement snapshot = await client.WaitForAsync(IsStateWith(Cpu), "the snapshot of the new subscription", afterResult);
+
+        // The old feed is gone (the server ends it before it sends the result), and one more cycle of the new feed carries the sine only.
+        Assert.Equal(1, Engine(host).SubscriptionCount);
+        await client.WaitForAsync(IsStateWith(Cpu), "a later value of the sine", client.IndexOf(snapshot) + 1);
 
         Assert.All(
             client.FramesOf(MessageTypes.State, afterResult),
@@ -123,7 +135,11 @@ public sealed class LinkSubscriptionTests
 
         JsonElement result = await client.RequestAsync(MessageTypes.Subscribe, "\"metrics\":[]");
         int settled = client.Count;
-        await Task.Delay(1800);
+
+        // The server ends the feed before it sends the result, so the engine has no subscription left; the window only catches a
+        // frame that would still be on its way.
+        Assert.Equal(0, Engine(host).SubscriptionCount);
+        await Task.Delay(QuietWindow);
 
         Assert.True(result.GetProperty("ok").GetBoolean());
         Assert.Equal(settled, client.Count);
@@ -136,7 +152,10 @@ public sealed class LinkSubscriptionTests
         await using LinkTestClient client = await host.ConnectAsync();
 
         await client.RequestAsync(MessageTypes.GetManifest);
-        await Task.Delay(1500);
+
+        // Without a subscribe there is no feed at all; the window only catches a frame that would still be on its way.
+        Assert.Equal(0, Engine(host).SubscriptionCount);
+        await Task.Delay(QuietWindow);
 
         Assert.Empty(client.FramesOf(MessageTypes.State));
     }
@@ -178,9 +197,11 @@ public sealed class LinkSubscriptionTests
     {
         await using var host = new LinkTestHost();
         SimulatedMetricProvider sampler = host.Platform.Metrics;
+        MetricEngine engine = Engine(host);
 
-        // Nobody is connected: nothing is sampled.
-        await Task.Delay(1200);
+        // Nobody is connected: nothing is demanded, so a full poll samples nothing (a demanded metric that was never sampled is due at once).
+        await engine.PollAsync(CancellationToken.None);
+        Assert.Equal(0, engine.SubscriptionCount);
         Assert.Equal(0, sampler.SampleCallCount);
 
         await using LinkTestClient first = await host.ConnectAsync();
@@ -191,19 +212,23 @@ public sealed class LinkSubscriptionTests
 
         // One client leaves: the other still wants its metric, so sampling goes on.
         await first.CloseAsync();
-        await TestWait.UntilAsync(() => host.Server.ConnectionCount == 1, "the first client to be removed");
-        await Task.Delay(300);
+        await TestWait.UntilAsync(
+            () => host.Server.ConnectionCount == 1 && engine.SubscriptionCount == 1,
+            "the first client and its subscription to be removed");
         int whileOneIsLeft = sampler.SampleCallCount;
         await TestWait.UntilAsync(() => sampler.SampleCallCount >= whileOneIsLeft + 2, "sampling to go on for the second client");
 
-        // The last client leaves: the engine stops.
-        MetricEngine engine = host.Agent.Services.GetRequiredService<MetricEngine>();
+        // The last client leaves: the engine stops. The first poll waits for one that may still be running and settles the demand.
         await second.CloseAsync();
         await TestWait.UntilAsync(() => host.Server.ConnectionCount == 0 && engine.SubscriptionCount == 0, "the second client and its subscription to be removed");
         await engine.PollAsync(CancellationToken.None);
         int calls = sampler.SampleCallCount;
         int ids = sampler.SampledIdCount;
-        await Task.Delay(2500);
+
+        // Every simulated metric has an interval of one second: after more than that, a metric that was still demanded would be due,
+        // and the poll that follows would sample it no matter how late the background scheduler runs on a busy machine.
+        await Task.Delay(TimeSpan.FromMilliseconds(1200));
+        await engine.PollAsync(CancellationToken.None);
 
         Assert.Equal(calls, sampler.SampleCallCount);
         Assert.Equal(ids, sampler.SampledIdCount);

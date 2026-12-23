@@ -12,14 +12,21 @@ public sealed class PasswordService
 {
     private readonly ISecretStore _secrets;
     private readonly AuthOptions _options;
+    private readonly IPasswordHasher _hasher;
 
     /// <summary>Creates the service.</summary>
     /// <param name="secrets">Where the hash is kept.</param>
     /// <param name="options">The password length limits.</param>
-    public PasswordService(ISecretStore secrets, AuthOptions options)
+    /// <param name="hasher">Hashes and checks the password; the product registers <see cref="Pbkdf2PasswordHasher"/>.</param>
+    public PasswordService(ISecretStore secrets, AuthOptions options, IPasswordHasher hasher)
     {
+        ArgumentNullException.ThrowIfNull(secrets);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(hasher);
+
         _secrets = secrets;
         _options = options;
+        _hasher = hasher;
     }
 
     /// <summary>Tells whether a password has been set.</summary>
@@ -58,7 +65,7 @@ public sealed class PasswordService
     {
         ArgumentNullException.ThrowIfNull(password);
 
-        string hash = PasswordHasher.Hash(password);
+        string hash = _hasher.Hash(password);
         await _secrets.SetStringAsync(SecretNames.PasswordHash, hash, cancellationToken).ConfigureAwait(false);
     }
 
@@ -76,6 +83,6 @@ public sealed class PasswordService
         }
 
         string? stored = await _secrets.GetStringAsync(SecretNames.PasswordHash, cancellationToken).ConfigureAwait(false);
-        return stored is not null && PasswordHasher.Verify(password, stored);
+        return stored is not null && _hasher.Verify(password, stored);
     }
 }

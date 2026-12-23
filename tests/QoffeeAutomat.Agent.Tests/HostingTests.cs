@@ -1,11 +1,8 @@
 using System.Net;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using QoffeeAutomat.Agent.Hosting;
 using QoffeeAutomat.Core.Config;
@@ -87,17 +84,18 @@ public sealed class HostingTests : IDisposable
     }
 
     [Fact]
-    public async Task WebApplicationFactory_starts_the_host_with_a_temporary_data_directory()
+    public async Task The_in_memory_test_server_starts_the_host_with_a_temporary_data_directory()
     {
-        await using var factory = new AgentFactory(_data.Path);
-        using HttpClient client = factory.CreateClient();
+        await using var agent = new TestAgent(_data.Path);
+        await agent.StartAsync();
+        using HttpClient client = agent.CreateApiClient();
 
         using HttpResponseMessage response = await client.GetAsync(new Uri(AgentHost.HealthPath, UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
         // The config store loaded below the temporary directory and nowhere else.
-        var store = factory.Services.GetRequiredService<IConfigStore>();
+        var store = agent.Services.GetRequiredService<IConfigStore>();
         Assert.NotNull(store);
         Assert.True(Directory.Exists(Path.Combine(_data.Path, "config")) || Directory.GetDirectories(_data.Path).Length > 0);
     }
@@ -134,29 +132,5 @@ public sealed class HostingTests : IDisposable
     {
         IServerAddressesFeature feature = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!;
         return feature.Addresses;
-    }
-
-    private sealed class AgentFactory : WebApplicationFactory<Program>
-    {
-        private readonly string _dataDirectory;
-
-        static AgentFactory()
-        {
-            // The entry point starts the host with an empty command line; the tests run on the simulated platform, not the real Linux one (T802).
-            Environment.SetEnvironmentVariable("QOFFEE_PLATFORM", "simulated");
-        }
-
-        public AgentFactory(string dataDirectory) => _dataDirectory = dataDirectory;
-
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            ArgumentNullException.ThrowIfNull(builder);
-
-            builder.ConfigureServices(services =>
-            {
-                services.RemoveAll<IAppPaths>();
-                services.AddSingleton<IAppPaths>(AppPaths.ForRoot(_dataDirectory));
-            });
-        }
     }
 }
