@@ -82,6 +82,7 @@ jobs:
           context: .
           file: tests/e2e/agent.Dockerfile
           tags: qoffeeautomat-e2e-agent:local
+          push: false
           load: true
           provenance: false
           cache-from: type=gha,scope=e2e-agent
@@ -152,6 +153,7 @@ jobs:
           context: .
           file: packaging/hub/Dockerfile
           tags: qoffeeautomat-e2e-hub:local
+          push: false
           load: true
           provenance: false
           cache-from: type=gha,scope=e2e-hub
@@ -162,6 +164,7 @@ jobs:
           context: .
           file: tests/e2e/agent.Dockerfile
           tags: qoffeeautomat-e2e-hub-agent:local
+          push: false
           load: true
           provenance: false
           cache-from: type=gha,scope=e2e-agent
