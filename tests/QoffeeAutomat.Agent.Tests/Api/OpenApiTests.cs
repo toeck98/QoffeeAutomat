@@ -12,16 +12,17 @@ namespace QoffeeAutomat.Agent.Tests.Api;
 /// snapshot test makes every change of a route or a schema a deliberate one: when the document differs from
 /// <c>openapi.v1.snapshot.json</c> the test fails, and the change is accepted by regenerating the snapshot with
 /// <c>QOFFEE_UPDATE_SNAPSHOTS=1 dotnet test tests/QoffeeAutomat.Agent.Tests --filter Category=Api</c> and committing it.
+/// The tests only read the document and the endpoints, so they share one agent with the setup done (<see cref="ApiHostFixture"/>).
 /// </summary>
 [Trait("Category", "Api")]
-public sealed class OpenApiTests
+public sealed class OpenApiTests(ApiHostFixture fixture) : IClassFixture<ApiHostFixture>
 {
     private const string DocumentPath = "/openapi/v1.json";
 
     [Fact]
     public async Task The_document_is_published_and_needs_a_session()
     {
-        await using ApiTestHost host = await ApiTestHost.StartAsync();
+        ApiTestHost host = fixture.Host;
 
         using HttpResponseMessage anonymous = await host.SendAsync(HttpMethod.Get, DocumentPath, anonymous: true);
         using HttpResponseMessage response = await host.GetAsync(DocumentPath);
@@ -42,7 +43,7 @@ public sealed class OpenApiTests
     [Fact]
     public async Task Every_route_below_api_v1_is_described_in_the_document_and_nothing_else_is()
     {
-        await using ApiTestHost host = await ApiTestHost.StartAsync();
+        ApiTestHost host = fixture.Host;
         using HttpResponseMessage response = await host.GetAsync(DocumentPath);
         JsonNode document = await ApiAssert.JsonAsync(response);
 
@@ -78,7 +79,7 @@ public sealed class OpenApiTests
     [Fact]
     public async Task Operation_ids_are_unique_and_every_operation_has_a_summary_and_a_response()
     {
-        await using ApiTestHost host = await ApiTestHost.StartAsync();
+        ApiTestHost host = fixture.Host;
         using HttpResponseMessage response = await host.GetAsync(DocumentPath);
         JsonNode document = await ApiAssert.JsonAsync(response);
 
@@ -99,7 +100,7 @@ public sealed class OpenApiTests
     [Fact]
     public async Task Operations_that_change_state_name_the_csrf_header_and_only_login_and_setup_are_open()
     {
-        await using ApiTestHost host = await ApiTestHost.StartAsync();
+        ApiTestHost host = fixture.Host;
         using HttpResponseMessage response = await host.GetAsync(DocumentPath);
         JsonNode document = await ApiAssert.JsonAsync(response);
 
@@ -122,7 +123,7 @@ public sealed class OpenApiTests
     [Fact]
     public async Task The_document_matches_the_snapshot()
     {
-        await using ApiTestHost host = await ApiTestHost.StartAsync();
+        ApiTestHost host = fixture.Host;
         using HttpResponseMessage response = await host.GetAsync(DocumentPath);
         string actual = OpenApiSnapshot.Normalize(await response.Content.ReadAsStringAsync());
         string file = OpenApiSnapshot.File();
@@ -147,7 +148,7 @@ public sealed class OpenApiTests
     [Fact]
     public async Task The_snapshot_comparison_fails_for_a_changed_route_or_a_changed_schema()
     {
-        await using ApiTestHost host = await ApiTestHost.StartAsync();
+        ApiTestHost host = fixture.Host;
         using HttpResponseMessage response = await host.GetAsync(DocumentPath);
         string document = OpenApiSnapshot.Normalize(await response.Content.ReadAsStringAsync());
 

@@ -13,12 +13,13 @@ namespace QoffeeAutomat.Agent.Tests.Api;
 /// </summary>
 internal sealed class ApiTestHost : IAsyncDisposable
 {
-    private readonly TempDataDirectory _data = new();
+    private readonly TempDataDirectory _data;
     private bool _disposed;
 
-    private ApiTestHost(Action<IServiceCollection>? configure)
+    private ApiTestHost(TempDataDirectory data, TestAgent agent)
     {
-        Agent = new TestAgent(_data.Path, configure);
+        _data = data;
+        Agent = agent;
         Client = Agent.CreateApiClient();
     }
 
@@ -39,7 +40,20 @@ internal sealed class ApiTestHost : IAsyncDisposable
     /// <summary>Starts the agent and sets the password, so that the session cookie is available.</summary>
     public static async Task<ApiTestHost> StartAsync(Action<IServiceCollection>? configure = null)
     {
-        var host = new ApiTestHost(configure);
+        var data = new TempDataDirectory();
+        var agent = new TestAgent(data.Path, configure);
+        try
+        {
+            await agent.StartAsync();
+        }
+        catch
+        {
+            await agent.DisposeAsync();
+            data.Dispose();
+            throw;
+        }
+
+        var host = new ApiTestHost(data, agent);
         host.Cookie = await host.Agent.SetUpAsync(host.Client);
         return host;
     }

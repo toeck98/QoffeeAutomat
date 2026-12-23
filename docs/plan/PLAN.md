@@ -199,7 +199,8 @@ on that date and should be re-checked when the related task starts.
 ├── tests/
 │   ├── QoffeeAutomat.Contracts.Tests/
 │   ├── QoffeeAutomat.Core.Tests/
-│   ├── QoffeeAutomat.Agent.Tests/           (WebApplicationFactory, link and API tests)
+│   ├── QoffeeAutomat.Agent.Tests/           (AgentHost on TestServer, link and API tests)
+│   ├── QoffeeAutomat.Hub.Tests/             (HubHost on TestServer; Linux only, D-024)  (M9)
 │   ├── QoffeeAutomat.Platform.Windows.Tests/ (run on windows-latest only)
 │   ├── QoffeeAutomat.Ui.Tests/              (bUnit)
 │   └── e2e/                                (docker compose: Home Assistant + agent)
@@ -1104,9 +1105,9 @@ python scripts/plan/validate.py
 | Layer | Tooling | Notes |
 |-------|---------|-------|
 | .NET unit | xUnit, coverage through `dotnet test` | Core and Contracts at 80 % line coverage or more. |
-| .NET integration | `WebApplicationFactory`, real WebSocket and HTTP against the in-memory host with `Platform.Simulated` | Covers link server, pairing, API, auth. |
+| .NET integration | `AgentHost.Build` and `HubHost.Build` with `Platform.Simulated` on the in-memory `TestServer` (`Microsoft.AspNetCore.TestHost`, no `WebApplicationFactory`), real WebSocket and HTTP against it | Covers link server, pairing, API, auth, hub. Each host gets its options, its data directory and its services passed in, nothing through process-wide environment variables, so test classes run in parallel; read-only test classes share one host through `IClassFixture`, and classes that touch process-wide state (console, CPU time of the process) run in a collection with `DisableParallelization`. |
 | Protocol conformance | Shared fixtures validated by both languages | Fails CI when either side drifts. |
-| Windows | Tests on `windows-latest`; manual checklist for session features | Tasks carry `human_verify: true` where needed. |
+| Windows | Tests on `windows-latest`; manual checklist for session features | Tasks carry `human_verify: true` where needed. `QoffeeAutomat.Hub.Tests` run on Linux only, as the hub is Linux-only (D-024); the Windows job passes `-p:ExcludeHubTests=true`. |
 | UI | bUnit for components, Playwright smoke test against the agent with `Platform.Simulated` | |
 | Integration | `pytest-homeassistant-custom-component`, fake agent server replaying fixtures | Config flow at 100 % coverage (quality scale rule). |
 | End to end | Docker compose: Home Assistant container and Linux agent with `Platform.Simulated` | Pairs, checks entities, runs a command with variables. |

@@ -5,59 +5,51 @@ using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using QoffeeAutomat.Agent.Tests;
 using QoffeeAutomat.Hub.Hosting;
 using QoffeeAutomat.Hub.Security;
 
 namespace QoffeeAutomat.Hub.Tests.Security;
 
 /// <summary>
-/// The whole hub in an in-process test server with a temporary data directory. A request can pretend to come from another address with
-/// the header <see cref="RemoteIpHeader"/>. Time is a <see cref="ManualTimeProvider"/>.
+/// The whole hub in an in-process test server, built by <see cref="HubHost.Build"/> on the <c>TestServer</c> (see <see cref="InMemoryApp"/>), with the settings,
+/// the clock and the log of a test. A request can pretend to come from another address with the header <see cref="RemoteIpHeader"/>.
 /// </summary>
-internal sealed class HubFactory : WebApplicationFactory<Program>
+internal static class InMemoryHub
 {
     public const string RemoteIpHeader = "X-Test-Remote-Ip";
 
-    private readonly HubSettings _settings;
-    private readonly ManualTimeProvider _clock;
-    private readonly LogCapture _logs;
-    private readonly Action<IServiceCollection>? _configure;
+    /// <summary>The name of the product assembly, under which the host finds the static web assets of the hub UI.</summary>
+    private const string ApplicationName = "QoffeeAutomat.Hub";
 
-    static HubFactory()
+    /// <summary>Creates the hub; it starts on <see cref="InMemoryApp.StartAsync"/> or on first use.</summary>
+    /// <param name="settings">The settings, with the temporary data directory.</param>
+    /// <param name="clock">The clock of the hub.</param>
+    /// <param name="logs">Receives the log messages of the hub.</param>
+    /// <param name="configure">Registers or replaces services after the hub's own and the defaults of this class.</param>
+    /// <returns>The hub, not started yet.</returns>
+    public static InMemoryApp Create(HubSettings settings, ManualTimeProvider clock, LogCapture logs, Action<IServiceCollection>? configure)
     {
-        // Prevent WebApplication.CreateBuilder from allocating Linux inotify FileSystemWatchers on every test host.
-        Environment.SetEnvironmentVariable("DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE", "false");
-    }
-
-    public HubFactory(HubSettings settings, ManualTimeProvider clock, LogCapture logs, Action<IServiceCollection>? configure)
-    {
-        _settings = settings;
-        _clock = clock;
-        _logs = logs;
-        _configure = configure;
-    }
-
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
-    {
-        ArgumentNullException.ThrowIfNull(builder);
-
-        builder.ConfigureServices(services =>
+        // Everything is passed per host, nothing through the environment of the process (see InMemoryApp.HostArguments).
+        var options = new HubOptions { PassThrough = InMemoryApp.HostArguments(ApplicationName) };
+        return new InMemoryApp(() => HubHost.Build(options, services =>
         {
+            InMemoryApp.UseTestServer(services);
             services.RemoveAll<HubSettings>();
-            services.AddSingleton(_settings);
+            services.AddSingleton(settings);
             services.RemoveAll<TimeProvider>();
-            services.AddSingleton<TimeProvider>(_clock);
-            services.AddSingleton<ILoggerProvider>(_logs);
+            services.AddSingleton<TimeProvider>(clock);
+            services.AddSingleton<ILoggerProvider>(logs);
             services.AddSingleton<IStartupFilter>(new RemoteAddressStartupFilter());
 
             // Password hashes of the test scheme with 1 000 iterations instead of 600 000; ProductionPasswordHasherTests guards the product's hasher.
             FastTestPasswordHasher.Use(services);
-            _configure?.Invoke(services);
-        });
+            configure?.Invoke(services);
+        }));
     }
 
     /// <summary>Lets a test pretend that a request comes from another address.</summary>
@@ -129,7 +121,7 @@ internal sealed class HubApiClient(HttpClient client)
 
         if (RemoteIp is not null)
         {
-            request.Headers.Add(HubFactory.RemoteIpHeader, RemoteIp);
+            request.Headers.Add(InMemoryHub.RemoteIpHeader, RemoteIp);
         }
 
         if (Origin is not null)
@@ -220,24 +212,27 @@ internal sealed class HubTestHost : IAsyncDisposable
     public const string ViewerName = "victor";
     public const string StrongPassword = "correct horse battery staple";
 
-    private readonly TempDirectory _data = new();
-    private readonly HubFactory _factory;
+    private readonly TempDirectory _data;
+    private readonly InMemoryApp _hub;
     private readonly List<HttpClient> _clients = [];
     private bool _disposed;
 
-    private HubTestHost(IReadOnlyList<IPNetwork> proxies, Action<IServiceCollection>? configure)
+    /// <param name="hub">The hub, already running, so that the clients can be made.</param>
+    private HubTestHost(TempDirectory data, ManualTimeProvider clock, LogCapture logs, InMemoryApp hub)
     {
-        var settings = new HubSettings(HubPaths.ForRoot(_data.Path)) { TrustedProxies = proxies };
-        _factory = new HubFactory(settings, Clock, Logs, configure);
+        _data = data;
+        Clock = clock;
+        Logs = logs;
+        _hub = hub;
         Anonymous = CreateClient();
         Admin = CreateClient();
         Operator = CreateClient();
         Viewer = CreateClient();
     }
 
-    public ManualTimeProvider Clock { get; } = new();
+    public ManualTimeProvider Clock { get; }
 
-    public LogCapture Logs { get; } = new();
+    public LogCapture Logs { get; }
 
     /// <summary>A client without credentials.</summary>
     public HubApiClient Anonymous { get; }
@@ -254,23 +249,23 @@ internal sealed class HubTestHost : IAsyncDisposable
     public string DataPath => _data.Path;
 
     /// <summary>Opens a WebSocket to the in-process hub, for an agent or a test client.</summary>
-    public Microsoft.AspNetCore.TestHost.WebSocketClient CreateWebSocketClient() => _factory.Server.CreateWebSocketClient();
+    public WebSocketClient CreateWebSocketClient() => _hub.Server.CreateWebSocketClient();
 
     /// <summary>The message handler of the in-process hub, for an HTTP client that is not made by this host.</summary>
-    public HttpMessageHandler CreateHandler() => _factory.Server.CreateHandler();
+    public HttpMessageHandler CreateHandler() => _hub.Server.CreateHandler();
 
     public string SetupTokenPath => Path.Combine(_data.Path, "setup-token.txt");
 
     public T Service<T>()
         where T : notnull
     {
-        return _factory.Services.GetRequiredService<T>();
+        return _hub.Services.GetRequiredService<T>();
     }
 
     /// <summary>Starts the hub, creates the administrator through the setup route and, when asked, an operator and a viewer.</summary>
     public static async Task<HubTestHost> StartAsync(bool withUsers = false, IReadOnlyList<IPNetwork>? proxies = null, Action<IServiceCollection>? configure = null)
     {
-        var host = new HubTestHost(proxies ?? [], configure);
+        HubTestHost host = await LaunchAsync(proxies ?? [], configure);
         string token = (await File.ReadAllTextAsync(host.SetupTokenPath)).Trim();
         using (HttpResponseMessage response = await host.Anonymous.PostAsync(
             "/api/v1/auth/setup",
@@ -292,9 +287,9 @@ internal sealed class HubTestHost : IAsyncDisposable
     }
 
     /// <summary>Starts the hub without doing the setup; the setup token file is there.</summary>
-    public static HubTestHost StartFresh(IReadOnlyList<IPNetwork>? proxies = null, Action<IServiceCollection>? configure = null)
+    public static Task<HubTestHost> StartFreshAsync(IReadOnlyList<IPNetwork>? proxies = null, Action<IServiceCollection>? configure = null)
     {
-        return new HubTestHost(proxies ?? [], configure);
+        return LaunchAsync(proxies ?? [], configure);
     }
 
     /// <summary>The signed-in client of a role (the host must have been started with users for the operator and the viewer).</summary>
@@ -325,12 +320,7 @@ internal sealed class HubTestHost : IAsyncDisposable
     /// <summary>Creates a client of the test server. An https base address makes the request secure (Secure cookie).</summary>
     public HubApiClient CreateClient()
     {
-        HttpClient client = _factory.CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = new Uri("https://localhost"),
-            HandleCookies = false,
-            AllowAutoRedirect = false,
-        });
+        HttpClient client = _hub.CreateClient(new Uri("https://localhost"));
         _clients.Add(client);
         return new HubApiClient(client);
     }
@@ -389,7 +379,29 @@ internal sealed class HubTestHost : IAsyncDisposable
             client.Dispose();
         }
 
-        await _factory.DisposeAsync();
+        await _hub.DisposeAsync();
         _data.Dispose();
+    }
+
+    /// <summary>Creates the hub in a new temporary data directory and starts it.</summary>
+    private static async Task<HubTestHost> LaunchAsync(IReadOnlyList<IPNetwork> proxies, Action<IServiceCollection>? configure)
+    {
+        var data = new TempDirectory();
+        var clock = new ManualTimeProvider();
+        var logs = new LogCapture();
+        var settings = new HubSettings(HubPaths.ForRoot(data.Path)) { TrustedProxies = proxies };
+        InMemoryApp hub = InMemoryHub.Create(settings, clock, logs, configure);
+        try
+        {
+            await hub.StartAsync();
+        }
+        catch
+        {
+            await hub.DisposeAsync();
+            data.Dispose();
+            throw;
+        }
+
+        return new HubTestHost(data, clock, logs, hub);
     }
 }

@@ -3,7 +3,7 @@ using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using QoffeeAutomat.Agent.Discovery;
@@ -17,28 +17,24 @@ using QoffeeAutomat.Platform.Simulated;
 namespace QoffeeAutomat.Agent.Tests;
 
 /// <summary>
-/// The whole agent in an in-process test server with a temporary data directory (simulated platform).
-/// Requests carry the session cookie by hand, so a test sees exactly what is sent and received.
+/// The whole agent in an in-process test server with a temporary data directory (simulated platform), built by
+/// <see cref="AgentHost.Build"/> on the <see cref="TestServer"/> (see <see cref="InMemoryApp"/>). The host starts on
+/// <see cref="StartAsync"/> or on the first use of <see cref="Services"/>, <see cref="Server"/> or <see cref="CreateApiClient"/>, so a test can
+/// prepare the data directory before. Requests carry the session cookie by hand, so a test sees exactly what is sent and received.
 /// A request can pretend to come from another address with the header <see cref="RemoteIpHeader"/>.
 /// </summary>
-internal sealed class TestAgent : WebApplicationFactory<Program>
+internal sealed class TestAgent : IAsyncDisposable
 {
     public const string RemoteIpHeader = "X-Test-Remote-Ip";
 
     public const string StrongPassword = "correct horse battery staple";
 
+    /// <summary>The name of the product assembly, under which the host finds the static web assets of the UI.</summary>
+    private const string ApplicationName = "QoffeeAutomat.Agent";
+
     private readonly string _dataDirectory;
     private readonly Action<IServiceCollection>? _configure;
-
-    static TestAgent()
-    {
-        // Prevent WebApplication.CreateBuilder from allocating Linux inotify FileSystemWatchers on every test host.
-        Environment.SetEnvironmentVariable("DOTNET_HOSTBUILDER__RELOADCONFIGONCHANGE", "false");
-
-        // The entry point starts the host with an empty command line, which on Linux would select the real Linux platform (T802); the
-        // tests run on the simulated one (PLAN.md D-021).
-        Environment.SetEnvironmentVariable("QOFFEE_PLATFORM", "simulated");
-    }
+    private readonly InMemoryApp _app;
 
     /// <param name="dataDirectory">The temporary data directory.</param>
     /// <param name="configure">Registers or replaces services after the agent's own and the defaults of this class.</param>
@@ -46,7 +42,14 @@ internal sealed class TestAgent : WebApplicationFactory<Program>
     {
         _dataDirectory = dataDirectory;
         _configure = configure;
+        _app = new InMemoryApp(Build);
     }
+
+    /// <summary>The services of the running agent; starts it on first use.</summary>
+    public IServiceProvider Services => _app.Services;
+
+    /// <summary>The in-memory server of the running agent, for handlers and WebSocket clients; starts it on first use.</summary>
+    public TestServer Server => _app.Server;
 
     public string SecretsDirectory => Path.Combine(_dataDirectory, "secrets");
 
@@ -54,15 +57,13 @@ internal sealed class TestAgent : WebApplicationFactory<Program>
 
     public string ReadSetupToken() => File.ReadAllText(SetupTokenPath).Trim();
 
+    /// <summary>Builds and starts the agent; later calls wait for the same start.</summary>
+    public Task StartAsync() => _app.StartAsync();
+
     /// <summary>Creates a client. An https base address makes the request secure (Secure cookie, pairing allowed).</summary>
     public HttpClient CreateApiClient(bool https = false)
     {
-        return CreateClient(new WebApplicationFactoryClientOptions
-        {
-            BaseAddress = new Uri(https ? "https://localhost" : "http://localhost"),
-            HandleCookies = false,
-            AllowAutoRedirect = false,
-        });
+        return _app.CreateClient(new Uri(https ? "https://localhost" : "http://localhost"));
     }
 
     /// <summary>Sends a request; the anti-forgery header is added unless <paramref name="csrf"/> is false.</summary>
@@ -136,30 +137,40 @@ internal sealed class TestAgent : WebApplicationFactory<Program>
         return Assert.Single(values!, value => value.StartsWith("qoffeeautomat.session=", StringComparison.Ordinal));
     }
 
-    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    /// <summary>Stops the agent, if it was started.</summary>
+    public ValueTask DisposeAsync() => _app.DisposeAsync();
+
+    private WebApplication Build()
     {
-        ArgumentNullException.ThrowIfNull(builder);
+        // Everything is passed per host, nothing through the environment of the process: the simulated platform (PLAN.md D-021), the data
+        // directory and the options of ASP.NET Core (see InMemoryApp.HostArguments).
+        var options = new AgentOptions(
+            DataDir: _dataDirectory,
+            Platform: "simulated",
+            PassThrough: InMemoryApp.HostArguments(ApplicationName));
+        return AgentHost.Build(options, ConfigureServices);
+    }
 
-        builder.ConfigureServices(services =>
-        {
-            services.RemoveAll<IAppPaths>();
-            services.AddSingleton<IAppPaths>(AppPaths.ForRoot(_dataDirectory));
-            services.AddSingleton<IStartupFilter>(new RemoteAddressStartupFilter());
+    private void ConfigureServices(IServiceCollection services)
+    {
+        InMemoryApp.UseTestServer(services);
+        services.RemoveAll<IAppPaths>();
+        services.AddSingleton<IAppPaths>(AppPaths.ForRoot(_dataDirectory));
+        services.AddSingleton<IStartupFilter>(new RemoteAddressStartupFilter());
 
-            // No test touches the network (T216): the executable's multicast DNS responder is replaced by the
-            // recording advertiser of the simulated platform, and network changes only happen when a test raises them.
-            services.RemoveAll<IServiceAdvertiser>();
-            services.AddSingleton<IServiceAdvertiser>(provider => provider.GetRequiredService<SimulatedPlatform>().Advertiser);
-            services.RemoveAll<INetworkChangeSource>();
-            services.AddSingleton<FakeNetworkChangeSource>();
-            services.AddSingleton<INetworkChangeSource>(provider => provider.GetRequiredService<FakeNetworkChangeSource>());
+        // No test touches the network (T216): the simulated platform's recording advertiser stays in place of a multicast DNS responder, and
+        // network changes only happen when a test raises them.
+        services.RemoveAll<IServiceAdvertiser>();
+        services.AddSingleton<IServiceAdvertiser>(provider => provider.GetRequiredService<SimulatedPlatform>().Advertiser);
+        services.RemoveAll<INetworkChangeSource>();
+        services.AddSingleton<FakeNetworkChangeSource>();
+        services.AddSingleton<INetworkChangeSource>(provider => provider.GetRequiredService<FakeNetworkChangeSource>());
 
-            // Password hashes of the test scheme with 1 000 iterations instead of 600 000; ProductionPasswordHasherTests guards the product's
-            // hasher, and a test that checks the stored format puts the product's hasher back through its own configure callback.
-            FastTestPasswordHasher.Use(services);
+        // Password hashes of the test scheme with 1 000 iterations instead of 600 000; ProductionPasswordHasherTests guards the product's
+        // hasher, and a test that checks the stored format puts the product's hasher back through its own configure callback.
+        FastTestPasswordHasher.Use(services);
 
-            _configure?.Invoke(services);
-        });
+        _configure?.Invoke(services);
     }
 
     /// <summary>Lets a test pretend that a request comes from another address.</summary>

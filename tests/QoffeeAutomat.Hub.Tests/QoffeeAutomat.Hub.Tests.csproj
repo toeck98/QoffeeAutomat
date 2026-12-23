@@ -9,7 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <!-- The hub and the simulated agents run on the in-memory TestServer, built by HubHost.Build and AgentHost.Build. -->
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,6 +23,9 @@
   <ItemGroup>
     <!-- The fleet tests (T913) validate every frame of the hub against protocol/schema with the validator of the contracts tests, so there is one implementation of it. -->
     <Compile Include="..\QoffeeAutomat.Contracts.Tests\Schema\SchemaSet.cs" Link="Fleet\Schema\SchemaSet.cs" />
+
+    <!-- The hub and the simulated agents start on the in-memory server exactly like the agents of the agent tests, with one implementation of it. -->
+    <Compile Include="..\QoffeeAutomat.Agent.Tests\InMemoryApp.cs" Link="Shared\InMemoryApp.cs" />
   </ItemGroup>
 
 </Project>
