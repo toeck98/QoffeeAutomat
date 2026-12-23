@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using QoffeeAutomat.Agent.Discovery;
 using QoffeeAutomat.Agent.Hosting;
 using QoffeeAutomat.Agent.Security.Auth;
+using QoffeeAutomat.Agent.Tests.Auth;
 using QoffeeAutomat.Agent.Tests.Discovery;
 using QoffeeAutomat.Core.Platform;
 using QoffeeAutomat.Platform.Simulated;
@@ -152,6 +153,10 @@ internal sealed class TestAgent : WebApplicationFactory<Program>
             services.RemoveAll<INetworkChangeSource>();
             services.AddSingleton<FakeNetworkChangeSource>();
             services.AddSingleton<INetworkChangeSource>(provider => provider.GetRequiredService<FakeNetworkChangeSource>());
+
+            // Password hashes of the test scheme with 1 000 iterations instead of 600 000; ProductionPasswordHasherTests guards the product's
+            // hasher, and a test that checks the stored format puts the product's hasher back through its own configure callback.
+            FastTestPasswordHasher.Use(services);
 
             _configure?.Invoke(services);
         });

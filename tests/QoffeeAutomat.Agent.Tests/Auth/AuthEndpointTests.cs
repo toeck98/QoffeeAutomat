@@ -1,9 +1,11 @@
 using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using QoffeeAutomat.Agent.Hosting;
 using QoffeeAutomat.Agent.Security.Auth;
 using QoffeeAutomat.Core.Secrets;
+using QoffeeAutomat.Core.Security;
 
 namespace QoffeeAutomat.Agent.Tests.Auth;
 
@@ -383,7 +385,12 @@ public sealed class AuthEndpointTests : IDisposable
     [Fact]
     public async Task The_password_is_stored_as_a_hash_in_the_secret_store_and_never_in_plain_text()
     {
-        await using var agent = new TestAgent(_data.Path);
+        // The stored format of the product: this test puts the product's hasher back in place of the fast one of TestAgent.
+        await using var agent = new TestAgent(_data.Path, services =>
+        {
+            services.RemoveAll<IPasswordHasher>();
+            services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        });
         using HttpClient client = agent.CreateApiClient();
         await agent.SetUpAsync(client);
 
@@ -391,7 +398,8 @@ public sealed class AuthEndpointTests : IDisposable
         string? hash = await secrets.GetStringAsync(SecretNames.PasswordHash, CancellationToken.None);
 
         Assert.NotNull(hash);
-        Assert.StartsWith("pbkdf2-sha256$", hash, StringComparison.Ordinal);
+        Assert.StartsWith("pbkdf2-sha256$600000$", hash, StringComparison.Ordinal);
+        Assert.True(PasswordHasher.Verify(TestAgent.StrongPassword, hash));
         Assert.DoesNotContain(TestAgent.StrongPassword, hash, StringComparison.Ordinal);
         foreach (string file in Directory.GetFiles(agent.SecretsDirectory))
         {

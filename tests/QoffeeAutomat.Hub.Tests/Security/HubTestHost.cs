@@ -53,6 +53,9 @@ internal sealed class HubFactory : WebApplicationFactory<Program>
             services.AddSingleton<TimeProvider>(_clock);
             services.AddSingleton<ILoggerProvider>(_logs);
             services.AddSingleton<IStartupFilter>(new RemoteAddressStartupFilter());
+
+            // Password hashes of the test scheme with 1 000 iterations instead of 600 000; ProductionPasswordHasherTests guards the product's hasher.
+            FastTestPasswordHasher.Use(services);
             _configure?.Invoke(services);
         });
     }
@@ -207,7 +210,8 @@ internal static class HubAssert
 
 /// <summary>
 /// The hub in a temporary data directory with the first-run setup done: an administrator signed in, and on request an operator and a viewer.
-/// Passwords are the product's (PBKDF2 with 600 000 iterations), so a host costs a second or so; tests that only read share nothing and start their own.
+/// Passwords use <see cref="FastTestPasswordHasher"/> (1 000 iterations, its own scheme) instead of the product's 600 000, so the accounts are
+/// cheap; <see cref="ProductionPasswordHasherTests"/> guards the hasher of the product.
 /// </summary>
 internal sealed class HubTestHost : IAsyncDisposable
 {

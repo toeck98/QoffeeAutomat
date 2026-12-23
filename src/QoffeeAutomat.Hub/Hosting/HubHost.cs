@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using QoffeeAutomat.Core.Secrets;
+using QoffeeAutomat.Core.Security;
 using QoffeeAutomat.Hub.Agents;
 using QoffeeAutomat.Hub.Api;
 using QoffeeAutomat.Hub.Api.OpenApi;
@@ -160,7 +161,9 @@ public static class HubHost
         services.AddSingleton<IConfigureOptions<KestrelServerOptions>, HubListenerSetup>();
         services.AddHostedService<HubStartupService>();
 
-        // Users, roles, tokens, audit log (T903) and the published OpenAPI document.
+        // Users, roles, tokens, audit log (T903) and the published OpenAPI document. Passwords are PBKDF2-SHA256 with 600 000 iterations
+        // (S09 item 1); there is no switch for another hasher.
+        services.TryAddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddHubSecurity();
 
         // The gateway first: enrollment only registers placeholders for the notifier and the link handler when nothing else is there (T904, T906).

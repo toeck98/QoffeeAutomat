@@ -32,6 +32,7 @@ using QoffeeAutomat.Core.Metrics.Custom;
 using QoffeeAutomat.Core.Platform;
 using QoffeeAutomat.Core.Secrets;
 using QoffeeAutomat.Core.Secrets.Named;
+using QoffeeAutomat.Core.Security;
 using QoffeeAutomat.Core.Templates;
 using QoffeeAutomat.Core.Updates;
 using QoffeeAutomat.Platform.Simulated;
@@ -174,6 +175,9 @@ public static class AgentHost
             provider.GetRequiredService<TimeProvider>()));
 
         AddStores(services);
+
+        // The management password (T212, S09 item 1): PBKDF2-SHA256 with 600 000 iterations. There is no switch for another hasher.
+        services.TryAddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
         services.AddAgentSecurity();
         AddSimulatedPlatform(services);
         WindowsHostIntegration.ConfigureServices(services, platform);

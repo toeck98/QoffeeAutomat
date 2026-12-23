@@ -2,10 +2,13 @@ using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using QoffeeAutomat.Agent.Hosting;
 using QoffeeAutomat.Agent.Link.Pairing;
 using QoffeeAutomat.Contracts.Link;
 using QoffeeAutomat.Core.Secrets;
+using QoffeeAutomat.Core.Security;
 using QoffeeAutomat.Platform.Simulated;
 
 namespace QoffeeAutomat.Agent.Tests.Api.Runtime;
@@ -157,7 +160,12 @@ public sealed class ArchiveApiTests
     [Fact]
     public async Task The_diagnostics_bundle_contains_no_token_password_hash_or_key()
     {
-        await using ApiTestHost host = await ApiTestHost.StartAsync();
+        // The scrubber knows the format of the product's hash, so this test stores one instead of the fast test hash of TestAgent.
+        await using ApiTestHost host = await ApiTestHost.StartAsync(services =>
+        {
+            services.RemoveAll<IPasswordHasher>();
+            services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+        });
         await host.CreateCommandAsync(ApiSamples.Command("say_hello"));
 
         // A paired client gives a link token (the agent keeps only its hash).

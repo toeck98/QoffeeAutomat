@@ -414,6 +414,9 @@ internal sealed class SimulatedAgent : IAsyncDisposable
                 services.AddSingleton<IHubHttpClientFactory>(_link);
                 services.RemoveAll<HubLinkOptions>();
                 services.AddSingleton(new HubLinkOptions { PendingDelayScale = 0.01 });
+
+                // Should a test set the management password of the agent, it costs 1 000 iterations, not 600 000 (the hub's side is in HubFactory).
+                FastTestPasswordHasher.Use(services);
             });
         }
     }
@@ -476,9 +479,9 @@ internal sealed class GatewayRig : IAsyncDisposable
     };
 
     /// <param name="options">The options of the gateway; null uses <see cref="FastOptions"/>.</param>
-    /// <param name="withUsers">True to create an operator and a viewer next to the administrator; each account costs a password hash.</param>
+    /// <param name="withUsers">True to create and sign in an operator and a viewer next to the administrator; only tests that use <see cref="HubTestHost.Operator"/> or <see cref="HubTestHost.Viewer"/> need them.</param>
     /// <param name="configure">Changes the service collection of the hub after the gateway options are set, for example to replace the metric options.</param>
-    public static async Task<GatewayRig> StartAsync(GatewayOptions? options = null, bool withUsers = true, Action<IServiceCollection>? configure = null)
+    public static async Task<GatewayRig> StartAsync(GatewayOptions? options = null, bool withUsers = false, Action<IServiceCollection>? configure = null)
     {
         HubTestHost hub = await HubTestHost.StartAsync(
             withUsers: withUsers,
