@@ -116,6 +116,7 @@
           - global.json
           - pyproject.toml
           - requirements-dev.txt
+          - requirements-e2e.txt
           - scripts/dev/**
           - scripts/plan/**
           - scripts/requirements.txt

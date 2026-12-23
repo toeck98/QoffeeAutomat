@@ -14,7 +14,11 @@ the simulated one (the agent reads `/proc` and `/sys` inside its container). The
 
 Environment variables: `HA_VERSION`, `E2E_AGENT_PLATFORM` (`simulated` or `linux`), `E2E_HA_PORT` (18123), `E2E_AGENT_PORT` (18481),
 `E2E_AGENT_PASSWORD`, `E2E_SKIP_COMPOSE=1` (use a running stack), `E2E_KEEP_STACK=1` (do not
-stop the stack afterwards). The test is skipped when `docker` is not installed.
+stop the stack afterwards), `E2E_NO_BUILD=1` (start the stack from the image `qoffeeautomat-e2e-agent:local` that is
+built already, `docker compose up --no-build`). The test is skipped when `docker` is not installed.
+
+The drivers use only the standard library; `python -m pip install -r requirements-e2e.txt` installs pytest, which is all
+they need (`requirements-dev.txt` works too).
 
 | Path | Content |
 |------|---------|
@@ -27,7 +31,8 @@ stop the stack afterwards). The test is skipped when `docker` is not installed.
 
 The workflow `.github/workflows/e2e.yml` runs nightly, on demand and on pull requests with the
 label `release`, for the `stable` and `beta` image, and uploads the logs of both containers when
-a run fails.
+a run fails. It builds the images first with Buildx and a layer cache in the GitHub Actions cache and runs pytest
+with `E2E_NO_BUILD=1`.
 
 ## Hub scenario (`hub/`, task T919)
 
@@ -46,7 +51,8 @@ pytest tests/e2e --ignore=tests/e2e/hub                     # the agent scenario
 ```
 
 Environment variables: `HA_VERSION`, `E2E_HUB_PORT` (18490), `E2E_HUB_AGENT1_PORT` (18491), `E2E_HUB_AGENT2_PORT`
-(18492), `E2E_HUB_HA_PORT` (18223), `E2E_AGENT_PASSWORD`, `E2E_SKIP_COMPOSE=1`, `E2E_KEEP_STACK=1`. The job
+(18492), `E2E_HUB_HA_PORT` (18223), `E2E_AGENT_PASSWORD`, `E2E_SKIP_COMPOSE=1`, `E2E_KEEP_STACK=1`, `E2E_NO_BUILD=1`
+(images `qoffeeautomat-e2e-hub:local` and `qoffeeautomat-e2e-hub-agent:local` built already). The job
 `e2e-hub` of the workflow runs it for both image tags and uploads the logs of all four containers on failure.
 
 | Path | Content |

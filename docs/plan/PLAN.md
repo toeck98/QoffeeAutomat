@@ -1026,15 +1026,15 @@ concurrency groups and actions pinned by commit SHA:
 
 | File | Trigger | Content |
 |------|---------|---------|
-| `ci-dotnet.yml` | PR, push to main (path filtered) | restore, `dotnet format --verify-no-changes`, build with warnings as errors, tests with coverage on `ubuntu-latest` and `windows-latest`, upload test results. |
-| `ci-integration.yml` | PR, push to main (path filtered) | ruff, mypy, pytest with coverage, hassfest action, HACS validation action. |
+| `ci-dotnet.yml` | PR, push to main (path filtered) | `dotnet format --verify-no-changes` in a parallel job `format`; restore, build with warnings as errors and tests on `ubuntu-latest` and `windows-latest`, with coverage on `ubuntu-latest` only; `Hub.Tests` run on `ubuntu-latest` only, as the hub is Linux-only (D-024); one `.trx` file per test project is uploaded as test results; the Playwright browser of the UI smoke test is cached. |
+| `ci-integration.yml` | PR, push to main (path filtered) | ruff, mypy, pytest with coverage in parallel workers (`pytest-xdist`), hassfest action, HACS validation action. |
 | `ci-protocol.yml` | PR touching `protocol/` | Schema lint and fixture validation. |
 | `ci-meta.yml` | PR | Plan validation (`scripts/plan/validate.py`), actionlint, workflow security lint, markdown link check. |
 | `pr-title.yml` | PR | Conventional Commit title check. |
 | `labeler.yml` | PR | Path-based labels. |
 | `codeql.yml` | PR, push, weekly | CodeQL for `csharp`, `python`, `actions`. |
 | `dependency-review.yml` | PR | Blocks vulnerable or disallowed-license dependencies. |
-| `e2e.yml` | nightly, manual, release PRs | Docker compose end-to-end test with Home Assistant (T508). |
+| `e2e.yml` | nightly, manual, release PRs | Docker compose end-to-end test with Home Assistant (T508); the images are built first with a Buildx layer cache in the GitHub Actions cache. |
 | `release-please.yml` | push to main | Maintains the release PR; when it is merged, creates the tag and a draft GitHub release and calls `release.yml`. |
 | `release.yml` | called by `release-please.yml`, manual for prereleases | Builds artifacts, checksums, SBOM, attestations and signatures, attaches them to the draft release and then publishes it (S13). |
 | `docs.yml` | push to main (docs paths) | Builds MkDocs and deploys to GitHub Pages. |

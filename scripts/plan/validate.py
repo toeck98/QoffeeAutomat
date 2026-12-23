@@ -32,6 +32,10 @@ REQUIREMENT_ID = re.compile(r"^R-\d{2}$")
 SECTION_HEADING = re.compile(r"^## (S\d{2})\b", re.MULTILINE)
 REQUIREMENT_ROW = re.compile(r"^\| (R-\d{2}) \|", re.MULTILINE)
 
+# The safe loader of libyaml is several times faster; PyYAML without libyaml falls back
+# to the pure-Python one. Both only build plain Python objects.
+SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
 ALLOWED_STATUSES = ["todo", "in_progress", "blocked", "done"]
 ALLOWED_SIZES = {"S", "M", "L"}
 ALLOWED_ACTORS = {"agent", "human", "agent+human"}
@@ -240,7 +244,8 @@ def _check_graph(tasks: list[dict[str, Any]]) -> list[str]:
 
 def _load_yaml(path: Path) -> Any:
     with path.open(encoding="utf-8") as handle:
-        return yaml.safe_load(handle)
+        # SAFE_LOADER is CSafeLoader or SafeLoader, which ruff cannot see through.
+        return yaml.load(handle, Loader=SAFE_LOADER)  # noqa: S506
 
 
 def _load_area_labels(labels_file: Path) -> set[str]:

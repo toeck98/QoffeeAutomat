@@ -5,6 +5,8 @@ Environment variables:
 
 * ``E2E_SKIP_COMPOSE=1``  use an already-running stack (nothing started or stopped).
 * ``E2E_KEEP_STACK=1``    keep the stack running after tests (CI collects logs first).
+* ``E2E_NO_BUILD=1``      start the stack from images that are built already (CI builds
+  them with a layer cache) instead of building them.
 """
 
 import os
@@ -40,7 +42,8 @@ def stack() -> Iterator[None]:
     if os.environ.get("E2E_SKIP_COMPOSE"):
         yield
         return
-    compose("up", "--build", "--detach", "--wait", "--wait-timeout", "900")
+    build = "--no-build" if os.environ.get("E2E_NO_BUILD") else "--build"
+    compose("up", build, "--detach", "--wait", "--wait-timeout", "900")
     try:
         yield
     finally:

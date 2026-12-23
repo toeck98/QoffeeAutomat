@@ -15,6 +15,7 @@ namespace QoffeeAutomat.Hub.Tests.Metrics;
 /// work is not counted. The test writes its measurements to the test output (run with <c>--logger "console;verbosity=detailed"</c>); <c>docs/user/hub-sizing.md</c> explains them.
 /// </summary>
 [Trait("Category", "Metrics")]
+[Trait("Category", "Load")]
 public sealed class MetricLoadTests(ITestOutputHelper output)
 {
     private const int Agents = 50;

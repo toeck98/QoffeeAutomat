@@ -2,6 +2,12 @@
 
   <!-- Tests of the hub (T902 to T906): hosting, storage, users, roles, tokens, the audit log, enrollment and the agent gateway. -->
 
+  <!-- The hub is Linux-only (D-024: a container image, no Windows package). The Windows test step of ci-dotnet.yml passes
+       -p:ExcludeHubTests=true, so `dotnet test` skips this project there; it still builds on every OS. -->
+  <PropertyGroup>
+    <IsTestProject Condition="'$(ExcludeHubTests)' == 'true'">false</IsTestProject>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
   </ItemGroup>
