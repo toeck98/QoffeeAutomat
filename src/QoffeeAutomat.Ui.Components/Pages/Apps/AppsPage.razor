@@ -27,6 +27,10 @@
   <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-2" data-testid="app-action-failed">@_actionFailure</MudAlert>
   <ErrorDisplay Error="_actionError" Class="mb-4" />
 }
+@if (_warning is not null)
+{
+  <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-2" data-testid="app-timeout">@_warning</MudAlert>
+}
 @if (_notice is not null)
 {
   <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Class="mb-4" data-testid="app-notice">@_notice</MudAlert>
@@ -53,13 +57,15 @@ else
       AppDocument app = item.App;
       AppState state = item.State;
       bool busy = IsBusy(app);
+      bool pending = IsPending(app);
       <MudPaper @key="app.Id"
                 Class="pa-4 mb-4 qa-card"
                 Elevation="1"
                 data-testid="@($"app-card-{app.Id}")"
                 data-running="@(state.Running ? "true" : "false")"
                 data-enabled="@(app.Enabled ? "true" : "false")"
-                data-exposed="@(app.ExposeToHa ? "true" : "false")">
+                data-exposed="@(app.ExposeToHa ? "true" : "false")"
+                data-pending="@(pending ? "true" : "false")">
         <div class="qa-card-header">
           <div>
             <div class="qa-command-name">@app.Name</div>
@@ -112,21 +118,36 @@ else
         </div>
 
         <div class="d-flex flex-wrap align-center gap-6">
-          <MudSwitch T="bool"
-                     Value="@state.Running"
-                     ValueChanged="@(value => ToggleRunningAsync(app, value))"
-                     Color="Color.Success"
-                     Disabled="@(busy || !app.Enabled)"
-                     Label="@(state.Running ? L["Apps.Switch.Stop"] : L["Apps.Switch.Start"])"
-                     data-testid="@($"toggle-run-{app.Id}")" />
-          <MudSwitch T="bool"
+          <span class="d-inline-flex align-center"
+                data-testid="@($"run-switch-{app.Id}")"
+                data-state="@RunState(app, state)">
+            <MudSwitch @key="RunKey(app)"
+                       T="bool"
+                       Value="@PendingOrRunning(app, state)"
+                       ValueChanged="@(value => ToggleRunningAsync(app, value))"
+                       Color="Color.Success"
+                       Disabled="@(busy || !app.Enabled)"
+                       Label="@RunLabel(app, state)"
+                       data-testid="@($"toggle-run-{app.Id}")" />
+            @if (pending)
+            {
+              <MudProgressCircular Indeterminate="true"
+                                   Size="Size.Small"
+                                   Class="ml-2"
+                                   aria-label="@RunLabel(app, state)"
+                                   data-testid="@($"app-pending-{app.Id}")" />
+            }
+          </span>
+          <MudSwitch @key="EnabledKey(app)"
+                     T="bool"
                      Value="@app.Enabled"
                      ValueChanged="@(value => SetEnabledAsync(app, value))"
                      Color="Color.Primary"
                      Disabled="@busy"
                      Label="@L["Apps.Enabled"]"
                      data-testid="@($"toggle-enabled-{app.Id}")" />
-          <MudSwitch T="bool"
+          <MudSwitch @key="ExposeKey(app)"
+                     T="bool"
                      Value="@app.ExposeToHa"
                      ValueChanged="@(value => SetExposeToHaAsync(app, value))"
                      Color="Color.Info"

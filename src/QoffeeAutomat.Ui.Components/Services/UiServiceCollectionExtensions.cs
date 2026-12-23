@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using MudBlazor.Services;
+using QoffeeAutomat.Ui.Components.Pages.Apps;
 using QoffeeAutomat.Ui.Components.Pages.Dashboard;
 using QoffeeAutomat.Ui.Components.Pages.History;
 using QoffeeAutomat.Ui.Components.Pages.Link;
@@ -33,6 +34,7 @@ public static class UiServiceCollectionExtensions
         services.TryAddSingleton<LinkOptions>();
         services.TryAddSingleton<LogViewerOptions>();
         services.TryAddSingleton<ModeOptions>();
+        services.TryAddSingleton<AppsOptions>();
         return services;
     }
 }

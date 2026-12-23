@@ -17,6 +17,7 @@ internal sealed class FakeAgentApi : IAgentApi
     private readonly object _gate = new();
     private readonly List<Channel<MetricStreamUpdate>> _streams = [];
     private readonly Channel<RunStreamItem> _runStream = Channel.CreateUnbounded<RunStreamItem>();
+    private int _getAppsCalls;
 
     public SetupState? Setup { get; set; }
 
@@ -684,8 +685,18 @@ internal sealed class FakeAgentApi : IAgentApi
 
     public ApiException? AppControlFailure { get; set; }
 
+    /// <summary>
+    /// True: an accepted start or stop shows in <see cref="AppRunningStates"/> at once. False: the request is only accepted
+    /// (as the agent does with 202), and the test sets the state itself when the process is supposed to have started or stopped.
+    /// </summary>
+    public bool AppControlAppliesImmediately { get; set; } = true;
+
+    /// <summary>How often the apps were read.</summary>
+    public int GetAppsCalls => Volatile.Read(ref _getAppsCalls);
+
     public Task<AppList> GetAppsAsync(CancellationToken cancellationToken = default)
     {
+        Interlocked.Increment(ref _getAppsCalls);
         if (AppsFailure is not null)
         {
             return Task.FromException<AppList>(AppsFailure);
@@ -757,7 +768,11 @@ internal sealed class FakeAgentApi : IAgentApi
             return Task.FromException<AppControlStarted>(AppControlFailure);
         }
 
-        AppRunningStates[id] = running;
+        if (AppControlAppliesImmediately)
+        {
+            AppRunningStates[id] = running;
+        }
+
         return Task.FromResult(new AppControlStarted("run-" + AppControls.Count, id, running));
     }
 
