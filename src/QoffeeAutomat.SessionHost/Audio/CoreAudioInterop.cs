@@ -24,8 +24,21 @@ internal static class CoreAudioInterop
     /// <summary><c>STGM_READ</c>.</summary>
     public const uint StorageRead = 0;
 
+    /// <summary><c>CLSCTX_ALL</c>, the class context for <see cref="IMMDevice.Activate"/>.</summary>
+    public const uint ClassContextAll = 23;
+
+    /// <summary>
+    /// One lock for the short-lived Core Audio calls of the process (the master volume of <c>CoreAudioEndpointControl</c> and the
+    /// device reads of <see cref="WindowsAudioEndpointCatalog"/>). The runtime keeps one wrapper per COM object, so two threads that
+    /// reach the same device share it, and <see cref="Release"/> on one thread would pull it away from the other.
+    /// </summary>
+    public static object Gate { get; } = new();
+
     /// <summary>PKEY_Device_FriendlyName: the name that the Sound settings show.</summary>
     public static PropertyKey FriendlyName => new(new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"), 14);
+
+    /// <summary>The interface id of <see cref="IAudioEndpointVolume"/>, which <see cref="IMMDevice.Activate"/> is asked for.</summary>
+    public static Guid EndpointVolumeId => new("5CDF2C82-841E-4546-9722-0CF74078229A");
 
     /// <summary>Maps the direction to <c>EDataFlow</c>.</summary>
     /// <param name="flow">The direction.</param>
@@ -45,13 +58,35 @@ internal static class CoreAudioInterop
         };
     }
 
+    /// <summary>Maps the role to the name of <c>ERole</c>, for diagnostics.</summary>
+    /// <param name="role">The role.</param>
+    /// <returns><c>eConsole</c>, <c>eMultimedia</c> or <c>eCommunications</c>.</returns>
+    public static string RoleName(AudioRole role)
+    {
+        return role switch
+        {
+            AudioRole.Console => "eConsole",
+            AudioRole.Multimedia => "eMultimedia",
+            _ => "eCommunications",
+        };
+    }
+
     /// <summary>Releases a COM object that was obtained through the interop layer.</summary>
-    /// <param name="comObject">The object; null and managed objects are ignored.</param>
+    /// <param name="comObject">The object; null and managed objects are ignored, and so is a wrapper that was released already.</param>
     public static void Release(object? comObject)
     {
-        if (comObject is not null && Marshal.IsComObject(comObject))
+        if (comObject is null || !Marshal.IsComObject(comObject))
+        {
+            return;
+        }
+
+        try
         {
             Marshal.ReleaseComObject(comObject);
+        }
+        catch (InvalidComObjectException)
+        {
+            // Another caller released the shared wrapper first; there is nothing left to give back.
         }
     }
 
@@ -106,8 +141,10 @@ internal static class CoreAudioInterop
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface IMMDevice
     {
+        // Marshalled as the interface itself rather than as IUnknown plus a cast: the runtime wraps the pointer that Windows returns
+        // for exactly this interface id, so no cast can fail on a wrapper of another kind.
         [PreserveSig]
-        int Activate(ref Guid iid, uint clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.IUnknown)] out object? result);
+        int Activate(ref Guid iid, uint clsCtx, IntPtr activationParams, [MarshalAs(UnmanagedType.Interface)] out IAudioEndpointVolume? endpointVolume);
 
         [PreserveSig]
         int OpenPropertyStore(uint access, out IPropertyStore? properties);
@@ -138,6 +175,55 @@ internal static class CoreAudioInterop
 
         [PreserveSig]
         int Commit();
+    }
+
+    /// <summary>
+    /// <c>IAudioEndpointVolume</c>: the master volume and mute state of an endpoint (PLAN.md S06, S11, T305, T306). Only the methods up
+    /// to <see cref="GetMute"/> are declared; their order is the layout of the interface.
+    /// </summary>
+    [ComImport]
+    [Guid("5CDF2C82-841E-4546-9722-0CF74078229A")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IAudioEndpointVolume
+    {
+        [PreserveSig]
+        int RegisterControlChangeNotify(IntPtr notify);
+
+        [PreserveSig]
+        int UnregisterControlChangeNotify(IntPtr notify);
+
+        [PreserveSig]
+        int GetChannelCount(out uint channelCount);
+
+        [PreserveSig]
+        int SetMasterVolumeLevel(float levelDecibels, ref Guid eventContext);
+
+        [PreserveSig]
+        int SetMasterVolumeLevelScalar(float level, ref Guid eventContext);
+
+        [PreserveSig]
+        int GetMasterVolumeLevel(out float levelDecibels);
+
+        [PreserveSig]
+        int GetMasterVolumeLevelScalar(out float level);
+
+        [PreserveSig]
+        int SetChannelVolumeLevel(uint channel, float levelDecibels, ref Guid eventContext);
+
+        [PreserveSig]
+        int SetChannelVolumeLevelScalar(uint channel, float level, ref Guid eventContext);
+
+        [PreserveSig]
+        int GetChannelVolumeLevel(uint channel, out float levelDecibels);
+
+        [PreserveSig]
+        int GetChannelVolumeLevelScalar(uint channel, out float level);
+
+        [PreserveSig]
+        int SetMute([MarshalAs(UnmanagedType.Bool)] bool isMuted, ref Guid eventContext);
+
+        [PreserveSig]
+        int GetMute([MarshalAs(UnmanagedType.Bool)] out bool isMuted);
     }
 
     /// <summary>

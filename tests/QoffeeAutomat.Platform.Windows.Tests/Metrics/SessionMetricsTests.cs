@@ -155,7 +155,7 @@ public sealed partial class SessionMetricsTests
         IReadOnlyList<MetricDescriptor> all = SessionMetricCatalog.All;
 
         Assert.Equal(all.Count, all.Select(descriptor => descriptor.Id).Distinct(StringComparer.Ordinal).Count());
-        Assert.Equal(22, all.Count);
+        Assert.Equal(24, all.Count);
         Assert.Equal(
             [
                 SessionMetricIds.Ready,
@@ -180,6 +180,8 @@ public sealed partial class SessionMetricsTests
                 SessionMetricIds.MediaDuration,
                 SessionMetricIds.MediaPosition,
                 SessionMetricIds.MediaPositionUpdatedAt,
+                SessionMetricIds.MediaCanNext,
+                SessionMetricIds.MediaCanPrevious,
             ],
             all.Select(descriptor => descriptor.Id));
 
@@ -198,6 +200,8 @@ public sealed partial class SessionMetricsTests
                 SessionMetricIds.MediaDuration,
                 SessionMetricIds.MediaPosition,
                 SessionMetricIds.MediaPositionUpdatedAt,
+                SessionMetricIds.MediaCanNext,
+                SessionMetricIds.MediaCanPrevious,
             ],
             all.Where(descriptor => descriptor.EnabledDefault == false).Select(descriptor => descriptor.Id));
         Assert.All(all.Where(descriptor => descriptor.EnabledDefault != false), descriptor => Assert.True(descriptor.EnabledDefault));
@@ -639,6 +643,8 @@ public sealed partial class SessionMetricsTests
                 case SessionMetricIds.Muted:
                 case SessionMetricIds.MicrophoneInUse:
                 case SessionMetricIds.WebcamInUse:
+                case SessionMetricIds.MediaCanNext:
+                case SessionMetricIds.MediaCanPrevious:
                     Assert.IsType<bool>(value);
                     break;
                 default:
@@ -654,7 +660,7 @@ public sealed partial class SessionMetricsTests
     [WindowsFact]
     public void The_real_audio_endpoint_is_read_without_throwing()
     {
-        AudioEndpointState? state = CoreAudioEndpoint.TryRead();
+        AudioEndpointState? state = new CoreAudioEndpointControl().Read();
 
         if (state is { } audio)
         {

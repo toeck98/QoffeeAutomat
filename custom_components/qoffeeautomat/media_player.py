@@ -22,9 +22,18 @@ these metrics while it is enabled (D-007); a PC where it is disabled costs nothi
   for a fresh one.
 * Cover art is not supported: the agent does not publish it. This is a known
   limitation.
+* ``media.can_next`` and ``media.can_previous`` (D-055) say whether the current session
+  offers the next and the previous track right now; a browser tab whose page has no
+  playlist says no. Next and previous are offered unless the agent says no, so an
+  older agent (or Linux) without these metrics keeps both.
+* The controls do not wait for the run (``wait=false``): the agent only accepts it. A
+  refusal at the start (paused, busy, no session) raises a Home Assistant error and is
+  logged; a run that fails later (for example a request that the media session refuses)
+  is logged as a warning from its ``command_finished`` event.
 """
 
-from collections.abc import Callable
+import logging
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
@@ -35,6 +44,7 @@ from homeassistant.components.media_player.const import (
     MediaType,
 )
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.util import dt as dt_util
 
@@ -43,6 +53,7 @@ from .const import (
     COMMAND_MEDIA_CONTROL,
     COMMAND_MEDIA_MUTE,
     COMMAND_MEDIA_VOLUME,
+    EVENT_TYPE_COMMAND_FINISHED,
     FEATURE_MEDIA,
     MEDIA_PLAYER_KEY,
     METRIC_AUDIO_MUTED,
@@ -50,6 +61,8 @@ from .const import (
     METRIC_MEDIA_ALBUM,
     METRIC_MEDIA_APP,
     METRIC_MEDIA_ARTIST,
+    METRIC_MEDIA_CAN_NEXT,
+    METRIC_MEDIA_CAN_PREVIOUS,
     METRIC_MEDIA_DURATION,
     METRIC_MEDIA_POSITION,
     METRIC_MEDIA_POSITION_UPDATED_AT,
@@ -57,8 +70,10 @@ from .const import (
     METRIC_MEDIA_TITLE,
 )
 from .entity import QoffeeAutomatEntity, async_setup_feature_platform
-from .protocol import MetricValue
+from .protocol import Event, MetricValue, Scalar
 from .runtime import QoffeeAutomatConfigEntry, QoffeeAutomatRuntimeData
+
+_LOGGER = logging.getLogger(__name__)
 
 # The commands that the integration sends are started one after the other.
 PARALLEL_UPDATES = 1
@@ -73,8 +88,15 @@ MEDIA_PLAYER_METRICS: Final = (
     METRIC_MEDIA_DURATION,
     METRIC_MEDIA_POSITION,
     METRIC_MEDIA_POSITION_UPDATED_AT,
+    METRIC_MEDIA_CAN_NEXT,
+    METRIC_MEDIA_CAN_PREVIOUS,
     METRIC_AUDIO_VOLUME,
     METRIC_AUDIO_MUTED,
+)
+
+# The commands of the player; a run of one of them that fails is logged.
+PLAYER_COMMANDS: Final = frozenset(
+    {COMMAND_MEDIA_CONTROL, COMMAND_MEDIA_VOLUME, COMMAND_MEDIA_MUTE}
 )
 
 _STATES: Final = {
@@ -158,6 +180,38 @@ class QoffeeAutomatMediaPlayer(QoffeeAutomatEntity, MediaPlayerEntity):
             if (value := subscriptions.last_value(metric_id)) is not None:
                 self._values[metric_id] = value
         self._refresh_position_time()
+        # The outcome of a run that was started without waiting comes as an event.
+        self.async_on_remove(
+            self._runtime.client.add_event_listener(self._handle_agent_event)
+        )
+
+    @callback
+    def _handle_agent_event(self, frame: Event) -> None:
+        """Log a run of a player command that the PC did not carry out.
+
+        The agent accepted the run (``wait=false``), so Home Assistant raised nothing;
+        only the ``command_finished`` event tells that it failed afterwards, for example
+        ``next`` in a browser tab that offers no next track.
+        """
+        if frame.type != EVENT_TYPE_COMMAND_FINISHED:
+            return
+        data = frame.data
+        command = data.get("command")
+        if command not in PLAYER_COMMANDS:
+            return
+        exit_code = data.get("exit_code")
+        error = data.get("error")
+        if exit_code in (0, None) and error is None:
+            return
+        _LOGGER.warning(
+            "%s: the PC did not carry out %s (run %s): exit code %s, error %s; "
+            "the run history of the PC has the message",
+            self.entity_id,
+            command,
+            data.get("run_id"),
+            exit_code,
+            error,
+        )
 
     # -- values -----------------------------------------------------------------
 
@@ -285,9 +339,13 @@ class QoffeeAutomatMediaPlayer(QoffeeAutomatEntity, MediaPlayerEntity):
                 MediaPlayerEntityFeature.PLAY
                 | MediaPlayerEntityFeature.PAUSE
                 | MediaPlayerEntityFeature.STOP
-                | MediaPlayerEntityFeature.NEXT_TRACK
-                | MediaPlayerEntityFeature.PREVIOUS_TRACK
             )
+            # Only an explicit "no" of the session removes a track control; an agent
+            # without the metrics (older, or Linux) keeps both (D-055).
+            if self._values.get(METRIC_MEDIA_CAN_NEXT) is not False:
+                features |= MediaPlayerEntityFeature.NEXT_TRACK
+            if self._values.get(METRIC_MEDIA_CAN_PREVIOUS) is not False:
+                features |= MediaPlayerEntityFeature.PREVIOUS_TRACK
         if COMMAND_MEDIA_VOLUME in commands:
             features |= (
                 MediaPlayerEntityFeature.VOLUME_SET
@@ -302,10 +360,23 @@ class QoffeeAutomatMediaPlayer(QoffeeAutomatEntity, MediaPlayerEntity):
     # A command is started and not waited for; the state follows from the metrics,
     # which the agent samples every two seconds while the entity is enabled.
 
-    async def _async_control(self, action: str) -> None:
-        await async_run_command(
-            self._runtime, COMMAND_MEDIA_CONTROL, {"Action": action}, wait=False
+    async def _async_start(self, command: str, variables: Mapping[str, Scalar]) -> None:
+        """Start a player command without waiting; a refusal is logged and raised."""
+        try:
+            result = await async_run_command(
+                self._runtime, command, variables, wait=False
+            )
+        except HomeAssistantError as err:
+            _LOGGER.warning(
+                "%s: the PC did not start %s: %s", self.entity_id, command, err
+            )
+            raise
+        _LOGGER.debug(
+            "%s: started %s as run %s", self.entity_id, command, result.run_id
         )
+
+    async def _async_control(self, action: str) -> None:
+        await self._async_start(COMMAND_MEDIA_CONTROL, {"Action": action})
 
     async def async_media_play(self) -> None:
         """Start or resume playback."""
@@ -334,15 +405,11 @@ class QoffeeAutomatMediaPlayer(QoffeeAutomatEntity, MediaPlayerEntity):
     async def async_set_volume_level(self, volume: float) -> None:
         """Set the master volume (0 to 1) through the audio action of the agent."""
         level = round(max(0.0, min(1.0, volume)) * 100)
-        await async_run_command(
-            self._runtime, COMMAND_MEDIA_VOLUME, {"Level": level}, wait=False
-        )
+        await self._async_start(COMMAND_MEDIA_VOLUME, {"Level": level})
 
     async def async_mute_volume(self, mute: bool) -> None:
         """Mute or unmute the sound through the audio action of the agent."""
-        await async_run_command(
-            self._runtime, COMMAND_MEDIA_MUTE, {"Muted": mute}, wait=False
-        )
+        await self._async_start(COMMAND_MEDIA_MUTE, {"Muted": mute})
 
 
 def _parse_time(value: MetricValue) -> datetime | None:

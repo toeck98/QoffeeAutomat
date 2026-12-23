@@ -6,6 +6,7 @@ exists only while the manifest lists the feature ``media``. What plays on a real
 what a pause does there is checked by hand.
 """
 
+import logging
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -81,8 +82,13 @@ MEDIA_METRICS: list[dict[str, Any]] = [
         "timestamp",
         device_class="timestamp",
     ),
+    _metric("media.can_next", "Media next track available", "binary_sensor", "bool"),
+    _metric(
+        "media.can_previous", "Media previous track available", "binary_sensor", "bool"
+    ),
     _metric("audio.muted", "Muted", "binary_sensor", "bool"),
 ]
+OFFER_METRICS: tuple[str, ...] = ("media.can_next", "media.can_previous")
 # ``audio.volume`` is part of the fixture manifest of the fake agent already.
 
 CONTROL_COMMAND: dict[str, Any] = {
@@ -117,6 +123,8 @@ PLAYING: dict[str, Any] = {
     "media.duration": 637,
     "media.position": 42,
     "media.position_updated_at": "2025-11-14T11:59:50Z",
+    "media.can_next": True,
+    "media.can_previous": True,
     "audio.volume": 35.0,
     "audio.muted": False,
 }
@@ -170,6 +178,15 @@ async def wait_for_subscription(agent: FakeAgent) -> None:
 async def push(agent: FakeAgent, values: dict[str, Any], ts: int = SNAPSHOT_TS) -> None:
     """Send a ``state`` frame with ``values`` and the time ``ts`` of the PC."""
     await agent.send({"t": "state", "ts": ts, "v": values})
+
+
+def warnings_with(caplog: pytest.LogCaptureFixture, text: str) -> list[str]:
+    """Return the warnings that contain ``text``."""
+    return [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelno == logging.WARNING and text in record.getMessage()
+    ]
 
 
 def position_time(hass: HomeAssistant, entity_id: str) -> datetime:
@@ -560,6 +577,102 @@ async def test_without_the_control_command_nothing_is_controlled(
     assert features & MediaPlayerEntityFeature.VOLUME_SET
 
 
+def features_of(hass: HomeAssistant, entity_id: str) -> MediaPlayerEntityFeature:
+    """Return the supported features of the media player."""
+    return MediaPlayerEntityFeature(attribute_of(hass, entity_id, "supported_features"))
+
+
+def track_controls(hass: HomeAssistant, entity_id: str) -> tuple[bool, bool]:
+    """Return whether the player offers next and previous."""
+    features = features_of(hass, entity_id)
+    return (
+        bool(features & MediaPlayerEntityFeature.NEXT_TRACK),
+        bool(features & MediaPlayerEntityFeature.PREVIOUS_TRACK),
+    )
+
+
+@pytest.mark.parametrize(
+    ("values", "has_next", "has_previous"),
+    [
+        ({"media.can_next": False}, False, True),
+        ({"media.can_previous": False}, True, False),
+        ({"media.can_next": False, "media.can_previous": False}, False, False),
+        ({"media.can_next": True, "media.can_previous": True}, True, True),
+        ({"media.can_next": None, "media.can_previous": None}, True, True),
+    ],
+)
+async def test_next_and_previous_follow_what_the_session_offers(
+    hass: HomeAssistant,
+    agent: FakeAgent,
+    entry: MockConfigEntry,
+    values: dict[str, Any],
+    has_next: bool,
+    has_previous: bool,
+) -> None:
+    """A browser tab without a playlist says no; only an explicit no removes them."""
+    entity_id = media_player(hass, agent)
+
+    await push(agent, values)
+    await agent.wait_for(
+        lambda: track_controls(hass, entity_id) == (has_next, has_previous)
+    )
+
+    features = features_of(hass, entity_id)
+    assert features & MediaPlayerEntityFeature.PLAY
+    assert features & MediaPlayerEntityFeature.PAUSE
+    assert features & MediaPlayerEntityFeature.STOP
+
+
+async def test_the_player_subscribes_to_what_the_session_offers(
+    hass: HomeAssistant, agent: FakeAgent, entry: MockConfigEntry
+) -> None:
+    """The two metrics are part of the subscription of the player."""
+    assert set(OFFER_METRICS) <= subscribed(agent)
+
+
+async def test_an_agent_without_the_offer_metrics_keeps_next_and_previous(
+    hass: HomeAssistant, fake_agent: FakeAgent, entry_factory: EntryFactory
+) -> None:
+    """An older agent (or Linux) does not announce them: nothing changes for it."""
+    fake_agent.set_manifest(
+        media_manifest(
+            fake_agent, rev=fake_agent.manifest["rev"], remove_metrics=OFFER_METRICS
+        )
+    )
+    fake_agent.snapshot = {
+        key: value for key, value in PLAYING.items() if key not in OFFER_METRICS
+    }
+    await entry_factory()
+    await wait_for_subscription(fake_agent)
+    entity_id = media_player(hass, fake_agent)
+    await fake_agent.wait_for(lambda: state_of(hass, entity_id) == "playing")
+
+    features = features_of(hass, entity_id)
+
+    assert features & MediaPlayerEntityFeature.NEXT_TRACK
+    assert features & MediaPlayerEntityFeature.PREVIOUS_TRACK
+    assert not set(OFFER_METRICS) & subscribed(fake_agent)
+
+
+async def test_next_track_is_not_sent_while_the_session_offers_none(
+    hass: HomeAssistant, agent: FakeAgent, entry: MockConfigEntry
+) -> None:
+    """Home Assistant refuses the action of a feature that the player lacks."""
+    entity_id = media_player(hass, agent)
+    await push(agent, {"media.can_next": False})
+    await agent.wait_for(
+        lambda: not features_of(hass, entity_id) & MediaPlayerEntityFeature.NEXT_TRACK
+    )
+    runs = len(agent.runs)
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "media_player", "media_next_track", {"entity_id": entity_id}, blocking=True
+        )
+
+    assert len(agent.runs) == runs
+
+
 # -- controls --------------------------------------------------------------------------
 
 
@@ -667,6 +780,94 @@ async def test_a_refused_control_becomes_a_home_assistant_error(
     assert placeholders is not None
     assert placeholders["command"] == COMMAND_MEDIA_CONTROL
     assert placeholders["message"] == "Nobody is logged in."
+
+
+async def test_a_refused_start_is_also_logged(
+    hass: HomeAssistant,
+    agent: FakeAgent,
+    entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The error goes to the caller, the log keeps a line with the command."""
+    agent.run_errors[COMMAND_MEDIA_MUTE] = ("busy", "Command is already running.")
+
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call(
+            "media_player",
+            "volume_mute",
+            {"entity_id": media_player(hass, agent), "is_volume_muted": True},
+            blocking=True,
+        )
+
+    (warning,) = warnings_with(caplog, "did not start")
+    assert COMMAND_MEDIA_MUTE in warning
+
+
+async def test_a_run_that_fails_after_it_was_accepted_is_logged(
+    hass: HomeAssistant,
+    agent: FakeAgent,
+    entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """``wait=false`` only tells that the run started; ``command_finished`` the rest."""
+    await agent.send_event(
+        "command_finished",
+        {
+            "command": COMMAND_MEDIA_CONTROL,
+            "run_id": "r-next",
+            "exit_code": 1,
+            "error": None,
+        },
+    )
+
+    await agent.wait_for(lambda: bool(warnings_with(caplog, "r-next")))
+    (warning,) = warnings_with(caplog, "r-next")
+    assert COMMAND_MEDIA_CONTROL in warning
+    assert "exit code 1" in warning
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {"command": COMMAND_MEDIA_CONTROL, "run_id": "r-ok", "exit_code": 0},
+        {"command": "set_night_light", "run_id": "r-other", "exit_code": 1},
+    ],
+)
+async def test_successful_runs_and_other_commands_are_not_logged(
+    hass: HomeAssistant,
+    agent: FakeAgent,
+    entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+    data: dict[str, Any],
+) -> None:
+    """Only a failed run of a command of the player is worth a warning."""
+    await agent.send_event("command_finished", data)
+    # A second event that is logged marks the moment the first one was handled.
+    await agent.send_event(
+        "command_finished",
+        {"command": COMMAND_MEDIA_VOLUME, "run_id": "r-marker", "error": "timeout"},
+    )
+    await agent.wait_for(lambda: bool(warnings_with(caplog, "r-marker")))
+
+    assert not warnings_with(caplog, data["run_id"])
+
+
+async def test_volume_up_without_a_known_volume_does_nothing(
+    hass: HomeAssistant, agent: FakeAgent, entry: MockConfigEntry
+) -> None:
+    """Without ``audio.volume`` there is no step to take, and nothing fails."""
+    entity_id = media_player(hass, agent)
+    await push(agent, {"audio.volume": None})
+    await agent.wait_for(lambda: attribute_of(hass, entity_id, "volume_level") is None)
+    runs = len(agent.runs)
+
+    for service in ("volume_up", "volume_down"):
+        await hass.services.async_call(
+            "media_player", service, {"entity_id": entity_id}, blocking=True
+        )
+
+    assert len(agent.runs) == runs
+    assert state_of(hass, entity_id) == "playing"
 
 
 # -- volume ----------------------------------------------------------------------------

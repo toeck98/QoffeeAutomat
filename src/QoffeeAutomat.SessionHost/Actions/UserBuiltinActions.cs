@@ -7,6 +7,7 @@ using QoffeeAutomat.Core.Platform;
 using QoffeeAutomat.SessionHost.Audio;
 using QoffeeAutomat.SessionHost.Dialogs;
 using QoffeeAutomat.SessionHost.Media;
+using QoffeeAutomat.SessionHost.Metrics;
 using QoffeeAutomat.SessionHost.Notifications;
 
 namespace QoffeeAutomat.SessionHost.Actions;
@@ -34,6 +35,9 @@ public sealed class UserBuiltinActions : IBuiltinActionProvider
 
     /// <summary>The name of <c>audio.set_mute</c>.</summary>
     public const string SetMute = "audio.set_mute";
+
+    /// <summary>The name of <c>audio.toggle_mute</c>.</summary>
+    public const string ToggleMute = ToggleMuteSpec.ActionName;
 
     /// <summary>The name of <c>media.key</c>.</summary>
     public const string MediaKey = "media.key";
@@ -114,6 +118,7 @@ public sealed class UserBuiltinActions : IBuiltinActionProvider
                     Description: "True mutes, false unmutes."),
             ],
             "Mutes or unmutes the default playback device."),
+        new(ToggleMute, ToggleMuteSpec.ActionTitle, RunAsValues.User, ToggleMuteSpec.Parameters, ToggleMuteSpec.ActionDescription),
         new(
             MediaKey,
             "Media key",
@@ -197,6 +202,7 @@ public sealed class UserBuiltinActions : IBuiltinActionProvider
     /// <param name="media">The system media session for <c>media.control</c> (T716); null makes that action fail with a message.</param>
     /// <param name="devices">The audio devices for <c>audio.set_default_output</c> and <c>audio.set_default_input</c> (T713); null makes those actions fail with a message.</param>
     /// <param name="countdown">Shows the countdown dialog of the delayed power actions (T715, the internal action <c>power.countdown</c>); null makes that action fail with a message, and the countdown of the agent then simply elapses.</param>
+    /// <param name="log">The diagnostics log, for the media requests that a session refuses; null discards the diagnostics.</param>
     public UserBuiltinActions(
         IDesktopNativeApi desktop,
         IAudioEndpoint audio,
@@ -205,7 +211,8 @@ public sealed class UserBuiltinActions : IBuiltinActionProvider
         ToastImageStore? images = null,
         IMediaSessionSource? media = null,
         AudioDeviceService? devices = null,
-        ICountdownDialog? countdown = null)
+        ICountdownDialog? countdown = null,
+        ISessionHostLog? log = null)
     {
         ArgumentNullException.ThrowIfNull(desktop);
         ArgumentNullException.ThrowIfNull(audio);
@@ -216,7 +223,7 @@ public sealed class UserBuiltinActions : IBuiltinActionProvider
         _processes = processes;
         _toasts = toasts;
         _images = images;
-        _media = media is null ? null : new MediaController(media, desktop.SendMediaKey);
+        _media = media is null ? null : new MediaController(media, desktop.SendMediaKey, log);
         _devices = devices;
         _countdown = countdown;
     }
@@ -229,22 +236,27 @@ public sealed class UserBuiltinActions : IBuiltinActionProvider
     /// <param name="media">The system media session; the caller also reads the media metrics from it.</param>
     /// <param name="devices">The audio devices; the caller also reads the device metrics from it.</param>
     /// <param name="countdown">Shows the countdown dialog of the delayed power actions (T715).</param>
+    /// <param name="log">The diagnostics log of the session helper.</param>
+    /// <param name="audio">The master volume; the caller also reads the volume metrics from it, so that both share one log throttle. Null creates one.</param>
     /// <returns>The provider.</returns>
     public static UserBuiltinActions CreateNative(
         IToastPresenter? toasts = null,
         IMediaSessionSource? media = null,
         AudioDeviceService? devices = null,
-        ICountdownDialog? countdown = null)
+        ICountdownDialog? countdown = null,
+        ISessionHostLog? log = null,
+        IAudioEndpoint? audio = null)
     {
         return new UserBuiltinActions(
-            new WindowsDesktopNativeApi(),
-            new CoreAudioEndpointControl(),
+            new WindowsDesktopNativeApi(log),
+            audio ?? new CoreAudioEndpointControl(log),
             new SystemProcessControl(),
             toasts,
             new ToastImageStore(ToastImageStore.DefaultDirectory()),
             media,
             devices,
-            countdown);
+            countdown,
+            log);
     }
 
     /// <inheritdoc />
@@ -316,6 +328,8 @@ public sealed class UserBuiltinActions : IBuiltinActionProvider
                 return SetVolumeAction(variables);
             case SetMute:
                 return SetMuteAction(variables);
+            case ToggleMute:
+                return ToggleMuteAction();
             case MediaKey:
                 return MediaKeyAction(variables);
             case AppLaunch:
@@ -392,17 +406,36 @@ public sealed class UserBuiltinActions : IBuiltinActionProvider
             return Invalid("Level must be a whole number from 0 to 100.");
         }
 
-        return _audio.TrySetVolume(percent)
+        AudioEndpointResult result = _audio.SetVolume(percent);
+        return result.Problem is null
             ? Done($"The volume is {percent.ToString(CultureInfo.InvariantCulture)} %.")
-            : Refused("There is no audio playback device.");
+            : Refused(result.Problem);
     }
 
     private ExecutionResult SetMuteAction(IReadOnlyDictionary<string, object> variables)
     {
         bool muted = BuiltinActionVariables.GetBool(variables, "Muted", fallback: true);
-        return _audio.TrySetMute(muted)
+        AudioEndpointResult result = _audio.SetMute(muted);
+        return result.Problem is null
             ? Done(muted ? "The sound is muted." : "The sound is on.")
-            : Refused("There is no audio playback device.");
+            : Refused(result.Problem);
+    }
+
+    /// <summary><c>audio.toggle_mute</c> (D-055): reads the mute state of the default playback device and sets the opposite, in one step.</summary>
+    private ExecutionResult ToggleMuteAction()
+    {
+        AudioEndpointResult result = _audio.ToggleMute();
+        if (result.Problem is not null)
+        {
+            return Refused(result.Problem);
+        }
+
+        return Done(result.IsMuted switch
+        {
+            true => "The sound is muted.",
+            false => "The sound is on.",
+            null => "The mute state was toggled.",
+        });
     }
 
     /// <summary>

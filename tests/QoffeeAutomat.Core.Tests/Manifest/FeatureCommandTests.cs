@@ -181,6 +181,21 @@ public sealed class FeatureCommandTests
     }
 
     [Fact]
+    public void The_mute_switch_is_called_mute_and_keeps_its_id_so_that_home_assistant_keeps_the_entity()
+    {
+        Assert.Equal("Mute", SystemCommands.MediaMute.Name);
+        Assert.Equal("agent_media_mute", SystemCommands.MediaMuteId);
+        Assert.Equal(SystemCommands.MediaMuteId, SystemCommands.MediaMute.Id);
+        Assert.Same(SystemCommands.MediaMute, SystemCommands.TryGet("agent_media_mute"));
+
+        // The switch is on while the sound is muted: the variable and its meaning stay as they were.
+        ParameterDefinition muted = Assert.Single(SystemCommands.MediaMute.Parameters!);
+        Assert.Equal("Muted", muted.Name);
+        Assert.Equal(ParameterTypes.Flag, muted.Type);
+        Assert.True(muted.Required);
+    }
+
+    [Fact]
     public void Action_gated_system_commands_are_announced_only_when_the_platform_provides_their_actions()
     {
         Assert.Equal(PowerActionSpec.KeepAwake, SystemCommands.RequiredAction(SystemCommands.KeepAwake));

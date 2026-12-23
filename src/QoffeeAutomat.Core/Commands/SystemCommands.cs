@@ -162,11 +162,15 @@ public static class SystemCommands
         CaptureOutput: false,
         Origin: DocumentOrigins.Local);
 
-    /// <summary>The mute switch for the media player (<c>audio.set_mute</c>) and a Home Assistant <c>switch</c>; announced together with the feature <see cref="AgentFeatures.Media"/>.</summary>
+    /// <summary>
+    /// The mute switch for the media player (<c>audio.set_mute</c>) and a Home Assistant <c>switch</c>; announced together with the feature
+    /// <see cref="AgentFeatures.Media"/>. Its name is "Mute" (D-055): the switch is on while the sound is muted, so the name says what "on"
+    /// means. Only the name changed; the id <see cref="MediaMuteId"/>, and with it the unique id and the entity id in Home Assistant, stays.
+    /// </summary>
     public static CommandDocument MediaMute { get; } = new(
         DocumentSchema.CommandVersion,
         MediaMuteId,
-        "Mute or unmute",
+        "Mute",
         Enabled: true,
         ExposeToHa: true,
         RunAsValues.User,

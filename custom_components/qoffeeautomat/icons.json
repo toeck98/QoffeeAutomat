@@ -27,6 +27,14 @@
         "default": "mdi:microphone-off",
         "state": { "on": "mdi:microphone" }
       },
+      "media_can_next": {
+        "default": "mdi:skip-next-outline",
+        "state": { "on": "mdi:skip-next" }
+      },
+      "media_can_previous": {
+        "default": "mdi:skip-previous-outline",
+        "state": { "on": "mdi:skip-previous" }
+      },
       "sim_toggle": {
         "default": "mdi:toggle-switch-off-outline",
         "state": { "on": "mdi:toggle-switch-outline" }

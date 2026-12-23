@@ -6,7 +6,8 @@ namespace QoffeeAutomat.SessionHost.Media;
 
 /// <summary>
 /// The <see cref="IUserMetricProbe"/> that adds the media metrics (<c>media.state</c>, <c>media.title</c>, <c>media.artist</c>,
-/// <c>media.album</c>, <c>media.app</c>, <c>media.duration</c>, <c>media.position</c> and <c>media.position_updated_at</c>, PLAN.md S06, S11, T716) to the probe of the
+/// <c>media.album</c>, <c>media.app</c>, <c>media.duration</c>, <c>media.position</c>, <c>media.position_updated_at</c>, <c>media.can_next</c> and
+/// <c>media.can_previous</c>, PLAN.md S06, S11, T716, D-055) to the probe of the
 /// session: it answers those ids from the <see cref="IMediaSessionSource"/> and passes every other id to the inner probe. The
 /// sampler asks for the metrics one by one, so the source is read once and the result is shared by the reads that follow within
 /// a quarter of a second; the <see cref="MediaSessionTracker"/> then sees one observation per sample and decides when the
@@ -54,7 +55,9 @@ public sealed class MediaMetricProbe : IUserMetricProbe
             or SessionMetricIds.MediaApp
             or SessionMetricIds.MediaDuration
             or SessionMetricIds.MediaPosition
-            or SessionMetricIds.MediaPositionUpdatedAt;
+            or SessionMetricIds.MediaPositionUpdatedAt
+            or SessionMetricIds.MediaCanNext
+            or SessionMetricIds.MediaCanPrevious;
     }
 
     /// <inheritdoc />
@@ -83,6 +86,8 @@ public sealed class MediaMetricProbe : IUserMetricProbe
             SessionMetricIds.MediaDuration => snapshot.DurationSeconds,
             SessionMetricIds.MediaPosition => snapshot.PositionSeconds,
             SessionMetricIds.MediaPositionUpdatedAt => FormatTimestamp(snapshot.PositionAt),
+            SessionMetricIds.MediaCanNext => snapshot.CanNext,
+            SessionMetricIds.MediaCanPrevious => snapshot.CanPrevious,
             _ => null,
         };
     }

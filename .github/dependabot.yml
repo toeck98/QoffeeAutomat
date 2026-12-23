@@ -36,6 +36,11 @@ updates:
       prefix: "chore(deps)"
     labels:
       - dependencies
+    ignore:
+      # habluetooth 10 is incompatible with pytest-homeassistant-custom-component (see the
+      # comment in requirements-dev.txt); drop this rule together with the "<10" cap.
+      - dependency-name: "habluetooth"
+        update-types: ["version-update:semver-major"]
     groups:
       pip-minor-and-patch:
         patterns: ["*"]

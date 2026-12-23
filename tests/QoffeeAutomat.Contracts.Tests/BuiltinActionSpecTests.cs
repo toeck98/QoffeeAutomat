@@ -113,7 +113,7 @@ public class BuiltinActionSpecTests
         ];
 
         Assert.Equal(
-            ["media.state", "media.title", "media.artist", "media.album", "media.app", "media.duration", "media.position", "media.position_updated_at"],
+            ["media.state", "media.title", "media.artist", "media.album", "media.app", "media.duration", "media.position", "media.position_updated_at", "media.can_next", "media.can_previous"],
             media.Select(entry => entry.Id));
         Assert.All(media, entry => Assert.False(entry.EnabledDefault));
         Assert.All(media, entry => Assert.Equal("user", entry.Context));
@@ -167,6 +167,46 @@ public class BuiltinActionSpecTests
 
         Assert.False(PrivacyMetrics.IsPrivacySensitive(SessionMetricIds.Locked));
         Assert.False(PrivacyMetrics.IsPrivacySensitive("cpu.usage"));
+    }
+
+    [Fact]
+    public void What_the_media_session_offers_are_additive_binary_sensors_that_are_off_by_default()
+    {
+        Assert.Equal("media.can_next", SessionMetricIds.MediaCanNext);
+        Assert.Equal("media.can_previous", SessionMetricIds.MediaCanPrevious);
+        foreach (string id in new[] { SessionMetricIds.MediaCanNext, SessionMetricIds.MediaCanPrevious })
+        {
+            MetricDescriptor descriptor = SessionMetricCatalog.SessionHostSide.Single(candidate => candidate.Id == id);
+
+            Assert.Equal("binary_sensor", descriptor.Kind);
+            Assert.Equal("bool", descriptor.ValueType);
+            Assert.False(descriptor.EnabledDefault);
+            Assert.Equal("user", descriptor.Context);
+            Assert.Equal("diagnostic", descriptor.EntityCategory);
+            Assert.False(string.IsNullOrWhiteSpace(descriptor.TranslationKey));
+            Assert.False(PrivacyMetrics.IsPrivacySensitive(id));
+        }
+
+        // Additive: they come after every metric that an older agent already announced.
+        Assert.Equal(
+            [SessionMetricIds.MediaCanNext, SessionMetricIds.MediaCanPrevious],
+            SessionMetricCatalog.SessionHostSide.TakeLast(2).Select(descriptor => descriptor.Id));
+    }
+
+    [Fact]
+    public void Toggle_mute_is_a_shared_action_without_parameters()
+    {
+        Assert.Equal("audio.toggle_mute", ToggleMuteSpec.ActionName);
+        Assert.Empty(ToggleMuteSpec.Parameters);
+        Assert.False(string.IsNullOrWhiteSpace(ToggleMuteSpec.ActionTitle));
+        Assert.False(string.IsNullOrWhiteSpace(ToggleMuteSpec.ActionDescription));
+    }
+
+    [Fact]
+    public void Media_control_says_that_a_refused_request_fails()
+    {
+        Assert.Contains("refuses", MediaControlSpec.ActionDescription, StringComparison.Ordinal);
+        Assert.Contains("fails", MediaControlSpec.ActionDescription, StringComparison.Ordinal);
     }
 
     private sealed record MetricDescriptorView(string Id, bool? EnabledDefault, string ValueType, string? Context);

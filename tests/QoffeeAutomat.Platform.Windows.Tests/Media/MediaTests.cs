@@ -4,6 +4,7 @@ using QoffeeAutomat.Contracts.Link;
 using QoffeeAutomat.Contracts.Session;
 using QoffeeAutomat.Core.Platform;
 using QoffeeAutomat.Platform.Windows.Tests.Actions;
+using QoffeeAutomat.Platform.Windows.Tests.Audio;
 using QoffeeAutomat.Platform.Windows.Tests.Metrics;
 using QoffeeAutomat.SessionHost.Actions;
 using QoffeeAutomat.SessionHost.Media;
@@ -19,6 +20,9 @@ internal sealed class FakeMediaSource : IMediaSessionSource
     public MediaCommandResult Result { get; set; } = MediaCommandResult.Accepted;
 
     public Exception? ReadFailure { get; set; }
+
+    /// <summary>Thrown by <see cref="SendAsync"/> after the request was recorded.</summary>
+    public Exception? SendFailure { get; set; }
 
     public int Reads { get; private set; }
 
@@ -38,6 +42,11 @@ internal sealed class FakeMediaSource : IMediaSessionSource
     public ValueTask<MediaCommandResult> SendAsync(string action, CancellationToken cancellationToken)
     {
         Sent.Add(action);
+        if (SendFailure is not null)
+        {
+            throw SendFailure;
+        }
+
         return ValueTask.FromResult(Result);
     }
 }
@@ -57,9 +66,11 @@ public sealed class MediaTests
         string title = "Song",
         double? duration = 200,
         double? position = 10,
-        DateTimeOffset? updated = null)
+        DateTimeOffset? updated = null,
+        bool? canNext = true,
+        bool? canPrevious = true)
     {
-        return new MediaSessionReading(playback, "Spotify.exe", title, "Artist", "Album", duration, position, updated ?? Start);
+        return new MediaSessionReading(playback, "Spotify.exe", title, "Artist", "Album", duration, position, updated ?? Start, CanNext: canNext, CanPrevious: canPrevious);
     }
 
     // ------------------------------------------------------------------
@@ -184,6 +195,22 @@ public sealed class MediaTests
         Assert.Null(snapshot.App);
         Assert.Null(snapshot.DurationSeconds);
         Assert.Null(snapshot.PositionSeconds);
+        Assert.Null(snapshot.CanNext);
+        Assert.Null(snapshot.CanPrevious);
+    }
+
+    [Fact]
+    public void What_the_session_offers_passes_through_the_tracker()
+    {
+        var tracker = new MediaSessionTracker();
+
+        MediaSnapshot browser = tracker.Observe(Reading(canNext: false, canPrevious: true), Start)!;
+        MediaSnapshot unknown = tracker.Observe(Reading(canNext: null, canPrevious: null), Start.AddSeconds(2))!;
+
+        Assert.False(browser.CanNext);
+        Assert.True(browser.CanPrevious);
+        Assert.Null(unknown.CanNext);
+        Assert.Null(unknown.CanPrevious);
     }
 
     [Fact]
@@ -253,7 +280,27 @@ public sealed class MediaTests
         Assert.Equal(200d, probe.Read(SessionMetricIds.MediaDuration));
         Assert.Equal(10d, probe.Read(SessionMetricIds.MediaPosition));
         Assert.Equal("2026-11-16T12:00:00Z", probe.Read(SessionMetricIds.MediaPositionUpdatedAt));
+        Assert.True(Assert.IsType<bool>(probe.Read(SessionMetricIds.MediaCanNext)));
+        Assert.True(Assert.IsType<bool>(probe.Read(SessionMetricIds.MediaCanPrevious)));
         Assert.Equal(0, inner.ReadsOf(SessionMetricIds.MediaState));
+    }
+
+    [Fact]
+    public void The_probe_reports_what_the_session_offers_and_nothing_without_a_session()
+    {
+        var source = new FakeMediaSource { Reading = Reading(canNext: false, canPrevious: true) };
+        var time = new ManualTime { Now = Start };
+        var probe = new MediaMetricProbe(NoUserMetricProbe.Instance, source, time);
+
+        Assert.False(Assert.IsType<bool>(probe.Read(SessionMetricIds.MediaCanNext)));
+        Assert.True(Assert.IsType<bool>(probe.Read(SessionMetricIds.MediaCanPrevious)));
+
+        source.Reading = MediaSessionReading.None;
+        time.Now = Start.AddSeconds(2);
+
+        Assert.Null(probe.Read(SessionMetricIds.MediaCanNext));
+        Assert.Null(probe.Read(SessionMetricIds.MediaCanPrevious));
+        Assert.Equal(MediaStates.Idle, probe.Read(SessionMetricIds.MediaState));
     }
 
     [Fact]
@@ -302,7 +349,9 @@ public sealed class MediaTests
     {
         string[] media = [.. SessionMetricCatalog.SessionHostSide.Select(descriptor => descriptor.Id).Where(id => id.StartsWith("media.", StringComparison.Ordinal))];
 
-        Assert.Equal(8, media.Length);
+        Assert.Equal(10, media.Length);
+        Assert.Contains(SessionMetricIds.MediaCanNext, media);
+        Assert.Contains(SessionMetricIds.MediaCanPrevious, media);
         Assert.All(media, id => Assert.True(MediaMetricProbe.IsMediaMetric(id), id));
         Assert.False(MediaMetricProbe.IsMediaMetric(SessionMetricIds.Volume));
     }
@@ -412,18 +461,88 @@ public sealed class MediaTests
         Assert.Contains("no media session", result.StandardOutput, StringComparison.OrdinalIgnoreCase);
     }
 
-    [Fact]
-    public async Task A_session_that_refuses_gets_the_media_key_instead()
+    [Theory]
+    [InlineData("next")]
+    [InlineData("previous")]
+    [InlineData("play_pause")]
+    [InlineData("stop")]
+    public async Task A_session_that_refuses_fails_the_run_and_no_media_key_is_pressed(string action)
+    {
+        var log = new RecordingLog();
+        var source = new FakeMediaSource { Result = MediaCommandResult.Refused, Reading = Reading(canNext: false) with { AppId = "Chrome" } };
+        var keys = new List<string>();
+        var controller = new MediaController(source, keys.Add, log);
+
+        ExecutionResult result = await controller.ControlAsync(action, CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(1, result.ExitCode);
+        Assert.Null(result.ErrorCode);
+        Assert.Empty(keys);
+        Assert.Equal([action], source.Sent);
+        Assert.Contains("refused the request " + action, result.StandardError, StringComparison.Ordinal);
+        Assert.Contains("Chrome", result.StandardError, StringComparison.Ordinal);
+        Assert.Contains("No media key was pressed", result.StandardError, StringComparison.Ordinal);
+        Assert.Contains(log.Warnings, line => line.Contains("refused the request " + action, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("next", "next")]
+    [InlineData("previous", "previous")]
+    [InlineData("play_pause", "play_pause")]
+    public async Task A_request_that_could_not_be_delivered_falls_back_to_the_media_key(string action, string key)
     {
         (MediaController controller, FakeMediaSource source, List<string> keys) = NewController();
-        source.Result = MediaCommandResult.Refused;
+        source.Result = MediaCommandResult.Failed;
         source.Reading = Reading();
+
+        ExecutionResult result = await controller.ControlAsync(action, CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal([key], keys);
+        Assert.Contains("could not be reached", result.StandardOutput, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_source_that_throws_is_an_unexpected_failure_and_the_media_key_takes_over()
+    {
+        var log = new RecordingLog();
+        var source = new FakeMediaSource { SendFailure = new InvalidOperationException("The media API is gone.") };
+        var keys = new List<string>();
+        var controller = new MediaController(source, keys.Add, log);
 
         ExecutionResult result = await controller.ControlAsync("next", CancellationToken.None);
 
         Assert.True(result.Succeeded);
         Assert.Equal(["next"], keys);
-        Assert.Contains("refused", result.StandardOutput, StringComparison.Ordinal);
+        Assert.Contains(log.Warnings, line => line.Contains("InvalidOperationException", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_cancelled_request_is_not_answered_with_a_media_key()
+    {
+        (MediaController controller, FakeMediaSource source, List<string> keys) = NewController();
+        source.SendFailure = new OperationCanceledException();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(async () => await controller.ControlAsync("next", CancellationToken.None));
+
+        Assert.Empty(keys);
+    }
+
+    [Fact]
+    public async Task A_media_key_that_windows_does_not_accept_is_not_reported_as_success()
+    {
+        var desktop = new FakeDesktopNativeApi { Failure = new System.ComponentModel.Win32Exception(5, "Windows did not accept the media key next.") };
+        var source = new FakeMediaSource { Result = MediaCommandResult.NoSession };
+        var provider = new UserBuiltinActions(desktop, new FakeAudioEndpoint(), new FakeProcessControl(), media: source);
+
+        ExecutionResult result = await provider.ExecuteAsync(
+            UserBuiltinActions.MediaControl,
+            ActionTestData.Vars((MediaControlSpec.ActionParameter, "next")),
+            CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Contains("did not accept the media key", result.StandardError, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -450,14 +569,28 @@ public sealed class MediaTests
     }
 
     [Fact]
-    public async Task Pause_of_a_track_that_plays_but_whose_session_refuses_presses_the_toggle()
+    public async Task Pause_of_a_track_that_plays_but_whose_session_refuses_fails_without_pressing_the_toggle()
     {
         (MediaController controller, FakeMediaSource source, List<string> keys) = NewController();
         source.Result = MediaCommandResult.Refused;
         source.Reading = Reading(MediaPlayback.Playing);
 
-        await controller.ControlAsync("pause", CancellationToken.None);
+        ExecutionResult result = await controller.ControlAsync("pause", CancellationToken.None);
 
+        Assert.False(result.Succeeded);
+        Assert.Empty(keys);
+    }
+
+    [Fact]
+    public async Task Pause_of_a_track_that_plays_whose_session_could_not_be_reached_presses_the_toggle()
+    {
+        (MediaController controller, FakeMediaSource source, List<string> keys) = NewController();
+        source.Result = MediaCommandResult.Failed;
+        source.Reading = Reading(MediaPlayback.Playing);
+
+        ExecutionResult result = await controller.ControlAsync("pause", CancellationToken.None);
+
+        Assert.True(result.Succeeded);
         Assert.Equal(["play_pause"], keys);
     }
 

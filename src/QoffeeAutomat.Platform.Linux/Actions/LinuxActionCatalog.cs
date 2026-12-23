@@ -37,6 +37,9 @@ public static class LinuxActionNames
     /// <summary>Mutes or unmutes the default output.</summary>
     public const string SetMute = "audio.set_mute";
 
+    /// <summary>Inverts the mute state of the default output (D-055).</summary>
+    public const string ToggleMute = ToggleMuteSpec.ActionName;
+
     /// <summary>Presses a media key (sent to the media player through MPRIS).</summary>
     public const string MediaKey = "media.key";
 
@@ -208,6 +211,12 @@ public static class LinuxActionCatalog
                     Description: "True mutes, false unmutes."),
             ],
             "Mutes or unmutes the default audio output of the user."),
+        new(
+            LinuxActionNames.ToggleMute,
+            ToggleMuteSpec.ActionTitle,
+            RunAsValues.User,
+            ToggleMuteSpec.Parameters,
+            ToggleMuteSpec.ActionDescription),
         new(
             LinuxActionNames.MediaKey,
             "Media key",

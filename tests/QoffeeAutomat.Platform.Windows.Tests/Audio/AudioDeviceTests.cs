@@ -142,14 +142,14 @@ internal sealed class FakeEndpointSwitch : IDefaultEndpointSwitch
     }
 }
 
-/// <summary>A log that remembers its warnings.</summary>
+/// <summary>A log that remembers its lines.</summary>
 internal sealed class RecordingLog : ISessionHostLog
 {
     public List<string> Warnings { get; } = [];
 
-    public void Info(string message)
-    {
-    }
+    public List<string> Infos { get; } = [];
+
+    public void Info(string message) => Infos.Add(message);
 
     public void Warning(string message) => Warnings.Add(message);
 }

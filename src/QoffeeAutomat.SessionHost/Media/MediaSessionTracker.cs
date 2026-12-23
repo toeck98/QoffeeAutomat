@@ -63,7 +63,9 @@ public sealed class MediaSessionTracker
             MediaAppNames.From(reading.AppId),
             reading.DurationSeconds is { } duration ? Math.Floor(duration) : null,
             _anchor is { } position ? Math.Floor(position) : null,
-            _anchor is null ? null : _anchorAt);
+            _anchor is null ? null : _anchorAt,
+            reading.CanNext,
+            reading.CanPrevious);
     }
 
     private static string ToState(MediaPlayback playback)

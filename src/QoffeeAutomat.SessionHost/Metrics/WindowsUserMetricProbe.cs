@@ -24,11 +24,16 @@ public sealed class WindowsUserMetricProbe : IUserMetricProbe
     private readonly CapabilityAccess _capabilities;
     private readonly Func<AudioEndpointState?> _audio;
 
-    /// <summary>Creates the probe for the current user.</summary>
+    /// <summary>Creates the probe for the current user, with a Core Audio reader of its own that logs nothing.</summary>
     public WindowsUserMetricProbe()
-        : this(
-            new CapabilityAccess(new CurrentUserRegistry(), BootTime),
-            CoreAudioEndpoint.TryRead)
+        : this(new CoreAudioEndpointControl().Read)
+    {
+    }
+
+    /// <summary>Creates the probe for the current user.</summary>
+    /// <param name="audio">Reads the default playback device; the session helper passes <see cref="CoreAudioEndpointControl.Read"/> of the instance that also serves the audio actions.</param>
+    public WindowsUserMetricProbe(Func<AudioEndpointState?> audio)
+        : this(new CapabilityAccess(new CurrentUserRegistry(), BootTime), audio)
     {
     }
 

@@ -86,6 +86,16 @@ public static class SessionMetricIds
     /// snapshot, which would make the position look newer than it is.
     /// </summary>
     public const string MediaPositionUpdatedAt = "media.position_updated_at";
+
+    /// <summary>
+    /// Binary sensor: the current media session offers the next track (T716, D-055, off by default). It is what the program says
+    /// right now (on Windows <c>PlaybackInfo.Controls.IsNextEnabled</c>); a browser tab whose page has no next track says no. No value
+    /// without a session. The media player of Home Assistant offers "next" unless this is false.
+    /// </summary>
+    public const string MediaCanNext = "media.can_next";
+
+    /// <summary>Binary sensor: the current media session offers the previous track (T716, D-055, off by default), like <see cref="MediaCanNext"/>.</summary>
+    public const string MediaCanPrevious = "media.can_previous";
 }
 
 /// <summary>The values of the metric <see cref="SessionMetricIds.MediaState"/> (T716).</summary>
@@ -404,6 +414,30 @@ public static class SessionMetricCatalog
             TranslationKey: "media_position_updated_at",
             DeviceClass: "timestamp",
             Icon: "mdi:clock-check-outline",
+            EnabledDefault: false,
+            IntervalSeconds: 2,
+            Context: "user"),
+
+        // What the media session offers right now (D-055): additive, off by default; the media player follows them while it is enabled.
+        new MetricDescriptor(
+            SessionMetricIds.MediaCanNext,
+            "Media next track available",
+            "binary_sensor",
+            "bool",
+            TranslationKey: "media_can_next",
+            EntityCategory: "diagnostic",
+            Icon: "mdi:skip-next",
+            EnabledDefault: false,
+            IntervalSeconds: 2,
+            Context: "user"),
+        new MetricDescriptor(
+            SessionMetricIds.MediaCanPrevious,
+            "Media previous track available",
+            "binary_sensor",
+            "bool",
+            TranslationKey: "media_can_previous",
+            EntityCategory: "diagnostic",
+            Icon: "mdi:skip-previous",
             EnabledDefault: false,
             IntervalSeconds: 2,
             Context: "user"),

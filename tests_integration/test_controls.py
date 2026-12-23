@@ -35,6 +35,20 @@ SWITCH_COMMAND: dict[str, Any] = {
     "vars": [{"name": "Muted", "type": "bool", "required": True}],
     "control": {"type": "switch", "var": "Muted"},
 }
+# The mute switch of the media player as the agent announces it (D-050, D-055).
+MEDIA_MUTE_COMMAND: dict[str, Any] = {
+    "id": "agent_media_mute",
+    "name": "Mute",
+    "vars": [{"name": "Muted", "type": "bool", "required": True}],
+    "control": {"type": "switch", "var": "Muted", "state_metric": "audio.muted"},
+}
+AUDIO_MUTED_METRIC: dict[str, Any] = {
+    "id": "audio.muted",
+    "name": "Muted",
+    "kind": "binary_sensor",
+    "value_type": "bool",
+    "enabled_default": True,
+}
 STATE_SWITCH_COMMAND: dict[str, Any] = {
     "id": "set_night_light",
     "name": "Night light",
@@ -695,16 +709,7 @@ async def test_audio_and_keep_awake_system_controls_without_duplicate_sensors(
                 "state_metric": "audio.volume",
             },
         },
-        {
-            "id": "agent_media_mute",
-            "name": "Mute or unmute",
-            "vars": [{"name": "Muted", "type": "bool", "required": True}],
-            "control": {
-                "type": "switch",
-                "var": "Muted",
-                "state_metric": "audio.muted",
-            },
-        },
+        MEDIA_MUTE_COMMAND,
         {
             "id": "agent_keep_awake",
             "name": "Keep awake",
@@ -813,3 +818,52 @@ async def test_audio_and_keep_awake_system_controls_without_duplicate_sensors(
     await call(hass, "select", "select_option", input_sel, option="Webcam Mic")
     assert fake_agent.runs[-1]["command"] == "agent_audio_input_device"
     assert fake_agent.runs[-1]["vars"] == {"Device": "Webcam Mic"}
+
+
+async def test_the_mute_switch_is_renamed_to_mute_and_keeps_its_entity(
+    hass: HomeAssistant, fake_agent: FakeAgent, entry_factory: EntryFactory
+) -> None:
+    """An updated agent calls the switch "Mute" (D-055); the entity stays the same.
+
+    The unique id is built from the command id, which did not change, so the entity id
+    that the user's automations use is kept; only the name follows the agent.
+    """
+    old_name = {**MEDIA_MUTE_COMMAND, "name": "Mute or unmute"}
+    fake_agent.set_manifest(
+        changed_manifest(
+            fake_agent,
+            rev=SECOND_REV,
+            add_metrics=[AUDIO_MUTED_METRIC],
+            add_commands=[old_name],
+        )
+    )
+    fake_agent.snapshot = {"audio.muted": False}
+    await entry_factory()
+    mute = eid(hass, fake_agent, "switch", "agent_media_mute")
+    await fake_agent.wait_for(lambda: state_of(hass, mute) == "off")
+    assert mute.endswith("_mute_or_unmute")
+    assert attribute_of(hass, mute, "friendly_name").endswith(" Mute or unmute")
+
+    # The manifest of the agent holds the old command now; the update replaces it.
+    fake_agent.set_manifest(
+        changed_manifest(
+            fake_agent,
+            rev="cccccccccccc",
+            remove_commands=["agent_media_mute"],
+            add_commands=[MEDIA_MUTE_COMMAND],
+        )
+    )
+    await fake_agent.send_manifest_changed()
+    await fake_agent.wait_for(
+        lambda: (attribute_of(hass, mute, "friendly_name") or "").endswith(" Mute")
+    )
+    await fake_agent.wait_for(lambda: state_of(hass, mute) == "off")
+
+    assert eid(hass, fake_agent, "switch", "agent_media_mute") == mute
+    registered = er.async_get(hass).async_get(mute)
+    assert registered is not None
+    assert registered.unique_id == f"{fake_agent.agent_id}_agent_media_mute"
+    assert registered.original_name == "Mute"
+    await call(hass, "switch", "turn_on", mute)
+    assert fake_agent.runs[-1]["command"] == "agent_media_mute"
+    assert fake_agent.runs[-1]["vars"] == {"Muted": True}

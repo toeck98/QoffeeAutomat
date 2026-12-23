@@ -124,34 +124,51 @@ internal sealed class FakeDesktopNativeApi : IDesktopNativeApi
 /// <summary>An <see cref="IAudioEndpoint"/> in memory.</summary>
 internal sealed class FakeAudioEndpoint : IAudioEndpoint
 {
+    /// <summary>What a computer without a playback device answers.</summary>
+    public static readonly string NoDeviceProblem = CoreAudioErrors.Describe(CoreAudioErrors.NotFound);
+
     public bool HasDevice { get; set; } = true;
 
     public double Volume { get; private set; } = 30;
 
-    public bool Muted { get; private set; }
+    public bool Muted { get; set; }
+
+    public int Toggles { get; private set; }
 
     public AudioEndpointState? Read() => HasDevice ? new AudioEndpointState(Volume, Muted) : null;
 
-    public bool TrySetVolume(double percent)
+    public AudioEndpointResult SetVolume(double percent)
     {
         if (!HasDevice)
         {
-            return false;
+            return AudioEndpointResult.Failed(NoDeviceProblem);
         }
 
         Volume = percent;
-        return true;
+        return AudioEndpointResult.Done();
     }
 
-    public bool TrySetMute(bool muted)
+    public AudioEndpointResult SetMute(bool muted)
     {
         if (!HasDevice)
         {
-            return false;
+            return AudioEndpointResult.Failed(NoDeviceProblem);
         }
 
         Muted = muted;
-        return true;
+        return AudioEndpointResult.Done(muted);
+    }
+
+    public AudioEndpointResult ToggleMute()
+    {
+        if (!HasDevice)
+        {
+            return AudioEndpointResult.Failed(NoDeviceProblem);
+        }
+
+        Toggles++;
+        Muted = !Muted;
+        return AudioEndpointResult.Done(Muted);
     }
 }
 
