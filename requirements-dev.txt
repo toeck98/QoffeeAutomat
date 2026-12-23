@@ -6,7 +6,7 @@ pytest-homeassistant-custom-component==0.13.375
 ruff==0.17.7
 mypy==2.4.1
 # PyYAML is provided and pinned by homeassistant via pytest-homeassistant-custom-component.
-types-PyYAML==6.0.12.20261206
+types-PyYAML==6.0.12.20261215
 # habluetooth is a transitive dependency of homeassistant (via home-assistant-bluetooth, which
 # allows >=4.0). 10.x renamed habluetooth.util.recover_adapter, which the Bluetooth fixtures of
 # pytest-homeassistant-custom-component 0.13.375 still patch, so every test fails at setup.
