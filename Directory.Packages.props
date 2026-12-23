@@ -32,7 +32,7 @@
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
     <!-- Performance counters (GPU Engine, the perf_counter sensor) and WMI (the cim_query sensor) for the system metrics and
          the Windows custom sensor types (T304, T307); same release train as the packages above. -->
-    <PackageVersion Include="System.Diagnostics.PerformanceCounter" Version="10.0.16" />
+    <PackageVersion Include="System.Diagnostics.PerformanceCounter" Version="11.0.1" />
     <PackageVersion Include="System.Management" Version="11.0.1" />
     <!-- Hardware sensors (T707, ADR 0002); MPL-2.0. Must be a release that uses the PawnIO driver and not WinRing0 (0.9.5 or newer; the
          agent refuses older ones at run time, see HardwareLibraryGuard).
