@@ -348,7 +348,7 @@
 .qa-display-svg {
   display: block;
   width: 100%;
-  max-height: 14rem;
+  max-height: 20rem;
   background: var(--mud-palette-background-gray);
   border: 1px solid var(--mud-palette-lines-default);
   border-radius: var(--mud-default-borderradius);
@@ -371,6 +371,17 @@
 
 .qa-display-selected {
   stroke: var(--mud-palette-secondary);
+  stroke-width: 3;
+}
+
+/* Cloned monitors show the same picture; their dashed outline tells them from a monitor of their own. */
+.qa-display-cloned {
+  stroke-dasharray: 6 3;
+}
+
+/* Two monitors that are not clones cover the same area of the desktop (Windows may refuse the layout). */
+.qa-display-overlap {
+  stroke: var(--mud-palette-error);
   stroke-width: 3;
 }
 

@@ -396,8 +396,7 @@ public sealed class DisplayProfileEngine : IDisplayProfileController, IDisposabl
                 && (actual.Primary != wanted.Primary
                     || actual.X != wanted.X
                     || actual.Y != wanted.Y
-                    || actual.Width != wanted.Width
-                    || actual.Height != wanted.Height
+                    || !DisplayGeometry.DimensionsMatch(actual.Width, actual.Height, wanted.Width, wanted.Height, wanted.Rotation)
                     || actual.Rotation != wanted.Rotation))
             {
                 return false;

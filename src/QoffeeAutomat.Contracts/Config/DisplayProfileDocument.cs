@@ -45,8 +45,13 @@ public sealed record DisplayProfileDocument(
 /// <param name="Primary">Whether it is the primary monitor (its position is 0,0).</param>
 /// <param name="X">The x position of the top-left corner in the virtual desktop.</param>
 /// <param name="Y">The y position of the top-left corner in the virtual desktop.</param>
-/// <param name="Width">The width in pixels.</param>
-/// <param name="Height">The height in pixels.</param>
+/// <param name="Width">
+/// The width in pixels of the mode. For a monitor turned by 90° or 270° the target is the orientation of the desktop (for example 1080×1920),
+/// but Windows drivers report either the orientation of the panel (1920×1080) or that of the desktop, so both are accepted and a saved
+/// size is never rewritten: <see cref="DisplayGeometry.Footprint"/> gives the area on the desktop for the layout and overlap checks, and
+/// <see cref="DisplayGeometry.DimensionsMatch"/> compares a live size tolerantly with this one (the rotation is compared exactly).
+/// </param>
+/// <param name="Height">The height in pixels; see <paramref name="Width"/> for rotated monitors.</param>
 /// <param name="RefreshRateHz">The refresh rate in hertz.</param>
 /// <param name="Rotation">The rotation in degrees: 0, 90, 180 or 270.</param>
 /// <param name="DpiScalePercent">Optional DPI scale in percent (100, 125, 150, ...); null leaves it unchanged.</param>
