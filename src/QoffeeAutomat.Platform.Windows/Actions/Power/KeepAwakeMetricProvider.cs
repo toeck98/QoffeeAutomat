@@ -7,8 +7,8 @@ namespace QoffeeAutomat.Platform.Windows.Actions.Power;
 
 /// <summary>
 /// The binary metric <c>power.keep_awake</c> (PLAN.md S06, S16, T715): true exactly while the agent holds the power request of
-/// <see cref="KeepAwakeService"/>. It is the real state behind the Home Assistant switch of the default command
-/// <c>power_keep_awake</c>, so the switch turns off by itself when the time is over. The metric is event-driven (interval 0): the
+/// <see cref="KeepAwakeService"/>. It is the real state behind the Home Assistant switch of the system command
+/// <c>agent_keep_awake</c>, so the switch turns off by itself when the time is over. The metric is event-driven (interval 0): the
 /// <see cref="KeepAwakeMetricRelay"/> asks the metric engine for a new sample whenever the state changes. It is on in Home Assistant
 /// by default, because a switch that has a state metric needs it.
 /// </summary>

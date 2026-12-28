@@ -340,14 +340,11 @@ default device **and** the default communication device. The variable `Device` i
 it; the rules are in the [action reference](reference/actions.md#switching-audio-devices). A name that fits no device or
 several devices is rejected with `invalid_vars` and nothing is changed.
 
-Two commands are created on the first start with an empty configuration, **disabled** like the power commands: `audio_output_device`
-and `audio_input_device`. They are selects whose options are the active devices (`optionsFrom`) and whose state is the current
-default device (`stateMetric`). Switch one on in the web interface and Home Assistant gets a select entity that lists the devices,
-shows the active one, and gains an option when you plug in a device. The sensors *Audio output device* and *Audio input device*
-(`audio.output_device`, `audio.input_device`) report the same values; they are on by default.
-
-If you already have commands (the defaults are only created on a fresh configuration), create the same commands from the
-example above; `audio_input_device` uses `audio.set_default_input` and `audio.input_device`.
+On Windows the agent provides the two [system commands](reference/actions.md#system-commands) `agent_audio_output_device` and
+`agent_audio_input_device`; there is nothing to create or switch on. Home Assistant gets a select entity for each, which lists
+the active devices, shows the current default one, and gains an option when you plug in a device. The sensors *Audio output
+device* and *Audio input device* (`audio.output_device`, `audio.input_device`) report the same values; because the selects
+already show them, Home Assistant creates them as disabled diagnostic entities.
 
 !!! warning "Windows does not document the interface for this"
     Reading the devices and their changes uses documented Windows interfaces. **Changing** the default device does not:
@@ -452,7 +449,8 @@ cannot be used for your own commands. Restarting the agent clears the maintenanc
 
 ## Examples
 
-**Lock the PC with a button.** Enable the default command `session_lock` and show it in Home Assistant. Nothing else.
+**Lock the PC with a button.** Nothing to do: the [system command](reference/actions.md#system-commands) `agent_session_lock` is
+already a button in Home Assistant.
 
 **Set the volume from a slider.** The command in [Built-in actions](reference/actions.md#how-to-use-a-built-in-action).
 

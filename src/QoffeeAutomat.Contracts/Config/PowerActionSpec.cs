@@ -36,6 +36,9 @@ public static class PowerActionSpec
     /// <summary>The variable of <see cref="KeepAwake"/> that ends it after some minutes; 0 means until it is switched off.</summary>
     public const string Minutes = "Minutes";
 
+    /// <summary>The variable of shutdown, restart and log off that does not wait for programs that do not close.</summary>
+    public const string Force = "Force";
+
     /// <summary>The variable that delays a power action; 0 (the default) acts at once.</summary>
     public const string DelaySeconds = "DelaySeconds";
 
@@ -115,6 +118,17 @@ public static class PowerActionSpec
             ParameterTypes.Text,
             MaxLength: MaxMessageLength,
             Description: "A text for the countdown dialog."),
+    ];
+
+    /// <summary>The variables of shutdown, restart and log off: <see cref="Force"/>, then <see cref="DelayParameters"/>.</summary>
+    public static IReadOnlyList<ParameterDefinition> ForceAndDelayParameters { get; } =
+    [
+        new ParameterDefinition(
+            Force,
+            ParameterTypes.Flag,
+            Default: Json("false"),
+            Description: "Do not wait for programs that do not close or that ask the system to stay up. Unsaved work in them is lost."),
+        .. DelayParameters,
     ];
 
     private static JsonElement Json(string raw)

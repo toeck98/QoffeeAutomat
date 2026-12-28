@@ -137,6 +137,13 @@ public sealed class FeatureCommandTests
     [InlineData("agent_keep_awake")]
     [InlineData("agent_audio_output_device")]
     [InlineData("agent_audio_input_device")]
+    [InlineData("agent_power_shutdown")]
+    [InlineData("agent_power_restart")]
+    [InlineData("agent_power_sleep")]
+    [InlineData("agent_power_hibernate")]
+    [InlineData("agent_power_cancel")]
+    [InlineData("agent_session_lock")]
+    [InlineData("agent_session_logoff")]
     public void The_ids_of_the_system_commands_are_reserved(string id)
     {
         Assert.NotNull(SystemCommands.TryGet(id));
@@ -205,7 +212,7 @@ public sealed class FeatureCommandTests
 
         Assert.Equal(
             [SystemCommands.MaintenanceId],
-            Ids(SystemCommands.Announced(null, new ActionList("power.shutdown"))));
+            Ids(SystemCommands.Announced(null, new ActionList("audio.set_volume"))));
         Assert.Equal(
             [SystemCommands.MaintenanceId, SystemCommands.KeepAwakeId],
             Ids(SystemCommands.Announced(null, new ActionList(PowerActionSpec.KeepAwake))));
@@ -215,6 +222,39 @@ public sealed class FeatureCommandTests
         Assert.Equal(
             [SystemCommands.MaintenanceId, SystemCommands.KeepAwakeId, SystemCommands.AudioOutputDeviceId, SystemCommands.AudioInputDeviceId],
             Ids(SystemCommands.Announced(null, new ActionList(PowerActionSpec.KeepAwake, AudioDeviceSpec.SetDefaultOutput, AudioDeviceSpec.SetDefaultInput))));
+    }
+
+    [Theory]
+    [InlineData("agent_power_shutdown", "power.shutdown", "system", "mdi:power", "Force,DelaySeconds,Message", 3660)]
+    [InlineData("agent_power_restart", "power.restart", "system", "mdi:restart", "Force,DelaySeconds,Message", 3660)]
+    [InlineData("agent_power_sleep", "power.sleep", "system", "mdi:power-sleep", "DelaySeconds,Message", 3660)]
+    [InlineData("agent_power_hibernate", "power.hibernate", "system", "mdi:power-sleep", "DelaySeconds,Message", 3660)]
+    [InlineData("agent_power_cancel", "power.cancel", "system", "mdi:cancel", "", 30)]
+    [InlineData("agent_session_lock", "session.lock", "user", "mdi:lock", "", 30)]
+    [InlineData("agent_session_logoff", "session.logoff", "user", "mdi:logout", "Force,DelaySeconds,Message", 3660)]
+    public void The_power_and_session_commands_are_buttons_with_optional_parameters(
+        string id,
+        string action,
+        string runAs,
+        string icon,
+        string parameters,
+        int timeoutSeconds)
+    {
+        CommandDocument command = SystemCommands.TryGet(id)!;
+
+        Assert.Equal(action, Assert.IsType<BuiltinAction>(command.Action).Name);
+        Assert.Equal(action, SystemCommands.RequiredAction(command));
+        Assert.Equal(runAs, command.RunAs);
+        Assert.Equal(icon, command.Icon);
+        Assert.Equal(timeoutSeconds, command.TimeoutSeconds);
+        Assert.True(command.Enabled);
+        Assert.True(command.ExposeToHa);
+        Assert.Equal(new HaControl(HaControlTypes.Button), command.HaControl);
+        Assert.Equal(parameters, string.Join(',', (command.Parameters ?? []).Select(parameter => parameter.Name)));
+        Assert.All(command.Parameters ?? [], parameter => Assert.False(parameter.Required));
+        Assert.Equal(
+            [SystemCommands.MaintenanceId, id],
+            Ids(SystemCommands.Announced(null, new ActionList(action))));
     }
 
     [Fact]
@@ -289,7 +329,7 @@ public sealed class FeatureCommandTests
     public async Task The_manifest_service_announces_action_gated_system_commands_and_updates_rev_when_actions_change()
     {
         await using ManifestHarness harness = await ManifestHarness.CreateAsync();
-        IBuiltinActionProvider actions = new ActionList("power.shutdown");
+        IBuiltinActionProvider actions = new ActionList("audio.set_volume");
         using var service = new ManifestService(
             harness.Registry,
             harness.Engine,

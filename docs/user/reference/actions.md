@@ -32,13 +32,37 @@ no script and are the safest way to do common things. See [Commands](../commands
 
 This command becomes a number entity in Home Assistant; moving its slider sets the master volume.
 
-!!! note "Default commands"
-    On the first start the agent creates the commands `power_shutdown`, `power_restart`, `power_sleep`,
-    `power_hibernate`, `power_cancel`, `power_keep_awake`, `session_lock` and `session_logoff` (and the two audio device
-    selects). They are **disabled** and not shown in Home Assistant; switch on the ones you want on the page *Commands*.
-    They are only created when no other command exists yet and never again after you have deleted them. An installation that
-    already has its defaults does not get the new ones by itself: create `power_keep_awake` (the example under
-    [Keep awake](#keep-awake)) and `power_cancel` (a button with the action `power.cancel`) on the page *Commands*.
+## System commands
+
+The agent provides these commands itself. You do not create or switch on anything: they appear in Home Assistant as soon as
+the platform has the action. Their ids start with `agent_` and are reserved. They are not listed on the page *Commands* and
+cannot be edited, disabled or deleted.
+
+| Command | Action | Entity in Home Assistant |
+|---------|--------|--------------------------|
+| `agent_power_shutdown` | `power.shutdown` | button |
+| `agent_power_restart` | `power.restart` | button |
+| `agent_power_sleep` | `power.sleep` | button |
+| `agent_power_hibernate` | `power.hibernate` | button |
+| `agent_power_cancel` | `power.cancel` | button |
+| `agent_session_lock` | `session.lock` | button |
+| `agent_session_logoff` | `session.logoff` | button |
+| `agent_keep_awake` | `power.keep_awake` (Windows) | switch |
+| `agent_audio_output_device` | `audio.set_default_output` (Windows) | select |
+| `agent_audio_input_device` | `audio.set_default_input` (Windows) | select |
+
+A button runs with the defaults: at once and without `Force`. To pass `Force`, `DelaySeconds` or `Message`, run the command
+with `qoffeeautomat.run_command`. `agent_session_lock` and `agent_session_logoff` run in the user session, so they need the
+session helper, also on Linux. The [maintenance mode](../commands.md#maintenance-mode) rejects all of these commands.
+
+!!! warning "Who can use Home Assistant can shut the PC down"
+    These buttons are always there once the PC is connected. Restrict access in Home Assistant accordingly, and keep them out
+    of voice control (see [Security](../security.md)).
+
+!!! note "Updating from an earlier version"
+    Commands such as `power_shutdown` that an earlier version created stay as they are. If you had switched one on, Home
+    Assistant now shows its button next to the new `agent_` one: move your automations to the new command and delete the old
+    one on the page *Commands*.
 
 ## Power and session
 
@@ -80,7 +104,7 @@ act, and gives the person at the PC the chance to stop them. `Message` is the te
 
 !!! warning "The command must wait as long as the countdown"
     The run of the command lasts as long as the delay, so the **timeout** of the command must be longer than `DelaySeconds`;
-    otherwise the run times out first and the pending action is cancelled (`source` is `run`). The default commands have a timeout of
+    otherwise the run times out first and the pending action is cancelled (`source` is `run`). The system commands have a timeout of
     3660 seconds for this reason. A command that you wrote yourself needs `timeoutSeconds` of at least the longest delay plus a minute.
 
 ```yaml
@@ -90,7 +114,7 @@ actions:
     target:
       device_id: 0123456789abcdef0123456789abcdef
     data:
-      command: power_shutdown
+      command: agent_power_shutdown
       variables:
         DelaySeconds: 300
         Message: Home Assistant shuts this PC down for the night.
@@ -106,7 +130,7 @@ triggers:
       type: power_action_cancelled
 ```
 
-The run of `power_shutdown` in the first example ends with the error `cancelled` when somebody cancels, which shows in the run history
+The run of `agent_power_shutdown` in the first example ends with the error `cancelled` when somebody cancels, which shows in the run history
 and in the event `command_finished`.
 
 ### Keep awake
@@ -119,9 +143,11 @@ Calling it again with `On` set to `true` replaces the time and the display setti
 * The request is **not stored**. It ends when the agent stops, and after a restart of the agent or the PC the computer is not kept
   awake any more.
 * It does not stop a sleep that somebody asks for (the start menu, the lid, the action `power.sleep`).
-* The metric `power.keep_awake` reports the **real** state (see [Metrics](metrics.md)). The default command `power_keep_awake` is a **switch**
+* The metric `power.keep_awake` reports the **real** state (see [Metrics](metrics.md)). The system command `agent_keep_awake` is a **switch**
   in Home Assistant on the variable `On` whose state is that metric, so the switch turns itself off when the time is over. The
   switch sets only `On`; give an automation `Minutes` or `Display` through `qoffeeautomat.run_command`.
+
+A command of your own, for example one that also keeps the screen on by default, looks like this:
 
 ```json
 {
