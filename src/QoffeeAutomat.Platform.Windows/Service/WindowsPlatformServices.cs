@@ -40,7 +40,7 @@ public static class WindowsPlatformServices
     /// <summary>The category of security warnings.</summary>
     public const string SecurityLogCategory = "QoffeeAutomat.Security";
 
-    /// <summary>The category of the messages about the built-in actions and their default commands.</summary>
+    /// <summary>The category of the messages about the built-in actions.</summary>
     public const string ActionsLogCategory = "QoffeeAutomat.Actions";
 
     /// <summary>The category of the messages about the SessionHosts and the session pipe.</summary>
@@ -313,31 +313,6 @@ public static class WindowsPlatformServices
             services.AddSingleton<IHostLifetime, QoffeeServiceLifetime>();
         }
 
-        return services;
-    }
-
-    /// <summary>
-    /// Adds the service that creates the default commands of the power and session actions on the first start (T306). It must
-    /// be registered after the service that loads the configuration, because it looks at what the configuration holds: a
-    /// hosted service starts in the order of registration.
-    /// </summary>
-    /// <param name="services">The service collection of the agent.</param>
-    /// <param name="directories">Resolves the data directories of PLAN.md S05; the marker file lives in the data directory.</param>
-    /// <returns>The same collection.</returns>
-    public static IServiceCollection AddWindowsDefaultCommands(
-        this IServiceCollection services,
-        Func<IServiceProvider, DataDirectories> directories)
-    {
-        ArgumentNullException.ThrowIfNull(services);
-        ArgumentNullException.ThrowIfNull(directories);
-
-        services.AddSingleton(provider => new DefaultCommandSeeder(
-            provider.GetRequiredService<IConfigStore>(),
-            Path.Combine(directories(provider).Data, DefaultCommandSeeder.MarkerFileName),
-            provider.GetService<TimeProvider>()));
-        services.AddSingleton<IHostedService>(provider => new DefaultCommandSeedService(
-            provider.GetRequiredService<DefaultCommandSeeder>(),
-            provider.GetRequiredService<ILoggerFactory>().CreateLogger(ActionsLogCategory)));
         return services;
     }
 }

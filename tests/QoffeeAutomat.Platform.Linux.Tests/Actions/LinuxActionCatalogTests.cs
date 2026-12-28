@@ -112,12 +112,12 @@ public sealed class LinuxActionCatalogTests
     }
 
     [Fact]
-    public void A_command_that_can_wait_has_a_timeout_that_is_longer_than_the_longest_delay()
+    public void Only_the_desktop_commands_are_seeded_because_the_power_and_session_actions_are_system_commands()
     {
-        CommandDocument shutdown = LinuxDefaultCommandSeeder.DefaultCommands.Single(command => command.Id == "power_shutdown");
+        Assert.Equal(["display_off", "media_play_pause"], LinuxDefaultCommandSeeder.DefaultCommands.Select(command => command.Id));
 
-        Assert.True(shutdown.TimeoutSeconds > PowerActionSpec.MaxDelaySeconds);
-        Assert.Contains(shutdown.Parameters!, parameter => parameter.Name == PowerActionSpec.DelaySeconds);
+        string[] system = [.. LinuxActionCatalog.SystemActions.Select(action => action.Name)];
+        Assert.All(system, name => Assert.Contains(SystemCommands.All, command => SystemCommands.RequiredAction(command) == name));
     }
 
     [Fact]

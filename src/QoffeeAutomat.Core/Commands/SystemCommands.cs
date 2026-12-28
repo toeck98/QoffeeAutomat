@@ -303,6 +303,116 @@ public static class SystemCommands
         CaptureOutput: false,
         Origin: DocumentOrigins.Local);
 
+    /// <summary>The id of the button that runs <c>power.shutdown</c> (D-056).</summary>
+    public const string ShutdownId = "agent_power_shutdown";
+
+    /// <summary>The id of the button that runs <c>power.restart</c> (D-056).</summary>
+    public const string RestartId = "agent_power_restart";
+
+    /// <summary>The id of the button that runs <c>power.sleep</c> (D-056).</summary>
+    public const string SleepId = "agent_power_sleep";
+
+    /// <summary>The id of the button that runs <c>power.hibernate</c> (D-056).</summary>
+    public const string HibernateId = "agent_power_hibernate";
+
+    /// <summary>The id of the button that runs <c>power.cancel</c> (D-056).</summary>
+    public const string CancelPowerActionId = "agent_power_cancel";
+
+    /// <summary>The id of the button that runs <c>session.lock</c> (D-056).</summary>
+    public const string LockId = "agent_session_lock";
+
+    /// <summary>The id of the button that runs <c>session.logoff</c> (D-056).</summary>
+    public const string LogoffId = "agent_session_logoff";
+
+    private const string ShutdownAction = "power.shutdown";
+    private const string RestartAction = "power.restart";
+    private const string SleepAction = "power.sleep";
+    private const string HibernateAction = "power.hibernate";
+    private const string LockAction = "session.lock";
+    private const string LogoffAction = "session.logoff";
+
+    private const int ImmediateTimeoutSeconds = 30;
+
+    // A delayed run waits for its countdown, so the timeout has to outlast the longest delay.
+    private const int DelayedTimeoutSeconds = PowerActionSpec.MaxDelaySeconds + 60;
+
+    /// <summary>The button "Shut down"; like the other power and session buttons announced only when the platform provides its action (D-056).</summary>
+    public static CommandDocument Shutdown { get; } = PowerButton(
+        ShutdownId,
+        "Shut down",
+        "Shuts the computer down.",
+        "mdi:power",
+        RunAsValues.System,
+        ShutdownAction,
+        PowerActionSpec.ForceAndDelayParameters,
+        DelayedTimeoutSeconds);
+
+    /// <summary>The button "Restart" (D-056).</summary>
+    public static CommandDocument Restart { get; } = PowerButton(
+        RestartId,
+        "Restart",
+        "Restarts the computer.",
+        "mdi:restart",
+        RunAsValues.System,
+        RestartAction,
+        PowerActionSpec.ForceAndDelayParameters,
+        DelayedTimeoutSeconds);
+
+    /// <summary>The button "Sleep" (D-056).</summary>
+    public static CommandDocument Sleep { get; } = PowerButton(
+        SleepId,
+        "Sleep",
+        "Puts the computer to sleep.",
+        "mdi:power-sleep",
+        RunAsValues.System,
+        SleepAction,
+        PowerActionSpec.DelayParameters,
+        DelayedTimeoutSeconds);
+
+    /// <summary>The button "Hibernate" (D-056).</summary>
+    public static CommandDocument Hibernate { get; } = PowerButton(
+        HibernateId,
+        "Hibernate",
+        "Hibernates the computer.",
+        "mdi:power-sleep",
+        RunAsValues.System,
+        HibernateAction,
+        PowerActionSpec.DelayParameters,
+        DelayedTimeoutSeconds);
+
+    /// <summary>The button "Cancel pending power action" (D-056).</summary>
+    public static CommandDocument CancelPowerAction { get; } = PowerButton(
+        CancelPowerActionId,
+        PowerActionSpec.CancelTitle,
+        "Cancels the delayed shutdown, restart, sleep, hibernate or log off that is waiting.",
+        "mdi:cancel",
+        RunAsValues.System,
+        PowerActionSpec.Cancel,
+        parameters: null,
+        ImmediateTimeoutSeconds);
+
+    /// <summary>The button "Lock" (D-056).</summary>
+    public static CommandDocument Lock { get; } = PowerButton(
+        LockId,
+        "Lock",
+        "Locks the session of the logged-in user.",
+        "mdi:lock",
+        RunAsValues.User,
+        LockAction,
+        parameters: null,
+        ImmediateTimeoutSeconds);
+
+    /// <summary>The button "Log off" (D-056).</summary>
+    public static CommandDocument Logoff { get; } = PowerButton(
+        LogoffId,
+        "Log off",
+        "Logs the logged-in user off.",
+        "mdi:logout",
+        RunAsValues.User,
+        LogoffAction,
+        PowerActionSpec.ForceAndDelayParameters,
+        DelayedTimeoutSeconds);
+
     /// <summary>All system commands.</summary>
     public static IReadOnlyList<CommandDocument> All { get; } =
     [
@@ -314,6 +424,13 @@ public static class SystemCommands
         KeepAwake,
         AudioOutputDevice,
         AudioInputDevice,
+        Shutdown,
+        Restart,
+        Sleep,
+        Hibernate,
+        CancelPowerAction,
+        Lock,
+        Logoff,
         AgentUpdate,
     ];
 
@@ -390,6 +507,13 @@ public static class SystemCommands
             KeepAwakeId => PowerActionSpec.KeepAwake,
             AudioOutputDeviceId => AudioDeviceSpec.SetDefaultOutput,
             AudioInputDeviceId => AudioDeviceSpec.SetDefaultInput,
+            ShutdownId => ShutdownAction,
+            RestartId => RestartAction,
+            SleepId => SleepAction,
+            HibernateId => HibernateAction,
+            CancelPowerActionId => PowerActionSpec.Cancel,
+            LockId => LockAction,
+            LogoffId => LogoffAction,
             _ => null,
         };
     }
@@ -408,5 +532,35 @@ public static class SystemCommands
     public static bool IsMaintenance(CommandDocument command)
     {
         return ReferenceEquals(command, Maintenance);
+    }
+
+    // Every parameter is optional: a press of the button runs with the defaults, an automation can still set them.
+    private static CommandDocument PowerButton(
+        string id,
+        string name,
+        string description,
+        string icon,
+        string runAs,
+        string action,
+        IReadOnlyList<ParameterDefinition>? parameters,
+        int timeoutSeconds)
+    {
+        return new CommandDocument(
+            DocumentSchema.CommandVersion,
+            id,
+            name,
+            Enabled: true,
+            ExposeToHa: true,
+            runAs,
+            new BuiltinAction(action),
+            Description: description,
+            Icon: icon,
+            Parameters: parameters,
+            HaControl: new HaControl(HaControlTypes.Button),
+            TimeoutSeconds: timeoutSeconds,
+            Concurrency: ConcurrencyModes.Exclusive,
+            CooldownSeconds: 0,
+            CaptureOutput: true,
+            Origin: DocumentOrigins.Local);
     }
 }

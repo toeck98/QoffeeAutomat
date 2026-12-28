@@ -1,10 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Contracts.Link;
-using QoffeeAutomat.Core.Config;
 using QoffeeAutomat.Core.Platform;
 using QoffeeAutomat.Platform.Windows.Actions;
 using QoffeeAutomat.Platform.Windows.Actions.Power;
@@ -54,8 +52,8 @@ internal static class WindowsPlatformTestHost
 }
 
 /// <summary>
-/// The built-in actions and their default commands are wired into the Windows platform (PLAN.md S11, T306): the container
-/// gives the agent the real provider instead of a placeholder, and the default commands are created by a hosted service.
+/// The built-in actions are wired into the Windows platform (PLAN.md S11, T306): the container gives the agent the real
+/// provider instead of a placeholder.
 /// </summary>
 [Trait("Category", "Actions")]
 public sealed class WindowsPlatformWiringTests : IDisposable
@@ -159,63 +157,5 @@ public sealed class WindowsPlatformWiringTests : IDisposable
 
         Assert.Equal(ErrorCodes.NoSession, result.ErrorCode); // no SessionHost is connected in this container
         Assert.Empty(_power.Calls);
-    }
-
-    [Fact]
-    public async Task The_default_commands_are_created_by_a_hosted_service_in_the_data_directory_of_the_agent()
-    {
-        DataDirectories directories = WindowsPlatformTestHost.Directories(_temp.Path);
-        using var store = new ConfigStore(new ConfigStoreOptions
-        {
-            ConfigDirectory = directories.Config,
-            ScriptsDirectory = directories.Scripts,
-            EnableWatcher = false,
-        });
-        await store.LoadAsync(CancellationToken.None);
-        var services = new ServiceCollection();
-        services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
-        services.AddSingleton<IConfigStore>(store);
-        services.AddWindowsDefaultCommands(_ => directories);
-        using ServiceProvider provider = services.BuildServiceProvider();
-
-        IHostedService seeding = Assert.Single(provider.GetServices<IHostedService>());
-        Assert.IsType<DefaultCommandSeedService>(seeding);
-        await seeding.StartAsync(CancellationToken.None);
-
-        Assert.Equal(DefaultCommandSeeder.DefaultCommands.Count, store.Effective.List<CommandDocument>().Count);
-        Assert.True(File.Exists(Path.Combine(directories.Data, DefaultCommandSeeder.MarkerFileName)));
-    }
-
-    [Fact]
-    public async Task The_seed_service_of_the_container_does_not_create_the_commands_again_after_the_user_deleted_one()
-    {
-        DataDirectories directories = WindowsPlatformTestHost.Directories(_temp.Path);
-        for (int start = 1; start <= 2; start++)
-        {
-            using var store = new ConfigStore(new ConfigStoreOptions
-            {
-                ConfigDirectory = directories.Config,
-                ScriptsDirectory = directories.Scripts,
-                EnableWatcher = false,
-            });
-            await store.LoadAsync(CancellationToken.None);
-            var services = new ServiceCollection();
-            services.AddSingleton<ILoggerFactory>(NullLoggerFactory.Instance);
-            services.AddSingleton<IConfigStore>(store);
-            services.AddWindowsDefaultCommands(_ => directories);
-            using ServiceProvider provider = services.BuildServiceProvider();
-
-            await provider.GetServices<IHostedService>().Single().StartAsync(CancellationToken.None);
-
-            if (start == 1)
-            {
-                Assert.True((await store.Local.DeleteAsync<CommandDocument>("power_restart", expectedRevision: null, CancellationToken.None)).IsApplied);
-            }
-            else
-            {
-                Assert.Equal(DefaultCommandSeeder.DefaultCommands.Count - 1, store.Effective.List<CommandDocument>().Count);
-                Assert.DoesNotContain(store.Effective.List<CommandDocument>(), command => command.Id == "power_restart");
-            }
-        }
     }
 }

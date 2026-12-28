@@ -1,6 +1,7 @@
 using System.Text.Json;
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Contracts.Link;
+using QoffeeAutomat.Core.Commands;
 using QoffeeAutomat.Core.Events;
 using QoffeeAutomat.Core.Platform;
 using QoffeeAutomat.Platform.Windows.Actions;
@@ -554,11 +555,11 @@ public sealed class PowerDelayTests : IDisposable
     }
 
     [Fact]
-    public void The_default_commands_that_can_wait_carry_the_variables_and_wait_longer_than_the_longest_delay()
+    public void The_system_commands_that_can_wait_carry_the_variables_and_wait_longer_than_the_longest_delay()
     {
-        foreach (string id in new[] { "power_shutdown", "power_restart", "power_sleep", "power_hibernate", "session_logoff" })
+        foreach (string id in new[] { SystemCommands.ShutdownId, SystemCommands.RestartId, SystemCommands.SleepId, SystemCommands.HibernateId, SystemCommands.LogoffId })
         {
-            CommandDocument command = DefaultCommandSeeder.DefaultCommands.Single(candidate => candidate.Id == id);
+            CommandDocument command = SystemCommands.TryGet(id)!;
 
             Assert.Contains(command.Parameters!, parameter => parameter.Name == "DelaySeconds");
             Assert.Contains(command.Parameters!, parameter => parameter.Name == "Message");

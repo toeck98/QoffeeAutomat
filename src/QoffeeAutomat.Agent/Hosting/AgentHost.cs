@@ -194,7 +194,6 @@ public static class AgentHost
         services.TryAddSingleton<IAgentRestarter, HostAgentRestarter>();
 
         services.AddHostedService<ConfigLoadService>();
-        WindowsHostIntegration.ConfigureServicesAfterConfigLoad(services, platform);
         LinuxHostIntegration.ConfigureServicesAfterConfigLoad(services, platform);
         services.AddHostedService<EngineStartService>();
         services.AddHostedService<LocalChannelService>();
