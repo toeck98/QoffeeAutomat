@@ -63,7 +63,7 @@
     <!-- Transitive pin above GHSA-pgww-w46g-26qg. -->
     <PackageVersion Include="AngleSharp" Version="1.10.4" />
     <!-- Headless Chromium for the browser smoke test of the UI (T408); CI installs the browser with playwright.ps1. -->
-    <PackageVersion Include="Microsoft.Playwright" Version="1.66.0" />
+    <PackageVersion Include="Microsoft.Playwright" Version="1.66.1" />
   </ItemGroup>
 
 </Project>
