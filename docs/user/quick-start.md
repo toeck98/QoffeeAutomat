@@ -68,8 +68,8 @@ Open *CPU usage* and watch it change while you work on the PC. That is the whole
 
 ## What next
 
-* Make Home Assistant **do** something: in the agent, open the page *Commands* and switch on *Enabled* and
-  *In Home Assistant* for the default command *Sleep*; a button for it appears in Home Assistant. See
+* Make Home Assistant **do** something: press the button *Sleep* of the PC. The power and session buttons are there without
+  any setup, see [System commands](reference/actions.md#system-commands). Your own commands are described in
   [Commands](commands.md).
 * Add your own values: [Sensors](sensors.md).
 * Read [Security model and recommendations](security.md) before you expose commands that start programs.

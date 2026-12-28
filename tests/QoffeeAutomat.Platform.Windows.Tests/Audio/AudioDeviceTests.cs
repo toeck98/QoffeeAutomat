@@ -943,17 +943,6 @@ public sealed class AudioDeviceTests
         Assert.Contains(SessionMetricCatalog.SessionHostSide, descriptor => descriptor.Id == metric);
     }
 
-    [Fact]
-    public void The_default_commands_are_valid_documents()
-    {
-        foreach (CommandDocument command in DefaultCommandSeeder.DefaultCommands)
-        {
-            ValidationResult result = DocumentValidator.ValidateCommand(command);
-
-            Assert.True(result.IsValid, command.Id + ": " + string.Join("; ", result.Errors.Select(error => error.Path + " " + error.Message)));
-        }
-    }
-
     // ------------------------------------------------------------------
     // Over the session pipe: options, value and notifications reach the agent
     // ------------------------------------------------------------------

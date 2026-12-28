@@ -102,26 +102,6 @@ internal static class WindowsHostIntegration
     }
 
     /// <summary>
-    /// Adds the services that need the loaded configuration. Call it directly after <c>ConfigLoadService</c> is registered:
-    /// hosted services start in the order of registration, and the default commands (T306) are created only when the
-    /// configuration is known to be empty.
-    /// </summary>
-    /// <param name="services">The service collection.</param>
-    /// <param name="platform">The selected platform.</param>
-    public static void ConfigureServicesAfterConfigLoad(IServiceCollection services, PlatformSelection platform)
-    {
-#if QOFFEE_WINDOWS
-        if (platform.Kind == PlatformKind.Windows)
-        {
-            services.AddWindowsDefaultCommands(provider => ToDirectories(provider.GetRequiredService<IAppPaths>()));
-        }
-#else
-        _ = services;
-        _ = platform;
-#endif
-    }
-
-    /// <summary>
     /// Writes a startup failure to the Windows Event Log when the agent was started by the service control manager
     /// (where stderr is discarded and the manager would otherwise only report a start timeout).
     /// </summary>

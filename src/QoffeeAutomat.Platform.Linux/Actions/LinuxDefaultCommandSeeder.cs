@@ -32,8 +32,8 @@ public enum LinuxSeedStatus
 public sealed record LinuxSeedOutcome(LinuxSeedStatus Status, IReadOnlyList<string> Created, string? Problem = null);
 
 /// <summary>
-/// Creates the default command documents of the Linux actions on the first start with an empty configuration (PLAN.md S11, S17, T803): the
-/// power and session actions through logind, the display and the media key of the desktop. Every one is disabled and not exposed to Home
+/// Creates the default command documents of the Linux desktop actions on the first start with an empty configuration (PLAN.md S11, S17, T803,
+/// D-056): the display and the media key. Every one is disabled and not exposed to Home
 /// Assistant, so the user only has to switch it on. It happens once; a marker file in the data directory records that the defaults were
 /// offered, so a command that the user deletes later is not created again, however often the agent starts. A configuration that was
 /// moved from Windows keeps its commands (the Windows-only ones are flagged, never removed): the seeder never touches a configuration
@@ -68,19 +68,11 @@ public sealed class LinuxDefaultCommandSeeder
         _files = files ?? FileOperations.Instance;
     }
 
-    /// <summary>The default commands: the power and session actions run in the service, the desktop actions in the session helper.</summary>
+    /// <summary>The default commands: actions of the desktop, which run in the session helper.</summary>
+    /// <remarks>The power and session actions are system commands (<c>agent_power_shutdown</c> and the others, D-056) and are not seeded.</remarks>
     public static IReadOnlyList<CommandDocument> DefaultCommands { get; } =
     [
-        // The commands that can wait carry all variables of their action (Force, DelaySeconds, Message), so an automation can pass a delay;
-        // their timeout is longer than the longest delay, because the run waits for it.
-        Command(LinuxActionNames.Shutdown, "power_shutdown", "Shut down", "Shuts the computer down.", "mdi:power", RunAsValues.System, withParameters: true),
-        Command(LinuxActionNames.Restart, "power_restart", "Restart", "Restarts the computer.", "mdi:restart", RunAsValues.System, withParameters: true),
-        Command(LinuxActionNames.Sleep, "power_sleep", "Sleep", "Puts the computer to sleep.", "mdi:power-sleep", RunAsValues.System, withParameters: true),
-        Command(LinuxActionNames.Hibernate, "power_hibernate", "Hibernate", "Hibernates the computer.", "mdi:power-sleep", RunAsValues.System, withParameters: true),
-        Command(LinuxActionNames.CancelPending, "power_cancel", "Cancel pending power action", "Cancels the delayed shutdown, restart, sleep, hibernate or log off that is waiting.", "mdi:cancel", RunAsValues.System, withParameters: false),
-        Command(LinuxActionNames.LockSession, "session_lock", "Lock", "Locks the session of the logged-in user.", "mdi:lock", RunAsValues.System, withParameters: false),
-        Command(LinuxActionNames.Logoff, "session_logoff", "Log off", "Logs the logged-in user off.", "mdi:logout", RunAsValues.System, withParameters: true),
-        Command(LinuxActionNames.DisplayOff, "display_off", "Turn displays off", "Turns the displays of the logged-in user off (GNOME, or X11 with xset).", "mdi:monitor-off", RunAsValues.User, withParameters: false),
+        DisplayOff(),
         MediaPlayPause(),
     ];
 
@@ -170,24 +162,23 @@ public sealed class LinuxDefaultCommandSeeder
         return document.RootElement.Clone();
     }
 
-    private static CommandDocument Command(string action, string id, string name, string description, string icon, string runAs, bool withParameters)
+    /// <summary>The command <c>display_off</c>: a button without parameters.</summary>
+    private static CommandDocument DisplayOff()
     {
-        BuiltinActionDescriptor descriptor = Descriptor(action);
+        BuiltinActionDescriptor descriptor = Descriptor(LinuxActionNames.DisplayOff);
         return new CommandDocument(
             DocumentSchema.CommandVersion,
-            id,
-            name,
+            "display_off",
+            "Turn displays off",
             Enabled: false,
             ExposeToHa: false,
-            runAs,
-            new BuiltinAction(action),
-            description,
-            icon,
-            Parameters: withParameters ? descriptor.Parameters : null,
+            descriptor.RunAs,
+            new BuiltinAction(descriptor.Name),
+            "Turns the displays of the logged-in user off (GNOME, or X11 with xset).",
+            "mdi:monitor-off",
+            Parameters: null,
             HaControl: new HaControl(HaControlTypes.Button),
-            TimeoutSeconds: descriptor.Parameters.Any(parameter => parameter.Name == PowerActionSpec.DelaySeconds)
-                ? PowerActionSpec.MaxDelaySeconds + 60
-                : 30,
+            TimeoutSeconds: 30,
             Concurrency: ConcurrencyModes.Exclusive,
             CooldownSeconds: 0,
             CaptureOutput: true,
@@ -219,7 +210,7 @@ public sealed class LinuxDefaultCommandSeeder
 /// <summary>Source-generated log messages of the Linux actions and their default commands (event ids 3360 to 3369).</summary>
 internal static partial class LinuxActionLog
 {
-    [LoggerMessage(EventId = 3360, Level = LogLevel.Information, Message = "First start: created {Count} default commands (power, session and desktop actions). They are disabled; switch them on in the UI.")]
+    [LoggerMessage(EventId = 3360, Level = LogLevel.Information, Message = "First start: created {Count} default commands (desktop actions). They are disabled; switch them on in the UI.")]
     public static partial void DefaultCommandsCreated(ILogger logger, int count);
 
     [LoggerMessage(EventId = 3361, Level = LogLevel.Warning, Message = "The default commands could not be created: {Reason}")]
