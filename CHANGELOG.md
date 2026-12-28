@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/toeck98/QoffeeAutomat/compare/v0.6.4...v0.7.0) (2026-12-28)
+
+
+### Features
+
+* **core:** provide power and session actions as system commands ([#210](https://github.com/toeck98/QoffeeAutomat/issues/210)) ([c409f83](https://github.com/toeck98/QoffeeAutomat/commit/c409f8398cd5580056eab0190eabba7b020057bf))
+
 ## [0.6.4](https://github.com/toeck98/QoffeeAutomat/compare/v0.6.3...v0.6.4) (2026-12-23)
 
 
