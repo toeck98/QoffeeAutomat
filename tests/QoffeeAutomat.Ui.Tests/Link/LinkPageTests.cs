@@ -6,6 +6,7 @@ using QoffeeAutomat.Contracts.Api;
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Ui.Components.Api;
 using QoffeeAutomat.Ui.Components.Pages.Link;
+using QoffeeAutomat.Ui.Components.Services;
 using QoffeeAutomat.Ui.Tests.Support;
 
 namespace QoffeeAutomat.Ui.Tests.Link;
@@ -322,6 +323,41 @@ public sealed class LinkPageTests : BunitContext, IAsyncLifetime
         Assert.NotNull(cut.Find("[data-testid=link-zeroconf] [data-testid=error-message]"));
         Assert.Empty(cut.FindAll("[data-testid=zeroconf-switch]"));
         Assert.NotNull(cut.Find("[data-testid=client-table]"));
+    }
+
+    [Fact]
+    public void After_the_first_run_setup_the_pairing_dialog_opens_by_itself_once()
+    {
+        _api.Clients = new LinkClientList([]);
+        Services.GetRequiredService<SessionState>().RequestPairing();
+
+        IRenderedComponent<LinkPage> cut = RenderPage(out IRenderedComponent<MudDialogProvider> dialogs);
+
+        // The page behind the dialog is loaded, not stuck at its progress bar.
+        dialogs.WaitForElement("[data-testid=pairing-code]", Patience);
+        Assert.NotNull(cut.Find("[data-testid=clients-none]"));
+        Assert.Equal(1, _api.PairingStarts);
+
+        dialogs.Find("[data-testid=pairing-close]").Click();
+        dialogs.WaitForAssertion(() => Assert.Empty(dialogs.FindAll("[data-testid=pairing-panel]")), Patience);
+
+        // The next visit of the page is an ordinary one.
+        Render<LinkPage>();
+        Assert.Empty(dialogs.FindAll("[data-testid=pairing-panel]"));
+        Assert.Equal(1, _api.PairingStarts);
+    }
+
+    [Fact]
+    public void The_pairing_dialog_does_not_open_by_itself_when_the_hub_denies_direct_links()
+    {
+        _api.HubConfig = _api.HubConfig with { DirectLinkDenied = true };
+        Services.GetRequiredService<SessionState>().RequestPairing();
+
+        IRenderedComponent<LinkPage> cut = RenderPage(out IRenderedComponent<MudDialogProvider> dialogs);
+
+        Assert.NotNull(cut.Find("[data-testid=link-direct-denied]"));
+        Assert.Empty(dialogs.FindAll("[data-testid=pairing-panel]"));
+        Assert.Equal(0, _api.PairingStarts);
     }
 
     private IRenderedComponent<LinkPage> RenderPage(out IRenderedComponent<MudDialogProvider> dialogs)

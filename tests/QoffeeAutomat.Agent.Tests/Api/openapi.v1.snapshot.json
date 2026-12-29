@@ -468,7 +468,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Tells who is signed in.",
+        "summary": "Tells who is signed in and whether a password exists.",
         "operationId": "getMe",
         "responses": {
           "200": {
@@ -624,7 +624,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Sets the first password with the setup token and signs in.",
+        "summary": "Sets the password with the setup token and signs in. The first password needs no token from a signed-in session on this PC.",
         "operationId": "setUp",
         "parameters": [
           {
@@ -5618,11 +5618,15 @@
           },
           "name": {
             "type": "string"
+          },
+          "passwordSet": {
+            "type": "boolean"
           }
         },
         "required": [
           "authenticated",
-          "name"
+          "name",
+          "passwordSet"
         ]
       },
       "ChangePasswordRequest": {
@@ -8625,7 +8629,10 @@
         "type": "object",
         "properties": {
           "setupToken": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "password": {
             "type": "string"

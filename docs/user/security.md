@@ -24,7 +24,9 @@ your job.
 * The web interface and the management API **always** require a password, also on `127.0.0.1`. Without it, any program of any
   user on the PC could use the API to get system rights.
 * First run: the agent writes a random **setup token** to `secrets\setup-token.txt`, readable by administrators only. You prove
-  administrator access by entering it, then choose a password. The file is deleted.
+  administrator access by entering it, then choose a password. The file is deleted. If the tray icon signed you in as an
+  administrator (see below), you can set the **first** password without the token, but only in that session and on this PC,
+  never through a hub. Replacing a password that exists always needs the current password or a new token.
 * Passwords are stored as salted PBKDF2-SHA256 hashes. Sessions use an `HttpOnly`, `SameSite=Strict` cookie (`Secure` on HTTPS)
   and end after eight idle hours or seven days.
 * Requests that change something need the header `X-QoffeeAutomat-Csrf: 1` and, if the browser sends an `Origin`, the agent's own

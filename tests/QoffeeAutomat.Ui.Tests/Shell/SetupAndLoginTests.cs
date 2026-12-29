@@ -48,6 +48,75 @@ public sealed class SetupAndLoginTests : BunitContext, IAsyncLifetime
         Assert.Equal("a long enough password", _api.SetupRequests[0].Password);
         cut.WaitForAssertion(() => Assert.Equal("http://localhost/", Navigation.Uri), Patience);
         Assert.Equal(SignInStatus.SignedIn, Services.GetRequiredService<SessionState>().Status);
+
+        // A client is paired already (a new password after a reset), so there is no pairing to start.
+        Assert.False(Services.GetRequiredService<SessionState>().TakePairingRequest());
+    }
+
+    [Fact]
+    public void Setup_shows_an_anonymous_user_the_tray_icon_first_and_the_token_as_the_other_way()
+    {
+        IRenderedComponent<Setup> cut = Render<Setup>();
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("input").Count), Patience);
+
+        int tray = cut.Markup.IndexOf("setup-tray-hint", StringComparison.Ordinal);
+        int token = cut.Markup.IndexOf("setup-token-hint", StringComparison.Ordinal);
+        Assert.InRange(tray, 0, token);
+        Assert.Contains("setup-token.txt", cut.Find("[data-testid=setup-token-hint]").TextContent, StringComparison.Ordinal);
+        Assert.Empty(cut.FindAll("[data-testid=setup-local-intro]"));
+    }
+
+    [Fact]
+    public void The_first_setup_with_the_token_goes_on_to_the_pairing_too()
+    {
+        _api.Clients = new LinkClientList([]);
+        IRenderedComponent<Setup> cut = Render<Setup>();
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("input").Count), Patience);
+
+        FillSetup(cut, "token-123", "a long enough password", "a long enough password");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Equal("http://localhost/link", Navigation.Uri), Patience);
+        SessionState session = Services.GetRequiredService<SessionState>();
+        Assert.True(session.TakePairingRequest());
+        Assert.False(session.TakePairingRequest());
+    }
+
+    [Fact]
+    public void Setup_asks_a_signed_in_user_without_a_password_only_for_the_password()
+    {
+        _api.SignedInWithoutPassword();
+        IRenderedComponent<Setup> cut = Render<Setup>();
+
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=setup-local-intro]")), Patience);
+        Assert.Equal(2, cut.FindAll("input").Count);
+        Assert.Equal(2, cut.FindAll("input[type=password]").Count);
+        Assert.Empty(cut.FindAll("[data-testid=setup-token-hint]"));
+        Assert.Empty(cut.FindAll("[data-testid=setup-tray-hint]"));
+        Assert.Equal(SignInStatus.PasswordRequired, Services.GetRequiredService<SessionState>().Status);
+
+        cut.Find("form").Submit();
+        Assert.Equal("Enter a password.", cut.Find("[data-testid=validation-message]").TextContent);
+        Assert.Empty(_api.SetupRequests);
+    }
+
+    [Fact]
+    public void Setup_asks_for_the_token_again_when_the_local_session_has_ended()
+    {
+        _api.SignedInWithoutPassword();
+        IRenderedComponent<Setup> cut = Render<Setup>();
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("input").Count), Patience);
+
+        // The agent restarted: the session is gone and the setup without a token is refused.
+        _api.Me = null;
+        _api.SetupFailure = new ApiException(400, Samples.Problem(400, "invalid_request", "Both setupToken and password are required."));
+        cut.FindAll("input")[0].Input("a long enough password");
+        cut.FindAll("input")[1].Input("a long enough password");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("input").Count), Patience);
+        Assert.NotNull(cut.Find("[data-testid=error-message]"));
+        Assert.Null(Assert.Single(_api.SetupRequests).SetupToken);
     }
 
     [Fact]

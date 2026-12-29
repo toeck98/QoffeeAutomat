@@ -94,7 +94,13 @@ public sealed class UiSmokeTests : IClassFixture<AgentFixture>
         await inputs.Nth(2).FillAsync(Password);
         await page.Locator("form button[type=submit]").ClickAsync();
 
-        // Setup signs in and lands on the dashboard.
+        // Nothing is paired yet: setup signs in and goes on to the pairing dialog (D-057).
+        await Expect(page.GetByTestId("pairing-code")).ToBeVisibleAsync();
+        await Expect(page).ToHaveURLAsync(new Regex("/link$"));
+        await page.GetByTestId("pairing-close").ClickAsync();
+        await Expect(page.GetByTestId("pairing-panel")).ToBeHiddenAsync();
+
+        await GoToAsync(page, "/");
         await Expect(page.GetByTestId("agent-status")).ToBeVisibleAsync();
     }
 

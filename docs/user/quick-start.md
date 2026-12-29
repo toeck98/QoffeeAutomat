@@ -16,20 +16,21 @@ From download to a working entity in Home Assistant, in about ten minutes. You n
 2. Optional but recommended: [verify the download](verify-download.md).
 3. Run the installer and accept the Windows elevation prompt. If SmartScreen warns about an unknown publisher, see
    [Verify your download](verify-download.md#smartscreen).
-4. The last page of the installer names the **setup token file**:
-   `C:\ProgramData\QoffeeAutomat\secrets\setup-token.txt`. Keep the page open or note the path.
+4. The last page of the installer shows a **setup token**. You only need it if the tray icon of the next step does not sign
+   you in.
 
 The installer registers the service *QoffeeAutomat*, starts it, opens the port 8481 for Home Assistant on private and
 domain networks and adds the Start menu entry *QoffeeAutomat*. Details: [Install on Windows](install-windows.md).
 
 ## 2. Set a password
 
-1. Start menu, **QoffeeAutomat** (it opens `http://127.0.0.1:8480/` in your browser).
-2. The page *First-run setup* asks for the **setup token**. Open `setup-token.txt` from an elevated program (for example
-   Notepad, started with *Run as administrator*), copy the text and paste it.
-3. Choose a password and select **Set password and sign in**.
+1. Double-click the **QoffeeAutomat icon** in the notification area of the taskbar (it may be hidden behind the arrow). Your
+   browser opens and you are signed in, because you are an administrator of the PC.
+2. Choose a password and select **Set password and sign in**. The page *Home Assistant* opens with a pairing code. If the
+   integration is not installed in Home Assistant yet, close the window; you get a new code in step 4.
 
-See [First-run setup](first-run.md) if something does not work.
+If the page asks for a **setup token**, paste the one from the last page of the installer. See
+[First-run setup](first-run.md) for details.
 
 ## 3. Install the integration in Home Assistant
 

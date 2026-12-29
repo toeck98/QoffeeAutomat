@@ -25,8 +25,8 @@ explains checksums, build attestations and signatures, and what to do about the 
 1. Run the installer and accept the elevation prompt (User Account Control).
 2. Follow the pages. There is no choice of folder: the agent is installed to `C:\Program Files\QoffeeAutomat`, a place that
    standard users cannot change. This matters because the service runs as LocalSystem and starts every file in its folder.
-3. The last page shows the path of the **setup token** and the address of the web interface. Select *Open the QoffeeAutomat
-   UI* to continue with the [first-run setup](first-run.md).
+3. Continue with the [first-run setup](first-run.md): double-click the QoffeeAutomat icon in the notification area and choose a
+   password. The last page of the installer also shows the **setup token**, for the case that the icon does not sign you in.
 
 The installer
 
@@ -56,7 +56,8 @@ For software distribution or scripts, run an **elevated** prompt:
 | `/HUBENROLL=<string>` | Joins a central hub after the installation with the enrollment string (`qahub1.…`) that the hub shows. Joining gives the hub full control over the PC. The string contains a token: the installer does not log it, but Inno Setup records its own command line in the `/LOG` file, so protect that file or use a token with a short expiry and one use. A failed join does not fail the installation; run `qoffeeautomat hub join` afterwards. |
 | `/LOG=<file>` | Writes the installer log. |
 
-A silent installation does not show the setup token page. Read the token from `%ProgramData%\QoffeeAutomat\secrets\setup-token.txt`.
+A silent installation does not show the setup token page. An administrator who is signed in on the PC sets the password through
+the tray icon; otherwise read the token from `%ProgramData%\QoffeeAutomat\secrets\setup-token.txt` in an elevated prompt.
 
 ## Upgrade
 

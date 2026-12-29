@@ -1,7 +1,9 @@
 using System.Globalization;
+using System.Net;
 using Microsoft.Extensions.Logging;
 using QoffeeAutomat.Agent.Api;
 using QoffeeAutomat.Agent.Api.OpenApi;
+using QoffeeAutomat.Agent.Hub.Tunnel;
 using QoffeeAutomat.Contracts.Api;
 
 namespace QoffeeAutomat.Agent.Security.Auth;
@@ -29,7 +31,7 @@ public static class AuthEndpoints
             .Returns<SetupState>()
             .Fails(StatusCodes.Status404NotFound);
         auth.MapPost("/setup", SetupAsync).AllowAnonymous()
-            .Describe(tag, "setUp", "Sets the first password with the setup token and signs in.")
+            .Describe(tag, "setUp", "Sets the password with the setup token and signs in. The first password needs no token from a signed-in session on this PC.")
             .Takes<SetupRequest>()
             .Returns<AuthMeResponse>()
             .Fails(StatusCodes.Status400BadRequest, StatusCodes.Status401Unauthorized, StatusCodes.Status404NotFound, StatusCodes.Status429TooManyRequests);
@@ -46,8 +48,8 @@ public static class AuthEndpoints
         auth.MapPost("/logout", Logout)
             .Describe(tag, "logOut", "Ends the session.")
             .ReturnsNothing();
-        auth.MapGet("/me", Me)
-            .Describe(tag, "getMe", "Tells who is signed in.")
+        auth.MapGet("/me", MeAsync)
+            .Describe(tag, "getMe", "Tells who is signed in and whether a password exists.")
             .Returns<AuthMeResponse>();
         auth.MapPost("/password", ChangePasswordAsync)
             .Describe(tag, "changePassword", "Changes the password.")
@@ -69,6 +71,7 @@ public static class AuthEndpoints
     private static async Task<IResult> SetupAsync(
         HttpContext context,
         AccountService accounts,
+        SessionStore sessions,
         ILogger<AccountService> logger,
         CancellationToken cancellationToken)
     {
@@ -85,12 +88,17 @@ public static class AuthEndpoints
             return failure!;
         }
 
-        if (string.IsNullOrEmpty(request.SetupToken) || string.IsNullOrEmpty(request.Password))
+        if (string.IsNullOrEmpty(request.Password))
         {
-            return ApiResults.Problem(StatusCodes.Status400BadRequest, "invalid_request", "Both setupToken and password are required.");
+            return SetupIncomplete();
         }
 
-        AccountResult result = await accounts.SetupAsync(Caller(context), request.SetupToken, request.Password, cancellationToken).ConfigureAwait(false);
+        AccountResult result = await accounts.SetupAsync(
+            Caller(context),
+            request.SetupToken,
+            request.Password,
+            HasLocalSession(context, sessions),
+            cancellationToken).ConfigureAwait(false);
         if (result.Succeeded)
         {
             SecurityLog.PasswordSet(logger);
@@ -156,9 +164,10 @@ public static class AuthEndpoints
         return Results.NoContent();
     }
 
-    private static IResult Me()
+    private static async Task<IResult> MeAsync(AccountService accounts, CancellationToken cancellationToken)
     {
-        return ApiResults.Json(new AuthMeResponse(true, AuthNames.AccountName), ApiJsonContext.Default.AuthMeResponse);
+        bool passwordSet = await accounts.HasPasswordAsync(cancellationToken).ConfigureAwait(false);
+        return ApiResults.Json(new AuthMeResponse(true, AuthNames.AccountName, passwordSet), ApiJsonContext.Default.AuthMeResponse);
     }
 
     private static async Task<IResult> ChangePasswordAsync(
@@ -209,9 +218,13 @@ public static class AuthEndpoints
             case AccountOutcome.Done:
                 SessionCookie.Write(context, result.SessionId!);
                 context.Response.Headers.CacheControl = "no-store";
-                return ApiResults.Json(new AuthMeResponse(true, AuthNames.AccountName), ApiJsonContext.Default.AuthMeResponse);
+
+                // A setup and a sign-in both end with a password that exists.
+                return ApiResults.Json(new AuthMeResponse(true, AuthNames.AccountName, PasswordSet: true), ApiJsonContext.Default.AuthMeResponse);
             case AccountOutcome.SetupUnavailable:
                 return SetupUnavailable();
+            case AccountOutcome.SetupTokenRequired:
+                return SetupIncomplete();
             case AccountOutcome.InvalidSetupToken:
                 return ApiResults.Problem(StatusCodes.Status401Unauthorized, "invalid_setup_token", "The setup token is wrong.");
             case AccountOutcome.WeakPassword:
@@ -234,6 +247,24 @@ public static class AuthEndpoints
     private static IResult SetupUnavailable()
     {
         return ApiResults.Problem(StatusCodes.Status404NotFound, "setup_unavailable", "First-run setup is not available: a password is already set.");
+    }
+
+    private static IResult SetupIncomplete()
+    {
+        return ApiResults.Problem(StatusCodes.Status400BadRequest, "invalid_request", "Both setupToken and password are required.");
+    }
+
+    /// <summary>
+    /// Tells whether the request may set the first password without the setup token (D-057): it carries a valid session cookie and
+    /// comes from a loopback address. An authenticated principal is not enough, because a request of the hub tunnel has one of the
+    /// same scheme; the tunnel is refused explicitly. An unknown remote address never counts as loopback.
+    /// </summary>
+    private static bool HasLocalSession(HttpContext context, SessionStore sessions)
+    {
+        return TunnelIdentity.Of(context) is null
+            && context.Connection.RemoteIpAddress is { } remote
+            && IPAddress.IsLoopback(remote)
+            && sessions.TryValidate(SessionCookie.Read(context.Request));
     }
 
     /// <summary>The key of the attempt limit: the remote address. Forwarding headers are not trusted.</summary>
