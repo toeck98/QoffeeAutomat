@@ -399,8 +399,9 @@ async def test_state_metrics_of_enabled_controls_are_subscribed(
 
     Disabling the control removes the metric from the subscription again.
     """
-    await agent.wait_for(lambda: "night.light" in last_subscription(agent))
-    assert "audio.output" in last_subscription(agent)
+    await agent.wait_for(
+        lambda: {"night.light", "audio.output"} <= set(last_subscription(agent))
+    )
 
     er.async_get(hass).async_update_entity(
         eid(hass, agent, "switch", "set_night_light"),
