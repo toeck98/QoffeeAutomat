@@ -796,7 +796,12 @@ async def test_every_agent_has_its_own_subscription(
 ) -> None:
     entry = await hub_entry_factory()
     await fake_hub.wait_for(
-        lambda: fake_hub.subscribed(GAMING_ID) and fake_hub.subscribed(MEDIA_ID)
+        lambda: all(
+            fake_hub.subscribed(agent_id)
+            and isinstance(fake_hub.subscribed(agent_id)[-1], list)
+            and "cpu.usage" in fake_hub.subscribed(agent_id)[-1]
+            for agent_id in (GAMING_ID, MEDIA_ID)
+        )
     )
 
     for agent_id in (GAMING_ID, MEDIA_ID):
@@ -1245,7 +1250,13 @@ async def test_the_hub_serves_a_pc_when_its_direct_entry_is_removed(
 
     await hass.config_entries.async_remove(direct.entry_id)
 
-    await eventually(hass, lambda: manager_of(hub).runtime_of(GAMING_ID) is not None)
+    await eventually(
+        hass,
+        lambda: (
+            manager_of(hub).runtime_of(GAMING_ID) is not None
+            and find_entity_id(hass, "sensor", GAMING_ID, "cpu.usage") is not None
+        ),
+    )
     assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id) is None
     cpu = entity_id_of(hass, "sensor", GAMING_ID, "cpu.usage")
     registered = er.async_get(hass).async_get(cpu)
