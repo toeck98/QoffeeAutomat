@@ -27,6 +27,7 @@ from tests_integration.helpers import (
     entity_id_of,
     find_entity_id,
     state_of,
+    wait_subscription_complete,
 )
 
 SWITCH_COMMAND: dict[str, Any] = {
@@ -168,13 +169,13 @@ async def entry_fixture(
 ) -> MockConfigEntry:
     """Set up the entry and wait for the values of the state metrics."""
     entry = await entry_factory()
-    volume = eid(hass, agent, "number", "set_volume")
-    night_light = eid(hass, agent, "switch", "set_night_light")
-
-    def settled() -> bool:
-        return has_value(hass, volume) and has_value(hass, night_light)
-
-    await agent.wait_for(settled)
+    await wait_subscription_complete(agent, entry)
+    settled = (
+        eid(hass, agent, "number", "set_volume"),
+        eid(hass, agent, "switch", "set_night_light"),
+        eid(hass, agent, "select", "set_output"),
+    )
+    await agent.wait_for(lambda: all(has_value(hass, entity) for entity in settled))
     return entry
 
 
@@ -772,7 +773,9 @@ async def test_audio_and_keep_awake_system_controls_without_duplicate_sensors(
         "audio.output_device": "Speakers",
         "audio.input_device": "USB Mic",
     }
-    await entry_factory()
+    entry = await entry_factory()
+    # The values may arrive in more than one snapshot; the last one has all of them.
+    await wait_subscription_complete(fake_agent, entry)
 
     volume = eid(hass, fake_agent, "number", "agent_media_volume")
     mute = eid(hass, fake_agent, "switch", "agent_media_mute")
@@ -780,7 +783,9 @@ async def test_audio_and_keep_awake_system_controls_without_duplicate_sensors(
     output_sel = eid(hass, fake_agent, "select", "agent_audio_output_device")
     input_sel = eid(hass, fake_agent, "select", "agent_audio_input_device")
 
-    await fake_agent.wait_for(lambda: state_of(hass, volume) == "50.0")
+    entities = (volume, mute, keep_awake, output_sel, input_sel)
+    await fake_agent.wait_for(lambda: all(has_value(hass, e) for e in entities))
+    assert state_of(hass, volume) == "50.0"
     assert attribute_of(hass, volume, "min") == 0
     assert attribute_of(hass, volume, "max") == 100
     assert attribute_of(hass, volume, "step") == 1

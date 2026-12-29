@@ -658,7 +658,10 @@ public sealed class UserContextExecutionTests
     public async Task A_program_started_with_waitForExit_false_returns_immediately_while_it_keeps_running()
     {
         using ReadySession session = await ReadyAsync(new ProcessRunner());
-        (string file, string[] arguments) = LongRunning(8);
+
+        // The program lives for about 15 seconds (ping waits one second between its 16 requests). A run that waited for it could not end within
+        // 10 seconds, and a start on a busy computer has room.
+        (string file, string[] arguments) = LongRunning(16);
         var stopwatch = Stopwatch.StartNew();
 
         ExecutionResult result = await session.Harness.Bridge.RunAsync(
@@ -667,7 +670,7 @@ public sealed class UserContextExecutionTests
 
         Assert.True(result.Succeeded);
         Assert.Equal(string.Empty, result.StandardOutput);
-        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(3), $"The run took {stopwatch.Elapsed}.");
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(10), $"The run took {stopwatch.Elapsed}.");
     }
 
     /// <summary>The agent and the session host of a test, ready to run commands.</summary>

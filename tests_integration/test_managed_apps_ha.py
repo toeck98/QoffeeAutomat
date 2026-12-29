@@ -51,6 +51,7 @@ from tests_integration.helpers import (
     entity_id_of,
     find_entity_id,
     state_of,
+    wait_subscription_complete,
 )
 
 THIRD_REV = "cccccccccccc"
@@ -216,19 +217,6 @@ async def wait_subscribed(fake_agent: FakeAgent, app: AppSpec) -> None:
     await fake_agent.wait_for(
         lambda: any(metric in sent for sent in fake_agent.subscribed_metrics())
     )
-
-
-async def wait_subscription_complete(
-    fake_agent: FakeAgent, entry: MockConfigEntry
-) -> None:
-    """Wait until the last subscription names every metric the entities follow."""
-
-    def complete() -> bool:
-        sent = fake_agent.subscribed_metrics()
-        wanted = entry.runtime_data.subscriptions.metric_ids
-        return bool(sent) and set(sent[-1]) == wanted
-
-    await fake_agent.wait_for(complete)
 
 
 async def select_option(hass: HomeAssistant, entity_id: str, option: str) -> None:
