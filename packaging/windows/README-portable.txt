@@ -35,7 +35,8 @@ First start
 -----------
 The first start writes a setup token to
     %ProgramData%\QoffeeAutomat\secrets\setup-token.txt
-(readable by administrators only). The UI asks for it once, then you set a password.
+(readable by administrators only). The UI asks for it once, then you set a password. With the
+service installed, an administrator can double-click the tray icon instead and needs no token.
 
 QoffeeAutomat.SessionHost.exe must stay next to QoffeeAutomat.Agent.exe; the agent starts it
 in each user session.

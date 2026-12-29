@@ -177,6 +177,7 @@ public sealed class TunnelAgentApiTests : IDisposable
         await api.LogOutAsync();
 
         Assert.Equal("bob", me!.Name);
+        Assert.True(me.PasswordSet);
         Assert.Null(setup);
         Assert.Null(gone);
         Assert.Equal(1, hub.LogOutCalls);

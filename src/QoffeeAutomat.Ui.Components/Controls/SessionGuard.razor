@@ -2,7 +2,8 @@
 @inject SessionState Session
 @inject NavigationManager Navigation
 
-@* Shows its content only to a signed-in user. Anybody else is sent to the setup page (no password yet) or the login page. *@
+@* Shows its content only to a signed-in user. Anybody else is sent to the setup page (no password yet, whether
+   the tray icon signed the user in or not) or the login page. *@
 @if (_error is not null)
 {
   <ErrorDisplay Error="_error" OnRetry="CheckAsync" />
@@ -74,6 +75,7 @@ else
     switch (Session.Status)
     {
       case SignInStatus.SetupRequired:
+      case SignInStatus.PasswordRequired:
         Navigation.NavigateTo("setup", replace: true);
         break;
       case SignInStatus.SignedOut:

@@ -59,8 +59,17 @@ internal static class UiTestSetup
     /// <summary>The agent has a password and the browser has a session.</summary>
     public static FakeAgentApi SignedIn(this FakeAgentApi api)
     {
-        api.Me = new QoffeeAutomat.Contracts.Api.AuthMeResponse(true, "administrator");
+        api.Me = new QoffeeAutomat.Contracts.Api.AuthMeResponse(true, "administrator", PasswordSet: true);
         api.Setup = null;
+        return api;
+    }
+
+    /// <summary>A new agent that the tray icon opened: the browser has a session, but no password exists and nothing is paired.</summary>
+    public static FakeAgentApi SignedInWithoutPassword(this FakeAgentApi api)
+    {
+        api.Me = new QoffeeAutomat.Contracts.Api.AuthMeResponse(true, "administrator", PasswordSet: false);
+        api.Setup = new QoffeeAutomat.Contracts.Api.SetupState(true);
+        api.Clients = new QoffeeAutomat.Contracts.Api.LinkClientList([]);
         return api;
     }
 }

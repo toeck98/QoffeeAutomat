@@ -32,10 +32,10 @@ and runs commands from automations, dashboards and voice assistants.
 You need a Windows 10/11 PC, Home Assistant 2026.3 or newer with [HACS](https://hacs.xyz/), and both in the same network.
 
 1. **Install the agent.** Download `QoffeeAutomat-Setup-<version>-x64.exe` (or `-arm64`) from the
-   [latest release](https://github.com/toeck98/QoffeeAutomat/releases/latest), run it and accept the elevation prompt. The
-   last page names the setup token file. ([Verify the download](docs/user/verify-download.md) if you like.)
-2. **Set a password.** Open **QoffeeAutomat** from the Start menu, paste the setup token from
-   `C:\ProgramData\QoffeeAutomat\secrets\setup-token.txt` (open it from an elevated editor) and choose a password.
+   [latest release](https://github.com/toeck98/QoffeeAutomat/releases/latest), run it and accept the elevation prompt.
+   ([Verify the download](docs/user/verify-download.md) if you like.)
+2. **Set a password.** Double-click the QoffeeAutomat icon in the notification area and choose a password. If the page asks
+   for a setup token, paste the one from the last page of the installer ([details](docs/user/first-run.md)).
 3. **Install the integration.** In HACS, add the custom repository `https://github.com/toeck98/QoffeeAutomat` (type
    *Integration*), download **QoffeeAutomat**, restart Home Assistant.
    [![Add the repository to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=toeck98&repository=QoffeeAutomat&category=integration)

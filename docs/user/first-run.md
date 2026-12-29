@@ -1,17 +1,32 @@
 # First-run setup
 
-The web interface of the agent is protected by a password. You set it once, with a **setup token** that proves you have
-administrator access to the PC.
+The web interface of the agent is protected by a password. You set it once, and you have to be an administrator of the PC to
+do it. On Windows the tray icon proves that for you; everywhere else a **setup token** does.
 
 ## Set the password
+
+### On Windows, with the tray icon
+
+1. Double-click the **QoffeeAutomat icon** in the notification area of the taskbar (it may be hidden behind the arrow), or
+   choose **Open UI** in its menu. The browser opens and you are signed in as an administrator, without a setup token.
+2. Enter a password twice and select **Set password and sign in**.
+
+This works for members of the local Administrators group while User Account Control is on. If the page asks for a setup token,
+use the other way.
+
+### With the setup token
 
 1. Copy the setup token shown on the final page of the Windows installer (or read it from
    `C:\ProgramData\QoffeeAutomat\secrets\setup-token.txt` in an elevated PowerShell or editor; do **not** open
    `C:\ProgramData\QoffeeAutomat` in Windows Explorer and click *Continue*, as that changes the folder permissions).
+   On Linux: `sudo cat /var/lib/qoffeeautomat/secrets/setup-token.txt`.
 2. Open the web interface: Start menu, **QoffeeAutomat**, or `http://127.0.0.1:8480/` in a browser **on the PC**.
 3. Paste the setup token on the *First-run setup* page, enter a password twice and select **Set password and sign in**.
 
-The file disappears when the password is set. You are signed in and land on the *Dashboard*.
+### What happens next
+
+The token file disappears when the password is set, and you are signed in. As long as nothing is paired, the page *Home
+Assistant* opens with a pairing code: continue with [Pairing](pairing.md), or close the window and pair later.
 
 !!! tip "Choose a strong password"
     The agent runs scripts with the rights of the system. Whoever knows the password can run them. Use a long, unique password
@@ -62,7 +77,8 @@ On the PC, in an **elevated** prompt:
 ```
 
 This writes a new `setup-token.txt`. Your old password keeps working until you set a new one on the setup page (the sign-in
-page then offers *A setup token is waiting. Set a new password instead.*). Setting the new password ends all sessions. Commands,
+page then offers *A setup token is waiting. Set a new password instead.*). Replacing a password always needs the token, also when
+the tray icon signed you in. Setting the new password ends all sessions. Commands,
 sensors and the pairing with Home Assistant are not affected.
 
 ## If the page does not open

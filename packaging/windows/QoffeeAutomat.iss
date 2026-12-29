@@ -537,8 +537,9 @@ begin
   if Token <> '' then
   begin
     Text := 'QoffeeAutomat is installed and running.' + #13#10#13#10 +
-      'To finish the setup, copy the setup token below, open the UI at ' + UiUrl('') +
-      ' (the shortcut "QoffeeAutomat" in the Start menu), enter the token and choose a password.' + #13#10#13#10 +
+      'To finish the setup, double-click the QoffeeAutomat icon in the notification area of the taskbar and choose a password.' + #13#10#13#10 +
+      'If the page asks for a setup token, copy the one below. The UI is also at ' + UiUrl('') +
+      ' (the shortcut "QoffeeAutomat" in the Start menu).' + #13#10#13#10 +
       'The token disappears once the password is set. Do not open ' + DataRoot +
       ' in Windows Explorer (clicking "Continue" changes its security permissions).';
     TokenPage.MsgLabel.Caption := Text;

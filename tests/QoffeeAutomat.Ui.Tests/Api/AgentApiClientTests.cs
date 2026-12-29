@@ -46,7 +46,7 @@ public sealed class AgentApiClientTests : IDisposable
     [Fact]
     public async Task A_request_that_changes_state_carries_the_anti_forgery_header_and_camel_case_json()
     {
-        var handler = new StubHandler(_ => Json(HttpStatusCode.OK, "{\"authenticated\":true,\"name\":\"administrator\"}"));
+        var handler = new StubHandler(_ => Json(HttpStatusCode.OK, "{\"authenticated\":true,\"name\":\"administrator\",\"passwordSet\":true}"));
         AgentApiClient client = Client(handler);
 
         AuthMeResponse me = await client.LogInAsync(new LoginRequest("secret"));
@@ -63,7 +63,7 @@ public sealed class AgentApiClientTests : IDisposable
     [Fact]
     public async Task Setup_sends_the_token_and_the_password()
     {
-        var handler = new StubHandler(_ => Json(HttpStatusCode.OK, "{\"authenticated\":true,\"name\":\"administrator\"}"));
+        var handler = new StubHandler(_ => Json(HttpStatusCode.OK, "{\"authenticated\":true,\"name\":\"administrator\",\"passwordSet\":true}"));
         AgentApiClient client = Client(handler);
 
         await client.SetUpAsync(new SetupRequest("tok", "pw"));
@@ -190,7 +190,7 @@ public sealed class AgentApiClientTests : IDisposable
         int calls = 0;
         var handler = new StubHandler(_ => ++calls == 1
             ? Problem(HttpStatusCode.Unauthorized, Samples.Problem(401, "unauthorized", "Sign in."))
-            : Json(HttpStatusCode.OK, "{\"authenticated\":true,\"name\":\"administrator\"}"));
+            : Json(HttpStatusCode.OK, "{\"authenticated\":true,\"name\":\"administrator\",\"passwordSet\":true}"));
         AgentApiClient client = Client(handler);
 
         Assert.Null(await client.GetMeAsync());

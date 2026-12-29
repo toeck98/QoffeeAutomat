@@ -12,6 +12,9 @@ public enum AccountOutcome
     /// <summary>The setup token is wrong.</summary>
     InvalidSetupToken,
 
+    /// <summary>The setup token is missing and the caller may not leave it out (D-057).</summary>
+    SetupTokenRequired,
+
     /// <summary>The password or current password is wrong.</summary>
     InvalidCredentials,
 
@@ -37,7 +40,8 @@ public sealed record AccountResult(AccountOutcome Outcome, string? SessionId = n
 /// The account logic of the management API (PLAN.md S08, S09 item 1): first-run setup with the setup
 /// token, sign-in with rate limiting and lockout, and password change. The setup is available while the
 /// setup token file exists; the agent writes it on the first run and <c>reset-password</c> writes it
-/// again. Setting a password deletes the file and ends all sessions.
+/// again. Setting a password deletes the file and ends all sessions. Only the first password may be set without the token,
+/// by a caller that already has a local session (D-057).
 /// </summary>
 public sealed class AccountService : IDisposable
 {
@@ -89,16 +93,32 @@ public sealed class AccountService : IDisposable
         return true;
     }
 
-    /// <summary>Sets the password with the setup token and signs in.</summary>
+    /// <summary>Tells whether a password has been set.</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>True when a password exists; it stays true after <c>reset-password</c>, which keeps the old password.</returns>
+    public Task<bool> HasPasswordAsync(CancellationToken cancellationToken) => _passwords.HasPasswordAsync(cancellationToken);
+
+    /// <summary>
+    /// Sets the password and signs in. It needs the setup token, except for the first password of a caller with a local session
+    /// (D-057): such a session came from the one-time login of the tray icon, which only a local administrator gets. A token
+    /// that is given is always checked.
+    /// </summary>
     /// <param name="caller">The remote address, for the attempt limit.</param>
-    /// <param name="setupToken">The token from the token file.</param>
+    /// <param name="setupToken">The token from the token file; null or empty when the caller has none.</param>
     /// <param name="password">The new password.</param>
+    /// <param name="hasLocalSession">
+    /// True when the request carries a valid session cookie, comes from a loopback address and not through the hub tunnel.
+    /// </param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The outcome; on success it carries the new session id.</returns>
-    public async Task<AccountResult> SetupAsync(string caller, string setupToken, string password, CancellationToken cancellationToken)
+    public async Task<AccountResult> SetupAsync(
+        string caller,
+        string? setupToken,
+        string password,
+        bool hasLocalSession,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(caller);
-        ArgumentNullException.ThrowIfNull(setupToken);
         ArgumentNullException.ThrowIfNull(password);
 
         // One setup at a time: the second of two parallel requests finds the token file gone.
@@ -110,12 +130,21 @@ public sealed class AccountService : IDisposable
                 return new AccountResult(AccountOutcome.SetupUnavailable);
             }
 
+            // Checked inside the gate: of two parallel requests without a token only the first one finds no password. After
+            // reset-password the old password still exists, so the token stays mandatory.
+            bool withoutToken = string.IsNullOrEmpty(setupToken);
+            if (withoutToken
+                && (!hasLocalSession || await _passwords.HasPasswordAsync(cancellationToken).ConfigureAwait(false)))
+            {
+                return new AccountResult(AccountOutcome.SetupTokenRequired);
+            }
+
             if (_limiter.GetLockout(SetupScope, caller) is { } lockout)
             {
                 return new AccountResult(AccountOutcome.LockedOut, RetryAfter: lockout);
             }
 
-            if (!await _setupToken.VerifyAsync(setupToken, cancellationToken).ConfigureAwait(false))
+            if (!withoutToken && !await _setupToken.VerifyAsync(setupToken, cancellationToken).ConfigureAwait(false))
             {
                 _limiter.RecordFailure(SetupScope, caller);
                 return _limiter.GetLockout(SetupScope, caller) is { } started
