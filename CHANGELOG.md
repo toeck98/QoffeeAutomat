@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.0](https://github.com/toeck98/QoffeeAutomat/compare/v0.7.0...v0.8.0) (2026-12-29)
+
+
+### Features
+
+* **agent:** add G-Helper profile management and switching (T728) ([#216](https://github.com/toeck98/QoffeeAutomat/issues/216)) ([a45dbe2](https://github.com/toeck98/QoffeeAutomat/commit/a45dbe2f85d0c1d5e771bc418addd73d717208a9))
+* **agent:** allow first-run password setup from local session (T728) ([#213](https://github.com/toeck98/QoffeeAutomat/issues/213)) ([3350464](https://github.com/toeck98/QoffeeAutomat/commit/3350464eb8436ac9dd677946cb2028d71944c6b9))
+
+
+### Bug Fixes
+
+* **integration:** wait for entity registration and subscription in fleet tests ([#217](https://github.com/toeck98/QoffeeAutomat/issues/217)) ([02c09e0](https://github.com/toeck98/QoffeeAutomat/commit/02c09e0331e34f4df511b36d4c929e96a56e560e))
+
 ## [0.7.0](https://github.com/toeck98/QoffeeAutomat/compare/v0.6.4...v0.7.0) (2026-12-28)
 
 
