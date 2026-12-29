@@ -608,7 +608,7 @@ public static class DocumentValidator
     }
 
     /// <summary>
-    /// Validates a G-Helper profile document (PLAN.md S06, D-057, T728): header, id and name, the ranges of the settings, the extra keys and
+    /// Validates a G-Helper profile document (PLAN.md S06, D-058, T728): header, id and name, the ranges of the settings, the extra keys and
     /// that the profile sets something. A profile that is applied live can only set what the firmware takes.
     /// </summary>
     /// <param name="document">The document.</param>

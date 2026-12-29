@@ -6,7 +6,7 @@ using QoffeeAutomat.Contracts.Session;
 
 namespace QoffeeAutomat.Contracts.Tests;
 
-/// <summary>Contracts tests for G-Helper profiles (<see cref="GHelperProfileDocument"/>, <see cref="GHelperNames"/>, the session messages, D-057, T728).</summary>
+/// <summary>Contracts tests for G-Helper profiles (<see cref="GHelperProfileDocument"/>, <see cref="GHelperNames"/>, the session messages, D-058, T728).</summary>
 public sealed class GHelperProfileDocumentTests
 {
     [Fact]

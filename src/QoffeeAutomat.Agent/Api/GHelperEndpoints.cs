@@ -9,7 +9,7 @@ using QoffeeAutomat.Core.Validation;
 namespace QoffeeAutomat.Agent.Api;
 
 /// <summary>
-/// The G-Helper endpoints of the management API (PLAN.md S08, D-057, T728): what was detected, the live settings for taking them over, CRUD for
+/// The G-Helper endpoints of the management API (PLAN.md S08, D-058, T728): what was detected, the live settings for taking them over, CRUD for
 /// profiles and applying a profile.
 /// </summary>
 public static class GHelperEndpoints

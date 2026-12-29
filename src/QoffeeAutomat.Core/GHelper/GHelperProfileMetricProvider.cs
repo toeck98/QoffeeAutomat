@@ -5,7 +5,7 @@ using QoffeeAutomat.Core.Platform;
 namespace QoffeeAutomat.Core.GHelper;
 
 /// <summary>
-/// Reports the active G-Helper profile as the enum metric <c>ghelper.profile</c> (PLAN.md S06, D-057, T728): the id of the enabled profile that
+/// Reports the active G-Helper profile as the enum metric <c>ghelper.profile</c> (PLAN.md S06, D-058, T728): the id of the enabled profile that
 /// is in effect, or <c>custom</c>. The metric exists while at least one enabled profile is exposed to Home Assistant and the platform can work
 /// with G-Helper; it has no value while the configuration of G-Helper cannot be read. It polls to notice changes made in G-Helper, and the host
 /// connects <see cref="GHelperProfileEngine.StateChanged"/> to <c>MetricEngine.RequestSample</c>, so a switch is seen at once.

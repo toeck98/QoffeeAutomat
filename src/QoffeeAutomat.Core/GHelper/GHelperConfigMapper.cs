@@ -5,7 +5,7 @@ using QoffeeAutomat.Contracts.Config;
 namespace QoffeeAutomat.Core.GHelper;
 
 /// <summary>
-/// Translates between a G-Helper profile and the configuration file of G-Helper (PLAN.md S11, D-057, T728). The keys and their meaning are those
+/// Translates between a G-Helper profile and the configuration file of G-Helper (PLAN.md S11, D-058, T728). The keys and their meaning are those
 /// of the source code of G-Helper; the comments say where the obvious key is not enough.
 /// </summary>
 public static class GHelperConfigMapper

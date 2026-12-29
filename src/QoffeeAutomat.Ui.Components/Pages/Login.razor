@@ -56,6 +56,13 @@
         return;
       }
 
+      if (status == SignInStatus.PasswordRequired)
+      {
+        // The tray icon signed the user in, but there is no password to sign in with yet.
+        Navigation.NavigateTo("setup", replace: true);
+        return;
+      }
+
       // A reset of the password writes a new setup token; the old password keeps working until it is used.
       _setupAvailable = status == SignInStatus.SetupRequired;
     }

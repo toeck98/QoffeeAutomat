@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace QoffeeAutomat.Contracts.Config;
 
 /// <summary>
-/// A G-Helper profile document, <c>config/ghelper/&lt;id&gt;.json</c> (PLAN.md S06, D-057, T728): a set of settings of the tool G-Helper for
+/// A G-Helper profile document, <c>config/ghelper/&lt;id&gt;.json</c> (PLAN.md S06, D-058, T728): a set of settings of the tool G-Helper for
 /// ASUS laptops that can be applied with the built-in action <see cref="GHelperNames.ActionName"/>. A setting that is absent stays as it is in
 /// G-Helper. Enabled and exposed profiles are the options of the generated select command <see cref="GHelperNames.CommandId"/>, so QoffeeLink
 /// v1 requires no wire changes.
@@ -106,7 +106,7 @@ public static class GHelperGpuModes
     public static IReadOnlyList<string> All { get; } = [Eco, Standard, Optimized];
 }
 
-/// <summary>The names and limits of the G-Helper profiles (PLAN.md S06, S11, D-057, T728).</summary>
+/// <summary>The names and limits of the G-Helper profiles (PLAN.md S06, S11, D-058, T728).</summary>
 public static class GHelperNames
 {
     /// <summary>The id of the generated select command.</summary>

@@ -4,7 +4,7 @@ using QoffeeAutomat.Contracts.Api;
 namespace QoffeeAutomat.Contracts.Session;
 
 /// <summary>
-/// Agent to SessionHost: find G-Helper and read its configuration (T728, D-057). The SessionHost does it with the rights of the user, because
+/// Agent to SessionHost: find G-Helper and read its configuration (T728, D-058). The SessionHost does it with the rights of the user, because
 /// the program, its startup task and its configuration belong to the user. It answers with exactly one <c>query_ghelper_response</c>.
 /// Additive: protocol version 1 stays.
 /// </summary>
@@ -33,7 +33,7 @@ public sealed record SessionQueryGHelperResponseMessage(
     string? Error = null) : SessionMessage;
 
 /// <summary>
-/// Agent to SessionHost: stop G-Helper, merge members into its configuration file and start it again (T728, D-057). The SessionHost answers
+/// Agent to SessionHost: stop G-Helper, merge members into its configuration file and start it again (T728, D-058). The SessionHost answers
 /// with exactly one <c>apply_ghelper_response</c>.
 /// </summary>
 /// <param name="RequestId">An id chosen by the agent; the answer carries it.</param>

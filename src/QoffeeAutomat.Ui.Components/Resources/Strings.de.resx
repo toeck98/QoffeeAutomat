@@ -37,8 +37,11 @@
   <data name="NotFound.Text" xml:space="preserve"><value>Unter dieser Adresse gibt es keine Seite.</value></data>
 
   <data name="Setup.Title" xml:space="preserve"><value>Ersteinrichtung</value></data>
-  <data name="Setup.Intro" xml:space="preserve"><value>Lege das Passwort dieses Agenten fest. Das Einrichtungs-Token beweist, dass du Administrator auf diesem Gerät bist, und wird nach der Einrichtung automatisch gelöscht.</value></data>
-  <data name="Setup.TokenHintTitle" xml:space="preserve"><value>Wo finde ich das Einrichtungs-Token?</value></data>
+  <data name="Setup.Intro" xml:space="preserve"><value>Lege das Passwort dieses Agenten fest. Zeige zuerst auf einem von zwei Wegen, dass du Administrator dieses PCs bist.</value></data>
+  <data name="Setup.IntroLocal" xml:space="preserve"><value>Du bist als Administrator dieses PCs angemeldet. Wähle das Passwort, das diesen Agenten schützt.</value></data>
+  <data name="Setup.TrayHintTitle" xml:space="preserve"><value>Der einfache Weg unter Windows: das Tray-Symbol</value></data>
+  <data name="Setup.TrayHint" xml:space="preserve"><value>Doppelklicke auf das QoffeeAutomat-Symbol im Infobereich der Taskleiste (eventuell hinter dem Pfeil versteckt). Es meldet Administratoren an, und für das erste Passwort ist kein Einrichtungs-Token nötig.</value></data>
+  <data name="Setup.TokenHintTitle" xml:space="preserve"><value>Sonst: das Einrichtungs-Token aus dieser Datei eingeben</value></data>
   <data name="Setup.TokenHintWindows" xml:space="preserve"><value>Windows (als Administrator öffnen): C:\ProgramData\QoffeeAutomat\secrets\setup-token.txt</value></data>
   <data name="Setup.TokenHintLinux" xml:space="preserve"><value>Linux (mit sudo): /var/lib/qoffeeautomat/secrets/setup-token.txt</value></data>
   <data name="Setup.Token" xml:space="preserve"><value>Einrichtungs-Token</value></data>

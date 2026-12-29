@@ -325,7 +325,7 @@ public static class AgentHost
         services.AddSingleton<IMetricProvider>(provider => new DisplayProfileMetricProvider(provider.GetRequiredService<DisplayProfileEngine>()));
         DecorateWithDisplayActions(services);
 
-        // G-Helper profiles (D-057, T728): the built-in action ghelper.apply_profile, the select command agent_ghelper_profile and the
+        // G-Helper profiles (D-058, T728): the built-in action ghelper.apply_profile, the select command agent_ghelper_profile and the
         // metric ghelper.profile.
         services.TryAddSingleton<IGHelperProvider>(UnsupportedGHelperProvider.Instance);
         services.AddSingleton(provider => new GHelperProfileEngine(
@@ -415,7 +415,7 @@ public static class AgentHost
             // After a display profile was applied, confirmed or reverted, refresh display.profile immediately (D-054, T727).
             provider.GetRequiredService<DisplayProfileEngine>().StateChanged += (_, _) => engine.RequestSample(DisplayNames.MetricId);
 
-            // The same for ghelper.profile after a G-Helper profile was applied (D-057, T728).
+            // The same for ghelper.profile after a G-Helper profile was applied (D-058, T728).
             provider.GetRequiredService<GHelperProfileEngine>().StateChanged += (_, _) => engine.RequestSample(GHelperNames.MetricId);
             ILogger logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("QoffeeAutomat.Metrics");
             engine.ProviderFailed += (_, failure) => AgentLog.MetricProviderFailed(logger, failure.MetricIds.Count, failure.Exception.Message, failure.RetryIn.TotalSeconds);

@@ -516,7 +516,7 @@ internal sealed class FakeAgentApi : IAgentApi
             return Task.FromException<AuthMeResponse>(SetupFailure);
         }
 
-        var me = new AuthMeResponse(true, "administrator");
+        var me = new AuthMeResponse(true, "administrator", PasswordSet: true);
         Me = me;
         Setup = null;
         return Task.FromResult(me);
@@ -530,7 +530,7 @@ internal sealed class FakeAgentApi : IAgentApi
             return Task.FromException<AuthMeResponse>(LoginFailure);
         }
 
-        var me = new AuthMeResponse(true, "administrator");
+        var me = new AuthMeResponse(true, "administrator", PasswordSet: true);
         Me = me;
         return Task.FromResult(me);
     }

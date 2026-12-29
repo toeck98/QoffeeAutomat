@@ -115,7 +115,7 @@ public interface IGHelperService
 }
 
 /// <summary>
-/// The logic of <see cref="IGHelperService"/> without a native call (PLAN.md S11, D-057, T728). G-Helper keeps its configuration in memory and
+/// The logic of <see cref="IGHelperService"/> without a native call (PLAN.md S11, D-058, T728). G-Helper keeps its configuration in memory and
 /// writes it back a moment after each change, so the order matters: stop it, read the file again, merge, write, start it. Whatever goes wrong
 /// after it was stopped, it is started again.
 /// </summary>

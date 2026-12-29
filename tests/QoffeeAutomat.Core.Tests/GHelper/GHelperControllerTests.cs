@@ -5,7 +5,7 @@ using QoffeeAutomat.Core.GHelper;
 
 namespace QoffeeAutomat.Core.Tests.GHelper;
 
-/// <summary>Finding, stopping, changing and starting G-Helper (<see cref="GHelperController"/>, D-057, T728) against a fake Windows.</summary>
+/// <summary>Finding, stopping, changing and starting G-Helper (<see cref="GHelperController"/>, D-058, T728) against a fake Windows.</summary>
 [Trait("Category", "GHelper")]
 public sealed class GHelperControllerTests
 {

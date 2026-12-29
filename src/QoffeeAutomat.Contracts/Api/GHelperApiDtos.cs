@@ -4,7 +4,7 @@ using QoffeeAutomat.Contracts.Config;
 
 namespace QoffeeAutomat.Contracts.Api;
 
-/// <summary>Which settings can be changed without restarting G-Helper (PLAN.md S11, D-057, T728).</summary>
+/// <summary>Which settings can be changed without restarting G-Helper (PLAN.md S11, D-058, T728).</summary>
 /// <param name="PerformanceMode">Whether the firmware accepts the performance mode.</param>
 /// <param name="ChargeLimit">Whether the firmware accepts the battery charge limit.</param>
 /// <param name="Message">Why something is not available; null when everything is.</param>
@@ -28,7 +28,7 @@ public static class GHelperSources
     public const string Task = "task";
 }
 
-/// <summary>Response of <c>GET /api/v1/ghelper/status</c> (PLAN.md S08, D-057, T728).</summary>
+/// <summary>Response of <c>GET /api/v1/ghelper/status</c> (PLAN.md S08, D-058, T728).</summary>
 /// <param name="Supported">False when this platform cannot work with G-Helper at all.</param>
 /// <param name="Available">False while nobody can be asked, for example because no user is logged in. The other members are then the last known ones.</param>
 /// <param name="Installed">Whether G-Helper was found.</param>

@@ -3,7 +3,7 @@ using QoffeeAutomat.Contracts.Config;
 namespace QoffeeAutomat.Core.GHelper;
 
 /// <summary>
-/// The rules for the paths of G-Helper (PLAN.md S09, D-057, T728). A path comes from the settings, a running process or a startup task, and the
+/// The rules for the paths of G-Helper (PLAN.md S09, D-058, T728). A path comes from the settings, a running process or a startup task, and the
 /// agent starts and writes nothing that does not pass here. The rules are those of Windows paths and do not depend on the platform that checks
 /// them, so the settings are validated alike everywhere.
 /// </summary>

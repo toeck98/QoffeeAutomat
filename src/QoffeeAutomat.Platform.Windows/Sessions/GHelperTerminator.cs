@@ -15,7 +15,7 @@ public interface IGHelperTerminator
 }
 
 /// <summary>
-/// The <see cref="IGHelperTerminator"/> of the service (PLAN.md S09, D-057, T728). It trusts nothing that the SessionHost says: the session and
+/// The <see cref="IGHelperTerminator"/> of the service (PLAN.md S09, D-058, T728). It trusts nothing that the SessionHost says: the session and
 /// the image path of the process come from Windows, and only a <c>GHelper.exe</c> in the session of the SessionHost is ended. It asks through the
 /// named event of G-Helper first, so that G-Helper can write its configuration, and ends the process only when that has no effect.
 /// </summary>

@@ -7,7 +7,7 @@ using QoffeeAutomat.Core.GHelper;
 namespace QoffeeAutomat.SessionHost.Actions;
 
 /// <summary>
-/// The <see cref="IGHelperNative"/> of the SessionHost (PLAN.md S11, D-057, T728): processes, files, the exit event of G-Helper and the Task
+/// The <see cref="IGHelperNative"/> of the SessionHost (PLAN.md S11, D-058, T728): processes, files, the exit event of G-Helper and the Task
 /// Scheduler, all with the rights of the logged-in user. Only processes of this Windows session count, because G-Helper also starts itself as
 /// SYSTEM in session 0 for its charge limit task.
 /// </summary>

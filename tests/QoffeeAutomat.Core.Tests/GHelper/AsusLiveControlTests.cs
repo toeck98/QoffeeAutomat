@@ -5,7 +5,7 @@ using QoffeeAutomat.Core.Platform;
 
 namespace QoffeeAutomat.Core.Tests.GHelper;
 
-/// <summary>Changing the ASUS firmware without G-Helper (<see cref="AsusLiveControl"/>, D-057, T728).</summary>
+/// <summary>Changing the ASUS firmware without G-Helper (<see cref="AsusLiveControl"/>, D-058, T728).</summary>
 [Trait("Category", "GHelper")]
 public sealed class AsusLiveControlTests
 {

@@ -6,7 +6,7 @@ using QoffeeAutomat.Ui.Components.Api;
 
 namespace QoffeeAutomat.Ui.Components.Pages.GHelper;
 
-/// <summary>Code-behind of <see cref="GHelperPage"/> (PLAN.md S11, D-057, T728).</summary>
+/// <summary>Code-behind of <see cref="GHelperPage"/> (PLAN.md S11, D-058, T728).</summary>
 public partial class GHelperPage
 {
     [Inject]

@@ -39,7 +39,33 @@ public sealed class AppRoutingTests : BunitContext, IAsyncLifetime
 
         cut.WaitForAssertion(() => Assert.Contains("First-run setup", cut.Markup, StringComparison.Ordinal), Patience);
         Assert.Equal("http://localhost/setup", Navigation.Uri);
-        Assert.Equal(3, cut.FindAll("input").Count);
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("input").Count), Patience);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/commands")]
+    [InlineData("/login")]
+    public void A_user_whom_the_tray_signed_in_sets_the_first_password_without_a_token_and_pairs_next(string start)
+    {
+        _api.SignedInWithoutPassword();
+        Navigation.NavigateTo(start);
+
+        IRenderedComponent<App> cut = Render<App>();
+
+        // Whatever page was asked for: no password yet, so the setup page comes first, and it does not ask for the token.
+        cut.WaitForAssertion(() => Assert.Equal(2, cut.FindAll("input[type=password]").Count), Patience);
+        Assert.Equal("http://localhost/setup", Navigation.Uri);
+        Assert.Equal(2, cut.FindAll("input").Count);
+
+        cut.FindAll("input")[0].Input("a long enough password");
+        cut.FindAll("input")[1].Input("a long enough password");
+        cut.Find("form").Submit();
+
+        cut.WaitForAssertion(() => Assert.Equal("123456", cut.Find("[data-testid=pairing-code]").TextContent.Trim()), Patience);
+        Assert.Equal("http://localhost/link", Navigation.Uri);
+        Assert.Null(Assert.Single(_api.SetupRequests).SetupToken);
+        Assert.Equal(1, _api.PairingStarts);
     }
 
     [Fact]

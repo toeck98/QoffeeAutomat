@@ -6,7 +6,7 @@ using QoffeeAutomat.Ui.Components.Services;
 
 namespace QoffeeAutomat.Ui.Components.Pages.GHelper;
 
-/// <summary>Turns the settings of a G-Helper profile into text and back (D-057, T728).</summary>
+/// <summary>Turns the settings of a G-Helper profile into text and back (D-058, T728).</summary>
 internal static class GHelperText
 {
     /// <summary>The keyboard effects that have a name; G-Helper offers those that the model has.</summary>

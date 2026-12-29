@@ -5,7 +5,7 @@ using QoffeeAutomat.Core.Platform;
 namespace QoffeeAutomat.Core.GHelper;
 
 /// <summary>
-/// Adds the built-in action <c>ghelper.apply_profile</c> (<see cref="GHelperNames.ActionName"/>, PLAN.md S11, D-057, T728) to the actions of the
+/// Adds the built-in action <c>ghelper.apply_profile</c> (<see cref="GHelperNames.ActionName"/>, PLAN.md S11, D-058, T728) to the actions of the
 /// platform. It takes the id of a saved profile, never a path or a setting. While the provider is not <see cref="IGHelperProvider.Supported"/>
 /// the action does not exist; without G-Helper on the PC it fails with a clear message. Every other action goes to the platform unchanged.
 /// </summary>

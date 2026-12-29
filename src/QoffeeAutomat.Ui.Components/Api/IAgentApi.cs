@@ -339,7 +339,7 @@ public interface IAgentApi
     /// <returns>The revert outcome.</returns>
     Task<DisplayApplyResult> RevertDisplayChangeAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Tells whether G-Helper was found on the PC and which profile is active (<c>GET /ghelper/status</c>, D-057, T728).</summary>
+    /// <summary>Tells whether G-Helper was found on the PC and which profile is active (<c>GET /ghelper/status</c>, D-058, T728).</summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The status.</returns>
     Task<GHelperStatus> GetGHelperStatusAsync(CancellationToken cancellationToken = default);

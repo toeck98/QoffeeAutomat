@@ -110,7 +110,7 @@ public sealed class CommandRegistry : IDisposable
     }
 
     /// <summary>
-    /// The command that the G-Helper profiles provide (<c>agent_ghelper_profile</c>, PLAN.md S06, D-057, T728), with the same rules as
+    /// The command that the G-Helper profiles provide (<c>agent_ghelper_profile</c>, PLAN.md S06, D-058, T728), with the same rules as
     /// <see cref="DisplayCommands"/>.
     /// </summary>
     public IReadOnlyList<CommandDocument> GHelperCommands

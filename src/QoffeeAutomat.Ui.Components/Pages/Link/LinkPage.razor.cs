@@ -60,6 +60,14 @@ public partial class LinkPage
         {
             _refresh = new LiveFeed(RunRefreshAsync);
         }
+
+        // The first-run setup ends here with the pairing dialog open. PairAsync returns when the dialog closes, so the loaded page is
+        // rendered before.
+        if (Session.TakePairingRequest() && !IsDisposed && !IsDirectLinkDenied)
+        {
+            StateHasChanged();
+            await PairAsync();
+        }
     }
 
     /// <inheritdoc />

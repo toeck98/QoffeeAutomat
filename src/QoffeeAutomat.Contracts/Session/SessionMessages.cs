@@ -15,7 +15,7 @@ namespace QoffeeAutomat.Contracts.Session;
 /// <c>login_token_request</c>, <c>login_token</c> (T711), <c>hotkeys</c> and <c>hotkey_state</c> (T708),
 /// <c>query_displays_request</c>, <c>query_displays_response</c>, <c>apply_display_config_request</c> and
 /// <c>apply_display_config_response</c> (T727, D-054), and <c>query_ghelper_request</c>, <c>query_ghelper_response</c>,
-/// <c>apply_ghelper_request</c> and <c>apply_ghelper_response</c> (T728, D-057). A notification from
+/// <c>apply_ghelper_request</c> and <c>apply_ghelper_response</c> (T728, D-058). A notification from
 /// Home Assistant is a <c>run</c> of the built-in action <c>notify.toast</c>; the press of one of its buttons comes back as the
 /// <c>event</c> <c>notification_action</c> (T702).
 /// </summary>

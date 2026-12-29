@@ -21,7 +21,7 @@ public interface IAsusFirmware
 }
 
 /// <summary>
-/// Changes the performance mode and the charge limit directly in the firmware (PLAN.md S11, D-057, T728), the settings that take effect at once
+/// Changes the performance mode and the charge limit directly in the firmware (PLAN.md S11, D-058, T728), the settings that take effect at once
 /// and that G-Helper does not have to follow up on. The graphics card is left to G-Helper on purpose: switching it off while a program uses it
 /// needs the checks that G-Helper does.
 /// </summary>

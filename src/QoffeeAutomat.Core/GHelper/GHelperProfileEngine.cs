@@ -17,7 +17,7 @@ public interface IGHelperProfileController
 }
 
 /// <summary>
-/// Manages the G-Helper profiles (<c>config/ghelper/&lt;id&gt;.json</c>, PLAN.md S06, D-057, T728): follows the config store, finds the profile
+/// Manages the G-Helper profiles (<c>config/ghelper/&lt;id&gt;.json</c>, PLAN.md S06, D-058, T728): follows the config store, finds the profile
 /// that is in effect and applies a profile, either by restarting G-Helper with a changed configuration or live through the firmware. A live
 /// change is not visible in the configuration of G-Helper, so the engine remembers it until G-Helper restarts, somebody changes the same
 /// settings there, or the agent restarts.

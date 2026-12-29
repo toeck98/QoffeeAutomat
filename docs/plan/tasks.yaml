@@ -2732,6 +2732,46 @@ tasks:
     human_verify: true
     status: done
 
+  - id: T728
+    title: Simplify the first-run setup with the tray login and guided pairing
+    milestone: M7
+    area: [contracts, agent, ui, windows, docs, security]
+    size: M
+    actor: agent
+    platform: any
+    depends_on: [T212, T401, T406]
+    requirements: [R-08, R-11]
+    spec: [S03, S08, S09, S11]
+    description: >-
+      Let a local administrator session set the first password without the setup token (D-057).
+      It builds on the one-time login of the tray (T711), whose code is merged.
+      AuthMeResponse gets passwordSet and SetupRequest.setupToken becomes optional. POST
+      /auth/setup accepts a missing token only while no password exists, with a valid session
+      cookie, from a loopback address and not through the hub tunnel; after reset-password the
+      token stays mandatory. The UI sends a signed-in user without a password to the setup
+      page, asks for no token there, points an anonymous user to the tray icon first with the
+      token as the other way, and opens the pairing dialog after the first setup. Adjust the
+      texts, the token page of the installer and the documentation. A tray menu entry for the
+      setup and a CLI verb that prints a setup link are not part of this task.
+    deliverables:
+      - src/QoffeeAutomat.Contracts/Api/AuthDtos.cs
+      - src/QoffeeAutomat.Agent/Security/Auth/
+      - src/QoffeeAutomat.Ui.Components/Pages/Setup.razor
+      - src/QoffeeAutomat.Ui.Components/Services/SessionState.cs
+      - tests/QoffeeAutomat.Agent.Tests/Auth/LocalSessionSetupTests.cs
+      - docs/user/first-run.md
+    acceptance:
+      - "A session of the tray login sets the first password without the setup token from loopback."
+      - "Without a token the setup is refused for an anonymous caller, a request of the hub tunnel, a request that does not come from loopback, and any session after reset-password."
+      - "The UI sends a signed-in user without a password to the setup page without a token field and opens the pairing dialog afterwards."
+      - "An anonymous user sees the tray icon as the first way and the setup token as the other one."
+    verify:
+      - "dotnet test tests/QoffeeAutomat.Agent.Tests --filter Category=Auth"
+      - "dotnet test tests/QoffeeAutomat.Ui.Tests --filter Category=Ui"
+      - "dotnet test tests/QoffeeAutomat.Ui.Tests --filter Category=Link"
+    human_verify: true
+    status: done
+
   # ───────────────────────────── M8 Linux support ─────────────────────────────
   - id: T801
     title: Implement Linux metric providers

@@ -10,7 +10,7 @@ using QoffeeAutomat.Platform.Simulated;
 
 namespace QoffeeAutomat.Agent.Tests.Api;
 
-/// <summary>The G-Helper endpoints (<c>/api/v1/ghelper</c>, D-057, T728) on the simulated G-Helper.</summary>
+/// <summary>The G-Helper endpoints (<c>/api/v1/ghelper</c>, D-058, T728) on the simulated G-Helper.</summary>
 [Trait("Category", "Api")]
 public sealed class GHelperApiTests
 {

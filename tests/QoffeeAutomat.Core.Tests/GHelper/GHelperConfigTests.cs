@@ -5,7 +5,7 @@ using QoffeeAutomat.Core.GHelper;
 
 namespace QoffeeAutomat.Core.Tests.GHelper;
 
-/// <summary>The paths, the configuration file and the keys of G-Helper (D-057, T728).</summary>
+/// <summary>The paths, the configuration file and the keys of G-Helper (D-058, T728).</summary>
 [Trait("Category", "GHelper")]
 public sealed class GHelperConfigTests
 {

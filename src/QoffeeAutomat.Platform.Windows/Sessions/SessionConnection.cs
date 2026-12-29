@@ -379,7 +379,7 @@ public sealed class SessionConnection : IDisposable
         return answer as SessionApplyDisplayConfigResponseMessage ?? throw new IOException("The session helper sent an unexpected answer to apply_display_config_request.");
     }
 
-    /// <summary>Asks the SessionHost to find G-Helper and to read its configuration (T728, D-057).</summary>
+    /// <summary>Asks the SessionHost to find G-Helper and to read its configuration (T728, D-058).</summary>
     /// <param name="exePath">The path of the program from the agent settings; null finds it.</param>
     /// <param name="configPath">The path of the configuration file from the agent settings; null finds it.</param>
     /// <param name="timeout">How long to wait for the answer.</param>
@@ -400,7 +400,7 @@ public sealed class SessionConnection : IDisposable
         return answer as SessionQueryGHelperResponseMessage ?? throw new IOException("The session helper sent an unexpected answer to query_ghelper_request.");
     }
 
-    /// <summary>Asks the SessionHost to change the configuration of G-Helper and to restart it (T728, D-057).</summary>
+    /// <summary>Asks the SessionHost to change the configuration of G-Helper and to restart it (T728, D-058).</summary>
     /// <param name="changes">The members to set; the value null removes a member.</param>
     /// <param name="exePath">The path of the program from the agent settings; null finds it.</param>
     /// <param name="configPath">The path of the configuration file from the agent settings; null finds it.</param>

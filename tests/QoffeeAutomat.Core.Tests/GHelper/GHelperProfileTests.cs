@@ -16,7 +16,7 @@ using LinkManifest = QoffeeAutomat.Contracts.Link.Manifest;
 
 namespace QoffeeAutomat.Core.Tests.GHelper;
 
-/// <summary>The G-Helper profiles (<see cref="GHelperProfileEngine"/>, its command, action and metric, D-057, T728) with the simulated G-Helper.</summary>
+/// <summary>The G-Helper profiles (<see cref="GHelperProfileEngine"/>, its command, action and metric, D-058, T728) with the simulated G-Helper.</summary>
 [Trait("Category", "GHelper")]
 public sealed class GHelperProfileTests : IDisposable
 {

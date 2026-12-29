@@ -6,7 +6,7 @@ using QoffeeAutomat.Core.GHelper;
 namespace QoffeeAutomat.Platform.Windows.Sessions;
 
 /// <summary>
-/// The <see cref="IAsusFirmware"/> of Windows (PLAN.md S11, D-057, T728): the methods <c>DSTS</c> and <c>DEVS</c> of the class
+/// The <see cref="IAsusFirmware"/> of Windows (PLAN.md S11, D-058, T728): the methods <c>DSTS</c> and <c>DEVS</c> of the class
 /// <c>AsusAtkWmi_WMNB</c> in <c>root\wmi</c>, which the ASUS System Control Interface driver provides. The calls need administrator rights, so
 /// the service makes them. On a PC without the driver every call answers that there is nothing.
 /// </summary>

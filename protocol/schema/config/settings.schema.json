@@ -50,7 +50,7 @@
       }
     },
     "ghelper": {
-      "description": "Where the tool G-Helper for ASUS laptops is (T728, D-057), for a copy that the agent does not find through its process or startup task. Absolute paths on a local drive; exePath must name GHelper.exe and configPath a .json file.",
+      "description": "Where the tool G-Helper for ASUS laptops is (T728, D-058), for a copy that the agent does not find through its process or startup task. Absolute paths on a local drive; exePath must name GHelper.exe and configPath a .json file.",
       "type": "object",
       "properties": {
         "exePath": { "type": "string", "maxLength": 260, "pattern": "^[A-Za-z]:\\\\(.*\\\\)?[Gg][Hh][Ee][Ll][Pp][Ee][Rr]\\.[Ee][Xx][Ee]$" },

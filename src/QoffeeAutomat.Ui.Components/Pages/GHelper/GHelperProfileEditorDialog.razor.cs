@@ -9,7 +9,7 @@ using QoffeeAutomat.Ui.Components.Api;
 namespace QoffeeAutomat.Ui.Components.Pages.GHelper;
 
 /// <summary>
-/// Code-behind of <see cref="GHelperProfileEditorDialog"/> (PLAN.md S11, D-057, T728). An empty field leaves the setting of G-Helper alone. A
+/// Code-behind of <see cref="GHelperProfileEditorDialog"/> (PLAN.md S11, D-058, T728). An empty field leaves the setting of G-Helper alone. A
 /// profile that is applied live only has the performance mode and the charge limit, so the other fields are hidden and not saved then.
 /// </summary>
 public partial class GHelperProfileEditorDialog

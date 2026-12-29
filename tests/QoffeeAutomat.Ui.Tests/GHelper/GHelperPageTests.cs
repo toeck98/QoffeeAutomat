@@ -13,7 +13,7 @@ using QoffeeAutomat.Ui.Tests.Support;
 
 namespace QoffeeAutomat.Ui.Tests.GHelper;
 
-/// <summary>The G-Helper page, its editor and its entry in the menu (PLAN.md S11, D-057, T728).</summary>
+/// <summary>The G-Helper page, its editor and its entry in the menu (PLAN.md S11, D-058, T728).</summary>
 [Trait("Category", "GHelper")]
 public sealed class GHelperPageTests : BunitContext, IAsyncLifetime
 {

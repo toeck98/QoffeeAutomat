@@ -8,7 +8,7 @@ using QoffeeAutomat.Ui.Components.Services;
 namespace QoffeeAutomat.Ui.Components.Layout;
 
 /// <summary>
-/// Code-behind of <see cref="NavMenu"/>. The entry of G-Helper (D-057, T728) is only there when the agent found G-Helper on the PC or its path is
+/// Code-behind of <see cref="NavMenu"/>. The entry of G-Helper (D-058, T728) is only there when the agent found G-Helper on the PC or its path is
 /// set; the agent is asked after the sign-in and again, at most every few seconds, when the user goes to another page.
 /// </summary>
 public partial class NavMenu

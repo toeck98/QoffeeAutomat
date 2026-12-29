@@ -554,7 +554,7 @@ public sealed class SessionHostClient
             }
         }
 
-        // G-Helper (T728, D-057): like the display requests, one answer per request whatever happens.
+        // G-Helper (T728, D-058): like the display requests, one answer per request whatever happens.
         Task AnswerGHelperRequestAsync(SessionMessage request)
         {
             return AnswerGHelperRequest(request) is { } answer ? TrySendAsync(answer) : Task.CompletedTask;

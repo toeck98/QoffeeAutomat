@@ -23,7 +23,7 @@ namespace QoffeeAutomat.Contracts.Config;
 /// <param name="Hotkeys">The global hotkeys that raise the event <c>hotkey_pressed</c> (T708); absent means none.</param>
 /// <param name="HardwareSensors">The optional hardware sensors that need a kernel driver (T707, ADR 0002); absent means off.</param>
 /// <param name="Updates">The daily check for a new release (T704, D-046); absent means on, once a day.</param>
-/// <param name="GHelper">Where G-Helper is, for a copy that is not found automatically (T728, D-057); absent means find it.</param>
+/// <param name="GHelper">Where G-Helper is, for a copy that is not found automatically (T728, D-058); absent means find it.</param>
 public sealed record AgentSettingsDocument(
     int SchemaVersion,
     string Name,
@@ -129,7 +129,7 @@ public sealed record ReverseLinkSettings(bool? Enabled = null, string? Url = nul
 public sealed record HardwareSensorSettings(bool? Enabled = null);
 
 /// <summary>
-/// Where the tool G-Helper for ASUS laptops is (PLAN.md S11, D-057, T728). The agent finds it through its process and its startup task; the
+/// Where the tool G-Helper for ASUS laptops is (PLAN.md S11, D-058, T728). The agent finds it through its process and its startup task; the
 /// paths are for a copy that does neither. Both are absolute paths on a local drive.
 /// </summary>
 /// <param name="ExePath">The path of <c>GHelper.exe</c>; absent means find it.</param>

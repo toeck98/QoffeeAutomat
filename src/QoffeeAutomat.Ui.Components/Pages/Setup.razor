@@ -2,48 +2,73 @@
 @layout AuthLayout
 @inherits LocalizedComponentBase
 @inject SessionState Session
+@inject IAgentApi Api
 @inject NavigationManager Navigation
 
 <MudText Typo="Typo.h5" GutterBottom="true">@L["Setup.Title"]</MudText>
-<MudText Class="mb-3">@L["Setup.Intro"]</MudText>
-
-<MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4" data-testid="setup-token-hint">
-  <MudText Typo="Typo.body2" Class="mb-1"><strong>@L["Setup.TokenHintTitle"]</strong></MudText>
-  <MudText Typo="Typo.body2">@L["Setup.TokenHintWindows"]</MudText>
-  <MudText Typo="Typo.body2">@L["Setup.TokenHintLinux"]</MudText>
-</MudAlert>
-
-<ErrorDisplay Error="_error" Class="mb-4" />
-
-<form @onsubmit="SubmitAsync" @onsubmit:preventDefault>
-  <MudTextField T="string"
-                @bind-Value="_token"
-                Label="@L["Setup.Token"]"
-                Immediate="true"
-                AutoFocus="true"
-                Class="mb-2" />
-  <MudTextField T="string"
-                @bind-Value="_password"
-                Label="@L["Setup.Password"]"
-                InputType="InputType.Password"
-                Immediate="true"
-                Class="mb-2" />
-  <MudTextField T="string"
-                @bind-Value="_confirmation"
-                Label="@L["Setup.PasswordConfirm"]"
-                InputType="InputType.Password"
-                Immediate="true"
-                Class="mb-2" />
-  @if (_validation is not null)
+@if (!_checked)
+{
+  <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@L["Session.Checking"]" />
+}
+else
+{
+  @if (_needsToken)
   {
-    <MudText Color="Color.Error" Typo="Typo.caption" data-testid="validation-message">@_validation</MudText>
+    <MudText Class="mb-3">@L["Setup.Intro"]</MudText>
+    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mb-4" data-testid="setup-tray-hint">
+      <MudText Typo="Typo.body2" Class="mb-1"><strong>@L["Setup.TrayHintTitle"]</strong></MudText>
+      <MudText Typo="Typo.body2">@L["Setup.TrayHint"]</MudText>
+    </MudAlert>
+    <MudAlert Severity="Severity.Normal" Variant="Variant.Outlined" Dense="true" Class="mb-4" data-testid="setup-token-hint">
+      <MudText Typo="Typo.body2" Class="mb-1"><strong>@L["Setup.TokenHintTitle"]</strong></MudText>
+      <MudText Typo="Typo.body2">@L["Setup.TokenHintWindows"]</MudText>
+      <MudText Typo="Typo.body2">@L["Setup.TokenHintLinux"]</MudText>
+    </MudAlert>
   }
-  <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Disabled="_busy" Class="mt-4">
-    @L["Setup.Submit"]
-  </MudButton>
-</form>
+  else
+  {
+    <MudText Class="mb-3" data-testid="setup-local-intro">@L["Setup.IntroLocal"]</MudText>
+  }
 
-<MudLink Href="login" Class="d-block mt-4">@L["Setup.HavePassword"]</MudLink>
+  <ErrorDisplay Error="_error" Class="mb-4" />
+
+  <form @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    @if (_needsToken)
+    {
+      <MudTextField T="string"
+                    @bind-Value="_token"
+                    Label="@L["Setup.Token"]"
+                    Immediate="true"
+                    AutoFocus="true"
+                    Class="mb-2" />
+    }
+    <MudTextField T="string"
+                  @bind-Value="_password"
+                  Label="@L["Setup.Password"]"
+                  InputType="InputType.Password"
+                  Immediate="true"
+                  AutoFocus="@(!_needsToken)"
+                  Class="mb-2" />
+    <MudTextField T="string"
+                  @bind-Value="_confirmation"
+                  Label="@L["Setup.PasswordConfirm"]"
+                  InputType="InputType.Password"
+                  Immediate="true"
+                  Class="mb-2" />
+    @if (_validation is not null)
+    {
+      <MudText Color="Color.Error" Typo="Typo.caption" data-testid="validation-message">@_validation</MudText>
+    }
+    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Disabled="_busy" Class="mt-4">
+      @L["Setup.Submit"]
+    </MudButton>
+  </form>
+
+  @if (_needsToken)
+  {
+    <MudLink Href="login" Class="d-block mt-4">@L["Setup.HavePassword"]</MudLink>
+  }
+}
 
 @code {
   private string? _token;
@@ -52,26 +77,24 @@
   private string? _validation;
   private ApiException? _error;
   private bool _busy;
+  private bool _checked;
+
+  // False for a user whom the tray icon signed in before a password exists: the agent wants no token then (D-057). It is not read
+  // from the session while rendering, so the field does not come back for a moment when the password has just been set.
+  private bool _needsToken = true;
 
   protected override async Task OnInitializedAsync()
   {
     try
     {
-      SignInStatus status = await Session.RefreshAsync();
-      if (status == SignInStatus.SignedIn)
-      {
-        Navigation.NavigateTo(ReturnTarget.Home, replace: true);
-      }
-      else if (status == SignInStatus.SignedOut)
-      {
-        // A password exists and no setup token is pending: there is nothing to set up.
-        Navigation.NavigateTo("login", replace: true);
-      }
+      await CheckSessionAsync();
     }
     catch (ApiException exception)
     {
       _error = exception;
     }
+
+    _checked = true;
   }
 
   private async Task SubmitAsync()
@@ -83,7 +106,8 @@
 
     _error = null;
     _validation = null;
-    if (string.IsNullOrWhiteSpace(_token))
+    string? token = _needsToken ? _token?.Trim() : null;
+    if (_needsToken && string.IsNullOrEmpty(token))
     {
       _validation = L["Setup.TokenRequired"];
       return;
@@ -104,21 +128,84 @@
     _busy = true;
     try
     {
-      await Session.SetUpAsync(_token.Trim(), _password);
+      await Session.SetUpAsync(token, _password);
       _token = null;
       _password = null;
       _confirmation = null;
-      Navigation.NavigateTo(ReturnTarget.Home, replace: true);
+      await ContinueAsync();
     }
     catch (ApiException exception)
     {
       _error = exception;
       _password = null;
       _confirmation = null;
+      if (token is null)
+      {
+        await RecheckSessionAsync();
+      }
     }
     finally
     {
       _busy = false;
+    }
+  }
+
+  /// <summary>
+  /// Asks the agent where the user stands and leaves the page when there is nothing to set up: the user is signed in and has a
+  /// password, or a password exists and no setup token is pending.
+  /// </summary>
+  private async Task CheckSessionAsync()
+  {
+    SignInStatus status = await Session.RefreshAsync();
+    _needsToken = status != SignInStatus.PasswordRequired;
+    if (status == SignInStatus.SignedIn)
+    {
+      Navigation.NavigateTo(ReturnTarget.Home, replace: true);
+    }
+    else if (status == SignInStatus.SignedOut)
+    {
+      Navigation.NavigateTo("login", replace: true);
+    }
+  }
+
+  /// <summary>
+  /// Where the setup ends: at the Home Assistant page with the pairing dialog open while nothing is paired yet, otherwise (a new
+  /// password after a reset) at the dashboard.
+  /// </summary>
+  private async Task ContinueAsync()
+  {
+    bool pair;
+    try
+    {
+      pair = (await Api.GetLinkClientsAsync()).Clients.Count == 0;
+    }
+    catch (ApiException)
+    {
+      // The password is set; going on to the pairing is only a convenience.
+      pair = false;
+    }
+
+    if (pair)
+    {
+      Session.RequestPairing();
+    }
+
+    Navigation.NavigateTo(pair ? "link" : ReturnTarget.Home, replace: true);
+  }
+
+  /// <summary>
+  /// After a refused setup without a token: the session may have ended (the agent restarted), so that the token is needed after
+  /// all, or the password was set elsewhere in the meantime.
+  /// </summary>
+  private async Task RecheckSessionAsync()
+  {
+    try
+    {
+      await CheckSessionAsync();
+    }
+    catch (ApiException)
+    {
+      // The first error is shown already.
     }
   }
 }

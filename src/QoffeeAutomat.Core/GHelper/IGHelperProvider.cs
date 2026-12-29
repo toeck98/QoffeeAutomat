@@ -29,7 +29,7 @@ public sealed record GHelperSnapshot(
     string? Message);
 
 /// <summary>
-/// Finds, reads and changes G-Helper (PLAN.md S11, D-057, T728). On Windows the SessionHost of the logged-in user works with the program and its
+/// Finds, reads and changes G-Helper (PLAN.md S11, D-058, T728). On Windows the SessionHost of the logged-in user works with the program and its
 /// configuration, and the service talks to the firmware; the simulated platform keeps everything in memory.
 /// </summary>
 public interface IGHelperProvider

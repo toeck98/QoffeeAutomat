@@ -17,6 +17,12 @@ public enum SignInStatus
 
     /// <summary>The browser has a valid session.</summary>
     SignedIn,
+
+    /// <summary>
+    /// The browser has a valid session (one-time login of the tray icon) but no password exists yet: the setup page is next and
+    /// needs no setup token (D-057).
+    /// </summary>
+    PasswordRequired,
 }
 
 /// <summary>
@@ -27,6 +33,7 @@ public enum SignInStatus
 public sealed class SessionState
 {
     private readonly IAgentApi _api;
+    private bool _pairingRequested;
 
     /// <summary>Creates the state.</summary>
     /// <param name="api">The agent.</param>
@@ -47,8 +54,8 @@ public sealed class SessionState
     public string? UserName { get; private set; }
 
     /// <summary>
-    /// Asks the agent. A valid session wins; without one, setup is offered while the agent still has no password (or a
-    /// reset wrote a new setup token), else the login page.
+    /// Asks the agent. A valid session wins, but has to set the first password while none exists; without a session, setup is
+    /// offered while the agent still has no password (or a reset wrote a new setup token), else the login page.
     /// </summary>
     /// <param name="cancellationToken">Cancels the calls.</param>
     /// <returns>The new status.</returns>
@@ -58,7 +65,7 @@ public sealed class SessionState
         AuthMeResponse? me = await _api.GetMeAsync(cancellationToken);
         if (me is { Authenticated: true })
         {
-            Set(SignInStatus.SignedIn, me.Name);
+            Set(me.PasswordSet ? SignInStatus.SignedIn : SignInStatus.PasswordRequired, me.Name);
             return Status;
         }
 
@@ -67,13 +74,15 @@ public sealed class SessionState
         return Status;
     }
 
-    /// <summary>Sets the first password and signs in.</summary>
-    /// <param name="setupToken">The content of <c>secrets/setup-token.txt</c>.</param>
+    /// <summary>Sets the password and signs in.</summary>
+    /// <param name="setupToken">
+    /// The content of <c>secrets/setup-token.txt</c>; null while the status is <see cref="SignInStatus.PasswordRequired"/>.
+    /// </param>
     /// <param name="password">The new password.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>A task that completes when the session exists.</returns>
     /// <exception cref="ApiException">The agent refused, for example because the token is wrong.</exception>
-    public async Task SetUpAsync(string setupToken, string password, CancellationToken cancellationToken = default)
+    public async Task SetUpAsync(string? setupToken, string password, CancellationToken cancellationToken = default)
     {
         AuthMeResponse me = await _api.SetUpAsync(new SetupRequest(setupToken, password), cancellationToken);
         Set(SignInStatus.SignedIn, me.Name);
@@ -107,10 +116,25 @@ public sealed class SessionState
         Set(SignInStatus.SignedOut, null);
     }
 
+    /// <summary>
+    /// Asks the Home Assistant page to open the pairing dialog when it is shown next: the last step of the first-run setup. The
+    /// request is kept in memory and not in the address, so neither a reload nor a link from elsewhere starts a pairing.
+    /// </summary>
+    public void RequestPairing() => _pairingRequested = true;
+
+    /// <summary>Takes the request of <see cref="RequestPairing"/>; it counts once.</summary>
+    /// <returns>True when the pairing dialog should open now.</returns>
+    public bool TakePairingRequest()
+    {
+        bool requested = _pairingRequested;
+        _pairingRequested = false;
+        return requested;
+    }
+
     /// <summary>Records that the agent answered 401: the session ended while the page was open.</summary>
     public void MarkSignedOut()
     {
-        if (Status == SignInStatus.SignedIn)
+        if (Status is SignInStatus.SignedIn or SignInStatus.PasswordRequired)
         {
             Set(SignInStatus.SignedOut, null);
         }

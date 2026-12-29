@@ -83,12 +83,15 @@ public sealed class TunnelAgentApi : AgentApiClient
         return _hub.LogOutAsync(cancellationToken);
     }
 
-    /// <summary>Asks the hub who is signed in; the answer is what the pages show as "the account".</summary>
+    /// <summary>
+    /// Asks the hub who is signed in; the answer is what the pages show as "the account". The hub can neither see nor set the
+    /// password of the agent, so it always counts as set here and the pages never ask for the first one.
+    /// </summary>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The account, or <c>null</c> when the hub session has ended.</returns>
     public override async Task<AuthMeResponse?> GetMeAsync(CancellationToken cancellationToken = default)
     {
         HubSessionInfo? me = await _hub.GetMeAsync(cancellationToken);
-        return me is { Authenticated: true } ? new AuthMeResponse(true, me.Name) : null;
+        return me is { Authenticated: true } ? new AuthMeResponse(true, me.Name, PasswordSet: true) : null;
     }
 }

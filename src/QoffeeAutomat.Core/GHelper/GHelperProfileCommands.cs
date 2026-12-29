@@ -3,7 +3,7 @@ using QoffeeAutomat.Contracts.Config;
 namespace QoffeeAutomat.Core.GHelper;
 
 /// <summary>
-/// Builds the generated command of the G-Helper profiles (PLAN.md S06, D-057, T728): <c>agent_ghelper_profile</c> with one required choice
+/// Builds the generated command of the G-Helper profiles (PLAN.md S06, D-058, T728): <c>agent_ghelper_profile</c> with one required choice
 /// variable <c>Profile</c> whose options are the ids of the enabled and exposed profiles, a Home Assistant <c>select</c> control and the state
 /// metric <c>ghelper.profile</c>. It runs the built-in action <see cref="GHelperNames.ActionName"/>. Like the command of the display profiles it
 /// is not stored, so QoffeeLink v1 needs no wire changes.

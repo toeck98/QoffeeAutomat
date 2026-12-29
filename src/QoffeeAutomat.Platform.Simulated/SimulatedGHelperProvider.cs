@@ -8,7 +8,7 @@ using QoffeeAutomat.Core.Platform;
 namespace QoffeeAutomat.Platform.Simulated;
 
 /// <summary>
-/// An in-memory G-Helper (PLAN.md S11, D-057, T728) so that the profiles, the API and the UI can be developed and tested without an ASUS laptop.
+/// An in-memory G-Helper (PLAN.md S11, D-058, T728) so that the profiles, the API and the UI can be developed and tested without an ASUS laptop.
 /// It is installed and runs by default. <see cref="ApplyConfigAsync"/> merges like the real one and gives G-Helper a new process id, and
 /// <see cref="ApplyLiveAsync"/> changes the simulated firmware without touching the configuration.
 /// </summary>

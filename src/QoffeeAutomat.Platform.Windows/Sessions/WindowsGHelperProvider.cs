@@ -12,7 +12,7 @@ using QoffeeAutomat.Core.Platform;
 namespace QoffeeAutomat.Platform.Windows.Sessions;
 
 /// <summary>
-/// The <see cref="IGHelperProvider"/> of the Windows agent (PLAN.md S11, D-057, T728). G-Helper, its startup task and its configuration belong to
+/// The <see cref="IGHelperProvider"/> of the Windows agent (PLAN.md S11, D-058, T728). G-Helper, its startup task and its configuration belong to
 /// the logged-in user, so the SessionHost of the active session works with them (<c>query_ghelper_request</c>, <c>apply_ghelper_request</c>). The
 /// service does the two things that need more rights: it ends a G-Helper that runs elevated and calls the ASUS firmware.
 /// </summary>

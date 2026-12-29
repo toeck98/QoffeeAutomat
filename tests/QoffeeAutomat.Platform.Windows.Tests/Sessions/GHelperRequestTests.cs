@@ -11,7 +11,7 @@ using QoffeeAutomat.Platform.Windows.Sessions;
 namespace QoffeeAutomat.Platform.Windows.Tests.Sessions;
 
 /// <summary>
-/// The G-Helper requests between the agent and the SessionHost (PLAN.md S11, D-057, T728) over a real pipe: what was found reaches the agent, the
+/// The G-Helper requests between the agent and the SessionHost (PLAN.md S11, D-058, T728) over a real pipe: what was found reaches the agent, the
 /// changes reach the SessionHost, an elevated G-Helper is ended by the service, and the firmware is changed without the SessionHost.
 /// </summary>
 [Trait("Category", "SessionIpc")]

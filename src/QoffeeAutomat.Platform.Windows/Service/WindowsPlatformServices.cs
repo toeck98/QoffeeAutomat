@@ -285,7 +285,7 @@ public static class WindowsPlatformServices
             provider.GetRequiredService<WindowsSessionBridge>(),
             logger: provider.GetRequiredService<ILoggerFactory>().CreateLogger(SessionsLogCategory)));
 
-        // G-Helper (D-057, T728): the SessionHost works with the program and its configuration, the service ends an elevated one and calls
+        // G-Helper (D-058, T728): the SessionHost works with the program and its configuration, the service ends an elevated one and calls
         // the ASUS firmware.
         services.TryAddSingleton<IAsusFirmware, AsusWmiFirmware>();
         services.TryAddSingleton<IGHelperTerminator, GHelperTerminator>();
