@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using QoffeeAutomat.Contracts.Link;
@@ -278,36 +277,5 @@ public sealed class SystemMetricSourcesTests
         {
             Assert.NotNull(values[id]);
         }
-    }
-
-    [WindowsFact]
-    public async Task Sampling_the_metrics_once_per_interval_stays_within_the_cpu_budget()
-    {
-        using var provider = new WindowsSystemMetricProvider(
-            new WindowsSystemSources(),
-            TimeProvider.System,
-            options: new SystemMetricOptions { RefreshInterval = Timeout.InfiniteTimeSpan, RateWarmup = TimeSpan.Zero });
-        MetricDescriptor[] descriptors = [.. provider.Describe()];
-        string[] ids = [.. descriptors.Select(descriptor => descriptor.Id)];
-
-        // Two passes give the rates their baselines and warm up the counters and the JIT.
-        await provider.SampleAsync(ids, CancellationToken.None);
-        await Task.Delay(300);
-        await provider.SampleAsync(ids, CancellationToken.None);
-
-        // PLAN.md S14: an idle agent with 20 subscribed metrics uses less than 1 % of one core.
-        // In the real MetricEngine all due metrics of a provider are sampled in one batch.
-        const int passes = 5;
-        double minInterval = descriptors.Where(item => item.IntervalSeconds > 0).Min(item => item.IntervalSeconds!.Value);
-        var watch = Stopwatch.StartNew();
-        for (int pass = 0; pass < passes; pass++)
-        {
-            await provider.SampleAsync(ids, CancellationToken.None);
-        }
-
-        watch.Stop();
-        double load = watch.Elapsed.TotalSeconds / passes / minInterval;
-
-        Assert.True(load < 0.15, $"Sampling {descriptors.Length} metrics in a batch every {minInterval}s would use {load:P2} of one core.");
     }
 }

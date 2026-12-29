@@ -37,6 +37,7 @@ from tests_integration.helpers import (
     entity_id_of,
     find_entity_id,
     state_of,
+    wait_subscription_complete,
 )
 
 # ``ts`` (unix milliseconds) of the snapshot that the fake agent sends after a
@@ -212,7 +213,7 @@ async def entry_fixture(
 ) -> MockConfigEntry:
     """Set up the entry and wait for the first values of the media player."""
     entry = await entry_factory()
-    await wait_for_subscription(agent)
+    await wait_subscription_complete(agent, entry)
     entity_id = media_player(hass, agent)
     await agent.wait_for(lambda: state_of(hass, entity_id) == "playing")
     return entry

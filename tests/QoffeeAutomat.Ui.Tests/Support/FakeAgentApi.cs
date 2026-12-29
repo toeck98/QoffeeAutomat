@@ -317,8 +317,9 @@ internal sealed class FakeAgentApi : IAgentApi
     /// <summary>A client pairs with the active code: the code is used up and the client is in the list.</summary>
     public void CompletePairing(string name = "Home Assistant (new)")
     {
-        Pairing = null;
+        // The panel polls on another thread: when it sees that the code is gone, the client must be in the list already.
         Clients = new LinkClientList([.. Clients.Clients, new LinkClientInfo("new-client", name, "homeassistant", DateTimeOffset.UtcNow, null, 0)]);
+        Pairing = null;
     }
 
     public DisplayTopologySnapshot CurrentDisplays { get; set; } = new(
@@ -1514,8 +1515,10 @@ internal sealed class FakeAgentApi : IAgentApi
             lock (_gate)
             {
                 _streams.Remove(channel);
-                StreamsActive--;
+
+                // Tests wait without the lock until no stream is active and then read the number of closed ones.
                 StreamsClosed++;
+                StreamsActive--;
             }
         }
     }

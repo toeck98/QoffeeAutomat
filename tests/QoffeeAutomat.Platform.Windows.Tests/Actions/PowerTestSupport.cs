@@ -213,9 +213,21 @@ internal sealed class FakeCountdownPresenter : ICountdownPresenter
 /// <summary>An <see cref="ICountdownDialog"/> for the SessionHost whose window the test controls; nothing is ever shown on a desktop.</summary>
 internal sealed class FakeCountdownDialog : ICountdownDialog
 {
-    private TaskCompletionSource<CountdownDialogOutcome>? _open;
+    private readonly object _gate = new();
+    private readonly List<CountdownDialogRequest> _requests = [];
+    private volatile TaskCompletionSource<CountdownDialogOutcome>? _open;
 
-    public List<CountdownDialogRequest> Requests { get; } = [];
+    /// <summary>The dialogs that were shown. A request is listed once its dialog is open, so a test on another thread may press cancel as soon as it sees one.</summary>
+    public IReadOnlyList<CountdownDialogRequest> Requests
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _requests];
+            }
+        }
+    }
 
     /// <summary>True when the agent closed the window through the cancellation token.</summary>
     public bool ClosedByAgent { get; private set; }
@@ -225,7 +237,6 @@ internal sealed class FakeCountdownDialog : ICountdownDialog
 
     public async Task<CountdownDialogOutcome> ShowAsync(CountdownDialogRequest request, CancellationToken cancellationToken)
     {
-        Requests.Add(request);
         var open = new TaskCompletionSource<CountdownDialogOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         _open = open;
         using CancellationTokenRegistration registration = cancellationToken.Register(() =>
@@ -233,6 +244,11 @@ internal sealed class FakeCountdownDialog : ICountdownDialog
             ClosedByAgent = true;
             open.TrySetResult(CountdownDialogOutcome.Closed);
         });
+        lock (_gate)
+        {
+            _requests.Add(request);
+        }
+
         return await open.Task;
     }
 }

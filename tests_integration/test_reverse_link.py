@@ -449,12 +449,12 @@ async def test_a_token_copied_to_another_pc_is_closed_with_4401(
 
     ws = await dial(TOKEN)
 
+    # The link notes the failure only after the closing handshake, so wait for both.
     async with asyncio.timeout(5):
-        while not ws.closed:  # noqa: ASYNC110
+        while not (ws.closed and link.auth_failed):  # noqa: ASYNC110
             await asyncio.sleep(0.01)
     assert ws.close_code == 4401
     assert not link.connected
-    assert link.auth_failed
 
 
 async def test_a_stopped_entry_accepts_no_connection(

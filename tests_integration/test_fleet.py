@@ -193,6 +193,18 @@ async def eventually(
             await asyncio.sleep(0.02)
 
 
+def subscription_complete(hub: FakeHub, entry: MockConfigEntry, agent_id: str) -> bool:
+    """Return whether the last subscription of a PC names every metric it needs.
+
+    The platforms may register their metrics in more than one debounce window. Every
+    ``subscribe`` is answered with a snapshot, so a value that a test pushes before the
+    last one is overwritten.
+    """
+    sent = hub.subscribed(agent_id)
+    wanted = runtime_of(entry, agent_id).subscriptions.metric_ids
+    return bool(sent) and set(sent[-1]) == wanted
+
+
 async def press(hass: HomeAssistant, entity_id: str) -> None:
     """Press a button the way a user does."""
     await hass.services.async_call(
@@ -774,9 +786,10 @@ async def test_a_hub_with_two_agents_creates_two_devices_under_one_entry(
 async def test_values_reach_the_entities_of_their_own_agent(
     hass: HomeAssistant, fake_hub: FakeHub, hub_entry_factory: EntryFactory
 ) -> None:
-    await hub_entry_factory()
+    entry = await hub_entry_factory()
     gaming_cpu = entity_id_of(hass, "sensor", GAMING_ID, "cpu.usage")
     media_cpu = entity_id_of(hass, "sensor", MEDIA_ID, "cpu.usage")
+    await eventually(hass, lambda: subscription_complete(fake_hub, entry, MEDIA_ID))
     # The snapshot after the subscription of every agent.
     await eventually(
         hass,
@@ -795,20 +808,13 @@ async def test_every_agent_has_its_own_subscription(
     hass: HomeAssistant, fake_hub: FakeHub, hub_entry_factory: EntryFactory
 ) -> None:
     entry = await hub_entry_factory()
-    await fake_hub.wait_for(
-        lambda: all(
-            fake_hub.subscribed(agent_id)
-            and isinstance(fake_hub.subscribed(agent_id)[-1], list)
-            and "cpu.usage" in fake_hub.subscribed(agent_id)[-1]
-            for agent_id in (GAMING_ID, MEDIA_ID)
-        )
-    )
-
     for agent_id in (GAMING_ID, MEDIA_ID):
+        await fake_hub.wait_for(
+            lambda agent_id=agent_id: subscription_complete(fake_hub, entry, agent_id)
+        )
         metrics = fake_hub.subscribed(agent_id)[-1]
         assert isinstance(metrics, list)
         assert "cpu.usage" in metrics
-        assert set(metrics) == set(runtime_of(entry, agent_id).subscriptions.metric_ids)
 
 
 async def test_run_command_runs_through_the_hub(
@@ -903,7 +909,11 @@ async def test_an_agent_that_goes_away_and_comes_back(
     media_cpu = entity_id_of(hass, "sensor", MEDIA_ID, "cpu.usage")
     power = entity_id_of(hass, "sensor", GAMING_ID, "_power_state")
     connectivity = entity_id_of(hass, "binary_sensor", GAMING_ID, "_connectivity")
-    await eventually(hass, lambda: state_of(hass, cpu) == "12")
+    # Each PC has its own subscription, so the first values arrive one after the other.
+    await eventually(
+        hass,
+        lambda: state_of(hass, cpu) == "12" and state_of(hass, media_cpu) == "12",
+    )
     assert state_of(hass, power) == "running"
     assert state_of(hass, connectivity) == "on"
 
@@ -1327,6 +1337,8 @@ async def test_switching_the_route_both_ways_keeps_entity_ids_and_names(
         is None
     )
     # The entities work through the hub: values arrive and commands run.
+    await eventually(hass, lambda: subscription_complete(fake_hub, hub, GAMING_ID))
+    await eventually(hass, lambda: state_of(hass, cpu) == "12")
     await fake_hub.send_state(GAMING_ID, {"cpu.usage": 55})
     await eventually(hass, lambda: state_of(hass, cpu) == "55")
     state = hass.states.get(cpu)

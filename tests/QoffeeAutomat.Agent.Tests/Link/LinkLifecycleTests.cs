@@ -46,6 +46,9 @@ public sealed class LinkLifecycleTests
         await using var host = new LinkTestHost();
         await using LinkTestClient client = await host.ConnectAsync();
 
+        // The answer shows that the agent has handled client_hello; events from before that moment are not delivered.
+        await client.RequestAsync(MessageTypes.GetManifest);
+
         await Task.Run(() => host.Platform.Power.Simulate(PowerEventKind.Resume));
 
         JsonElement resumed = await client.WaitForAsync(

@@ -70,6 +70,27 @@ public sealed class AgentLinkProtocolTests
         socket.SendText(ScriptedAgent.Ok(ScriptedAgent.IdOf(request), ScriptedAgent.ManifestOf(AgentId, rev, metrics)));
     }
 
+    /// <summary>
+    /// Announces a revision until the hub asks for the manifest. The hub logs a failed fetch just before it is ready for the next one, and an announcement in between is
+    /// dropped, so one announcement right after the log entry is not enough.
+    /// </summary>
+    private static async Task<JsonElement> AnnounceUntilAskedAsync(ScriptedAgentSocket socket, string rev)
+    {
+        Task<JsonElement> asked = socket.NextFrameOfAsync(MessageTypes.GetManifest);
+        while (!asked.IsCompleted)
+        {
+            socket.SendText(LinkCodec.Serialize(new ManifestChangedMessage(rev)));
+            _ = await Task.WhenAny(asked, Task.Delay(250));
+        }
+
+        return await asked;
+    }
+
+    private static int ManifestFailures(GatewayRig rig)
+    {
+        return rig.Hub.Logs.Messages.Count(message => message.Contains("could not be fetched", StringComparison.Ordinal));
+    }
+
     private static async Task AssertClosedWithAsync(ScriptedAgentSocket socket, Task serving, int expected)
     {
         Assert.Equal(expected, await socket.Closed.WaitAsync(Limit));
@@ -433,20 +454,18 @@ public sealed class AgentLinkProtocolTests
         // The agent refuses to give its manifest.
         JsonElement first = await socket.NextFrameOfAsync(MessageTypes.GetManifest);
         socket.SendText(ScriptedAgent.Fail(ScriptedAgent.IdOf(first), ErrorCodes.Internal));
-        await TestWait.UntilAsync(() => rig.Hub.Logs.Messages.Any(message => message.Contains("could not be fetched", StringComparison.Ordinal)), "the failure to be logged");
+        await TestWait.UntilAsync(() => ManifestFailures(rig) == 1, "the failure to be logged");
         Assert.Null(rig.Gateway.GetManifest(AgentId));
 
         // It announces another revision and answers with something that is not a manifest.
-        socket.SendText(LinkCodec.Serialize(new ManifestChangedMessage(SecondRev)));
-        JsonElement second = await socket.NextFrameOfAsync(MessageTypes.GetManifest);
+        JsonElement second = await AnnounceUntilAskedAsync(socket, SecondRev);
         socket.SendText("{\"t\":\"result\",\"id\":" + ScriptedAgent.IdOf(second).ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\"ok\":true,\"data\":{\"nothing\":true}}");
-        await Task.Delay(300);
+        await TestWait.UntilAsync(() => ManifestFailures(rig) == 2, "the second failure to be logged");
         Assert.Null(rig.Gateway.GetManifest(AgentId));
         Assert.True(rig.Gateway.GetPresence(AgentId).Online);
 
         // A valid manifest at last.
-        socket.SendText(LinkCodec.Serialize(new ManifestChangedMessage(SecondRev)));
-        JsonElement third = await socket.NextFrameOfAsync(MessageTypes.GetManifest);
+        JsonElement third = await AnnounceUntilAskedAsync(socket, SecondRev);
         socket.SendText(ScriptedAgent.Ok(ScriptedAgent.IdOf(third), ScriptedAgent.ManifestOf(AgentId, SecondRev, "m.a")));
         await TestWait.UntilAsync(() => rig.Gateway.GetManifest(AgentId)?.Rev == SecondRev, "the manifest to be cached");
         Assert.Equal(SecondRev, rig.Gateway.GetPresence(AgentId).ManifestRev);
