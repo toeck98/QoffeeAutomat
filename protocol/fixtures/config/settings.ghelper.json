@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "revision": 4,
+  "updatedAt": "2026-12-29T09:00:00Z",
+  "origin": "local",
+  "name": "Zephyrus",
+  "uiPort": 8480,
+  "linkPort": 8481,
+  "remoteUi": false,
+  "ghelper": {
+    "exePath": "D:\\Tools\\GHelper\\GHelper.exe",
+    "configPath": "D:\\Tools\\GHelper\\settings.json"
+  }
+}

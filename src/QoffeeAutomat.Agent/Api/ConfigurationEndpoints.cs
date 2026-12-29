@@ -18,6 +18,7 @@ public static class ConfigurationEndpoints
         SensorEndpoints.Map(api);
         AppEndpoints.Map(api);
         DisplayEndpoints.Map(api);
+        GHelperEndpoints.Map(api);
         TemplateEndpoints.Map(api);
         SecretEndpoints.Map(api);
         MetricEndpoints.Map(api);

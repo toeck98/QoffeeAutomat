@@ -340,7 +340,23 @@ internal static class KindDescriptors
         },
         DocumentValidator.ValidateDisplayProfile);
 
-    private static readonly KindDescriptor[] All = [Command, Sensor, MetricOverrides, Settings, Mode, App, Display];
+    public static readonly KindDescriptor<GHelperProfileDocument> GHelper = new(
+        ConfigKind.GHelper,
+        "ghelper",
+        null,
+        DocumentSchema.CurrentVersion,
+        ConfigJsonContext.Default.GHelperProfileDocument,
+        document => document.Id,
+        (document, revision, at) => document with
+        {
+            SchemaVersion = DocumentSchema.CurrentVersion,
+            Revision = revision,
+            UpdatedAt = at,
+            Origin = DocumentOrigins.Local,
+        },
+        DocumentValidator.ValidateGHelperProfile);
+
+    private static readonly KindDescriptor[] All = [Command, Sensor, MetricOverrides, Settings, Mode, App, Display, GHelper];
 
     /// <summary>The many-document and singleton kinds that are stored as JSON documents.</summary>
     public static IReadOnlyList<KindDescriptor> Documents => All;

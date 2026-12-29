@@ -81,6 +81,25 @@ public sealed class SettingsPageTests : BunitContext, IAsyncLifetime
     }
 
     [Fact]
+    public void The_paths_of_G_Helper_are_saved_and_removed_again_when_they_are_empty()
+    {
+        IRenderedComponent<SettingsPage> cut = RenderPage();
+
+        cut.Find("[data-testid=setting-ghelper-exe] input").Change(@" D:\Tools\GHelper.exe ");
+        cut.Find("[data-testid=settings-save]").Click();
+
+        cut.WaitForAssertion(() => Assert.Single(_api.SettingsPuts), Patience);
+        Assert.Equal(new GHelperPathSettings(@"D:\Tools\GHelper.exe"), _api.SettingsPuts[0].GHelper);
+        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("[data-testid=notice]")), Patience);
+
+        cut.Find("[data-testid=setting-ghelper-exe] input").Change(string.Empty);
+        cut.Find("[data-testid=settings-save]").Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(2, _api.SettingsPuts.Count), Patience);
+        Assert.Null(_api.SettingsPuts[1].GHelper);
+    }
+
+    [Fact]
     public void Changing_a_port_shows_that_a_restart_is_required_and_offers_to_restart_the_agent()
     {
         IRenderedComponent<SettingsPage> cut = RenderPage();

@@ -42,6 +42,8 @@ public partial class SettingsPage
     private bool _updateCheck = true;
     private bool _updateCheckOnStart = true;
     private bool _updateAutoInstall;
+    private string? _ghelperExe;
+    private string? _ghelperConfig;
     private UpdateStatusResponse? _updateStatus;
     private bool _checkingUpdates;
     private bool _installingUpdate;
@@ -390,6 +392,8 @@ public partial class SettingsPage
         _updateCheck = settings.EffectiveUpdateCheck;
         _updateCheckOnStart = settings.EffectiveUpdateCheckOnStart;
         _updateAutoInstall = settings.EffectiveAutoInstallUpdates;
+        _ghelperExe = settings.GHelper?.ExePath;
+        _ghelperConfig = settings.GHelper?.ConfigPath;
         _hotkeys = [.. (settings.Hotkeys ?? []).Select(hotkey => new HotkeyRow { Name = hotkey.Name, Keys = hotkey.Keys, Enabled = hotkey.EffectiveEnabled })];
     }
 
@@ -425,6 +429,7 @@ public partial class SettingsPage
             Retention = new RetentionSettings(_runHistoryDays, _auditLogDays),
             Hotkeys = hotkeys,
             HardwareSensors = _hardwareSensors ? new HardwareSensorSettings(true) : null,
+            GHelper = GHelperPaths(),
             Updates = updates.Check is null && updates.IntervalHours is null && updates.CheckOnStart is null && updates.AutoInstall is null ? null : updates,
         };
 
@@ -471,6 +476,13 @@ public partial class SettingsPage
         {
             _saving = false;
         }
+    }
+
+    private GHelperPathSettings? GHelperPaths()
+    {
+        string? exe = string.IsNullOrWhiteSpace(_ghelperExe) ? null : _ghelperExe.Trim();
+        string? config = string.IsNullOrWhiteSpace(_ghelperConfig) ? null : _ghelperConfig.Trim();
+        return exe is null && config is null ? null : new GHelperPathSettings(exe, config);
     }
 
     private async Task ReloadRevisionAsync(AgentSettingsDocument draft)

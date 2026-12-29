@@ -22,6 +22,9 @@ public enum LocalConfigArea
     /// <summary>A display profile; the route value <c>id</c> is the profile id.</summary>
     Display,
 
+    /// <summary>A G-Helper profile; the route value <c>id</c> is the profile id.</summary>
+    GHelper,
+
     /// <summary>A script file; the route value <c>name</c> is the file name.</summary>
     Script,
 
@@ -103,6 +106,8 @@ public static class LocalConfigGuard
                 return RouteTarget(context, ConfigKind.App, "id");
             case LocalConfigArea.Display:
                 return RouteTarget(context, ConfigKind.Display, "id");
+            case LocalConfigArea.GHelper:
+                return RouteTarget(context, ConfigKind.GHelper, "id");
             case LocalConfigArea.Script:
                 return RouteTarget(context, ConfigKind.Script, "name");
             case LocalConfigArea.Revision:

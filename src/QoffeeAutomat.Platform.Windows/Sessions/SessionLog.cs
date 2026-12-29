@@ -88,4 +88,16 @@ internal static partial class SessionLog
 
     [LoggerMessage(EventId = 337, Level = LogLevel.Warning, Message = "Display configuration: the request to {Action} failed: {Reason}")]
     public static partial void DisplayRequestFailed(ILogger logger, string action, string reason);
+
+    [LoggerMessage(EventId = 338, Level = LogLevel.Information, Message = "G-Helper: asking the session helper of session {SessionId} to change {Count} setting(s) and to restart it.")]
+    public static partial void GHelperRequested(ILogger logger, int sessionId, int count);
+
+    [LoggerMessage(EventId = 339, Level = LogLevel.Information, Message = "G-Helper: {Message}")]
+    public static partial void GHelperApplied(ILogger logger, string message);
+
+    [LoggerMessage(EventId = 340, Level = LogLevel.Warning, Message = "G-Helper: the request to {Action} failed ({ErrorCode}): {Reason}")]
+    public static partial void GHelperFailed(ILogger logger, string action, string errorCode, string reason);
+
+    [LoggerMessage(EventId = 341, Level = LogLevel.Information, Message = "G-Helper: ended the elevated process {ProcessId} of session {SessionId} ({ExePath}), because the user may not end it.")]
+    public static partial void GHelperEnded(ILogger logger, int processId, int sessionId, string exePath);
 }

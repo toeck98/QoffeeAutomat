@@ -432,6 +432,17 @@ internal sealed class FileConfigLayer : ILocalConfigLayer, IDisposable
                 [new ValidationError("/id", ValidationCodes.Conflict, "This id is used by the command that the display profiles provide.")]);
         }
 
+        // The same for the generated select command of the G-Helper profiles (T728).
+        if (descriptor.Kind == ConfigKind.Command
+            && string.Equals(id, GHelperNames.CommandId, StringComparison.Ordinal)
+            && _entries.Keys.Any(entryKey => entryKey.Kind == ConfigKind.GHelper))
+        {
+            return Rejected<T>(
+                ChangeStatus.Invalid,
+                null,
+                [new ValidationError("/id", ValidationCodes.Conflict, "This id is used by the command that the G-Helper profiles provide.")]);
+        }
+
         var key = new EntryKey(descriptor.Kind, id);
         T? existing = _entries.TryGetValue(key, out Entry? entry) ? entry.Document as T : null;
         int storedRevision = existing?.Revision ?? 0;

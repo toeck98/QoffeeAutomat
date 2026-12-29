@@ -339,6 +339,39 @@ public interface IAgentApi
     /// <returns>The revert outcome.</returns>
     Task<DisplayApplyResult> RevertDisplayChangeAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Tells whether G-Helper was found on the PC and which profile is active (<c>GET /ghelper/status</c>, D-058, T728).</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The status.</returns>
+    Task<GHelperStatus> GetGHelperStatusAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Reads the live settings of G-Helper (<c>GET /ghelper/config</c>); answers 409 when they cannot be read.</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The settings, ready to be taken over into a profile.</returns>
+    Task<GHelperConfigSnapshot> GetGHelperConfigAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Lists all saved G-Helper profiles (<c>GET /ghelper/profiles</c>).</summary>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The profiles and the active profile id.</returns>
+    Task<GHelperProfileList> GetGHelperProfilesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Creates or replaces a G-Helper profile (<c>PUT /ghelper/profiles/{id}</c>).</summary>
+    /// <param name="profile">The profile document.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The saved document.</returns>
+    Task<GHelperProfileDocument> PutGHelperProfileAsync(GHelperProfileDocument profile, CancellationToken cancellationToken = default);
+
+    /// <summary>Deletes a G-Helper profile (<c>DELETE /ghelper/profiles/{id}</c>).</summary>
+    /// <param name="id">The profile id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>A task that completes when the profile is deleted.</returns>
+    Task DeleteGHelperProfileAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>Applies a saved G-Helper profile (<c>POST /ghelper/profiles/{id}/apply</c>); answers 409 with the reason when it fails.</summary>
+    /// <param name="id">The profile id.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The outcome.</returns>
+    Task<GHelperApplyResult> ApplyGHelperProfileAsync(string id, CancellationToken cancellationToken = default);
+
     /// <summary>Creates a mode group (<c>POST /modes</c>); answers 409 when the id exists and 422 for an invalid group.</summary>
     /// <param name="group">The new group.</param>
     /// <param name="cancellationToken">Cancels the call.</param>

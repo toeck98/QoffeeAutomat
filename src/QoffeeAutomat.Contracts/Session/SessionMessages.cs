@@ -12,9 +12,10 @@ namespace QoffeeAutomat.Contracts.Session;
 /// <c>hello</c>, <c>run</c>, <c>run_output</c>, <c>run_result</c>, <c>cancel</c>, <c>metrics_subscribe</c>,
 /// <c>metrics_state</c>, <c>metric_options</c> (T713), <c>notify</c>, <c>event</c>, <c>shutdown</c>, <c>tray_state</c>, <c>set_pause</c>,
 /// <c>tray_update_action</c> (T726),
-/// <c>login_token_request</c>, <c>login_token</c> (T711), <c>hotkeys</c> and <c>hotkey_state</c> (T708), and
+/// <c>login_token_request</c>, <c>login_token</c> (T711), <c>hotkeys</c> and <c>hotkey_state</c> (T708),
 /// <c>query_displays_request</c>, <c>query_displays_response</c>, <c>apply_display_config_request</c> and
-/// <c>apply_display_config_response</c> (T727, D-054). A notification from
+/// <c>apply_display_config_response</c> (T727, D-054), and <c>query_ghelper_request</c>, <c>query_ghelper_response</c>,
+/// <c>apply_ghelper_request</c> and <c>apply_ghelper_response</c> (T728, D-058). A notification from
 /// Home Assistant is a <c>run</c> of the built-in action <c>notify.toast</c>; the press of one of its buttons comes back as the
 /// <c>event</c> <c>notification_action</c> (T702).
 /// </summary>
@@ -41,6 +42,10 @@ namespace QoffeeAutomat.Contracts.Session;
 [JsonDerivedType(typeof(SessionQueryDisplaysResponseMessage), "query_displays_response")]
 [JsonDerivedType(typeof(SessionApplyDisplayConfigRequestMessage), "apply_display_config_request")]
 [JsonDerivedType(typeof(SessionApplyDisplayConfigResponseMessage), "apply_display_config_response")]
+[JsonDerivedType(typeof(SessionQueryGHelperRequestMessage), "query_ghelper_request")]
+[JsonDerivedType(typeof(SessionQueryGHelperResponseMessage), "query_ghelper_response")]
+[JsonDerivedType(typeof(SessionApplyGHelperRequestMessage), "apply_ghelper_request")]
+[JsonDerivedType(typeof(SessionApplyGHelperResponseMessage), "apply_ghelper_response")]
 public abstract record SessionMessage;
 
 /// <summary>

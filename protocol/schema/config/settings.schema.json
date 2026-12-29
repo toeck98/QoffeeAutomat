@@ -49,6 +49,14 @@
         "enabled": { "type": "boolean" }
       }
     },
+    "ghelper": {
+      "description": "Where the tool G-Helper for ASUS laptops is (T728, D-058), for a copy that the agent does not find through its process or startup task. Absolute paths on a local drive; exePath must name GHelper.exe and configPath a .json file.",
+      "type": "object",
+      "properties": {
+        "exePath": { "type": "string", "maxLength": 260, "pattern": "^[A-Za-z]:\\\\(.*\\\\)?[Gg][Hh][Ee][Ll][Pp][Ee][Rr]\\.[Ee][Xx][Ee]$" },
+        "configPath": { "type": "string", "maxLength": 260, "pattern": "^[A-Za-z]:\\\\.+\\.[Jj][Ss][Oo][Nn]$" }
+      }
+    },
     "updates": {
       "description": "The check for a newer release (T704, D-046): once per interval the agent asks the GitHub releases API of the project for the newest release and reports it as the metrics agent.latest_version, agent.release_url and agent.release_notes. It is the only request the agent makes to the internet on its own. On by default; with check false the agent makes no such request. intervalHours defaults to 24.",
       "type": "object",

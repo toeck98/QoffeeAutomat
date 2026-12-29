@@ -218,6 +218,19 @@ async def wait_subscribed(fake_agent: FakeAgent, app: AppSpec) -> None:
     )
 
 
+async def wait_subscription_complete(
+    fake_agent: FakeAgent, entry: MockConfigEntry
+) -> None:
+    """Wait until the last subscription names every metric the entities follow."""
+
+    def complete() -> bool:
+        sent = fake_agent.subscribed_metrics()
+        wanted = entry.runtime_data.subscriptions.metric_ids
+        return bool(sent) and set(sent[-1]) == wanted
+
+    await fake_agent.wait_for(complete)
+
+
 async def select_option(hass: HomeAssistant, entity_id: str, option: str) -> None:
     """Call ``select.select_option`` and wait for completion."""
     await hass.services.async_call(
@@ -646,10 +659,13 @@ async def test_a_switch_exposed_later_starts_with_the_known_running_state(
     snapshot; the switch starts from the value that arrived before instead of
     ``unknown``.
     """
-    await start_with_apps(
+    entry = await start_with_apps(
         fake_agent, entry_factory, [SPOTIFY], running={"spotify": True}
     )
     await fake_agent.wait_for(lambda: sensor_count(hass, fake_agent) == "1")
+    # The platforms may register their metrics in more than one debounce window, so
+    # count only after the agent got the subscription of all of them.
+    await wait_subscription_complete(fake_agent, entry)
     if running is not True:
         await fake_agent.send_state({"app.spotify.running": running})
         await fake_agent.wait_for(lambda: sensor_count(hass, fake_agent) == "0")

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using QoffeeAutomat.Contracts.Session;
 using QoffeeAutomat.Core.Execution;
+using QoffeeAutomat.Core.GHelper;
 using QoffeeAutomat.SessionHost.Actions;
 using QoffeeAutomat.SessionHost.Audio;
 using QoffeeAutomat.SessionHost.Dialogs;
@@ -82,7 +83,9 @@ public static class Program
             new AudioDeviceMetricProbe(new MediaMetricProbe(new WindowsUserMetricProbe(masterVolume.Read), mediaSession), audioDevices),
             changes: audioDevices,
             // The monitor topology for the display profiles (T727): the CCD API is called only when the agent asks.
-            displays: new WindowsDisplayConfig(log));
+            displays: new WindowsDisplayConfig(log),
+            // G-Helper (T728): found and restarted with the rights of the user, only when the agent asks.
+            ghelper: new GHelperController(new WindowsGHelperNative(log)));
         using var notifications = new NotificationCoordinator(client, toasts, log);
 
         log.Info($"Started in session {options.SessionId}.");

@@ -32,6 +32,7 @@ public sealed class SimulatedPlatform : IDisposable
         Metrics = new SimulatedMetricProvider(time);
         Actions = new SimulatedBuiltinActions(Processes);
         Displays = new SimulatedDisplayConfigProvider();
+        GHelper = new SimulatedGHelperProvider();
         Session = new SimulatedSessionBridge(time, processes: Processes);
         Power = new SimulatedPowerEvents();
         Advertiser = new SimulatedServiceAdvertiser();
@@ -53,6 +54,9 @@ public sealed class SimulatedPlatform : IDisposable
 
     /// <summary>The in-memory display configuration (T727).</summary>
     public SimulatedDisplayConfigProvider Displays { get; }
+
+    /// <summary>The in-memory G-Helper (T728).</summary>
+    public SimulatedGHelperProvider GHelper { get; }
 
     /// <summary>The session bridge.</summary>
     public SimulatedSessionBridge Session { get; }

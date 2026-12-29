@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "name": "Zephyrus",
+  "ghelper": {
+    "exePath": "C:\\Windows\\System32\\cmd.exe"
+  }
+}

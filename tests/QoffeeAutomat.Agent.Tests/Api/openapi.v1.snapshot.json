@@ -2186,6 +2186,364 @@
         ]
       }
     },
+    "/api/v1/ghelper/config": {
+      "get": {
+        "tags": [
+          "G-Helper"
+        ],
+        "summary": "Reads the live settings of G-Helper so that a profile can take them over.",
+        "operationId": "getGHelperConfig",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GHelperConfigSnapshot"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ghelper/profiles": {
+      "get": {
+        "tags": [
+          "G-Helper"
+        ],
+        "summary": "Lists all G-Helper profiles with the active one.",
+        "operationId": "listGHelperProfiles",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GHelperProfileList"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ghelper/profiles/{id}": {
+      "get": {
+        "tags": [
+          "G-Helper"
+        ],
+        "summary": "Reads a G-Helper profile; the ETag is its revision.",
+        "operationId": "getGHelperProfile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GHelperProfileDocument"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "G-Helper"
+        ],
+        "summary": "Creates or replaces a G-Helper profile.",
+        "operationId": "saveGHelperProfile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The ETag of the document as read; a stale value is refused with 412.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrfHeader"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GHelperProfileDocument"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GHelperProfileDocument"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "G-Helper"
+        ],
+        "summary": "Deletes a G-Helper profile; its earlier revisions are kept.",
+        "operationId": "deleteGHelperProfile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "description": "The ETag of the document as read; a stale value is refused with 412.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrfHeader"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ghelper/profiles/{id}/apply": {
+      "post": {
+        "tags": [
+          "G-Helper"
+        ],
+        "summary": "Applies a G-Helper profile, by restarting G-Helper or live, as the profile asks for.",
+        "operationId": "applyGHelperProfile",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/csrfHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GHelperApplyResult"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem\u002Bjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ghelper/status": {
+      "get": {
+        "tags": [
+          "G-Helper"
+        ],
+        "summary": "Tells whether G-Helper was found on this PC, whether it runs and which profile is active.",
+        "operationId": "getGHelperStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GHelperStatus"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ]
+      }
+    },
     "/api/v1/hardware-sensors": {
       "get": {
         "tags": [
@@ -4961,6 +5319,29 @@
               }
             },
             "default": null
+          },
+          "ghelper": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "exePath": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "configPath": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "default": null
           }
         },
         "required": [
@@ -7078,6 +7459,607 @@
         },
         "required": [
           "events"
+        ]
+      },
+      "GHelperApplyResult": {
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "mode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "fellBack": {
+            "type": "boolean",
+            "default": false
+          },
+          "errorCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "applied",
+          "message"
+        ]
+      },
+      "GHelperConfigSnapshot": {
+        "type": "object",
+        "properties": {
+          "settings": {
+            "type": "object",
+            "properties": {
+              "performanceMode": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "gpuMode": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "chargeLimitPercent": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "refreshRateHz": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "powerLimits": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "sustainedWatts": {
+                    "type": "integer"
+                  },
+                  "slowWatts": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "fastWatts": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "cpuWatts": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "sustainedWatts"
+                ],
+                "default": null
+              },
+              "keyboardBrightness": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "keyboardMode": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "keyboardColor": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "keyboardSpeed": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              }
+            }
+          },
+          "extraConfig": {
+            "type": "object"
+          },
+          "config": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "settings",
+          "extraConfig",
+          "config"
+        ]
+      },
+      "GHelperProfileDocument": {
+        "type": "object",
+        "properties": {
+          "schemaVersion": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "settings": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "performanceMode": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "gpuMode": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "chargeLimitPercent": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "refreshRateHz": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "powerLimits": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "sustainedWatts": {
+                    "type": "integer"
+                  },
+                  "slowWatts": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "fastWatts": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "cpuWatts": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "sustainedWatts"
+                ],
+                "default": null
+              },
+              "keyboardBrightness": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "keyboardMode": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "keyboardColor": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "keyboardSpeed": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "default": null
+          },
+          "extraConfig": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "default": null
+          },
+          "applyMode": {
+            "type": "string",
+            "default": "restart"
+          },
+          "fallbackToRestart": {
+            "type": "boolean",
+            "default": true
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "exposeToHa": {
+            "type": "boolean",
+            "default": true
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "icon": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "revision": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "default": null
+          },
+          "updatedAt": {
+            "default": null
+          },
+          "origin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "schemaVersion",
+          "id",
+          "name"
+        ]
+      },
+      "GHelperProfileList": {
+        "type": "object",
+        "properties": {
+          "profiles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "schemaVersion": {
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "settings": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "performanceMode": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "gpuMode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "chargeLimitPercent": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "refreshRateHz": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "powerLimits": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "sustainedWatts": {
+                          "type": "integer"
+                        },
+                        "slowWatts": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "fastWatts": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        },
+                        "cpuWatts": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "default": null
+                        }
+                      },
+                      "required": [
+                        "sustainedWatts"
+                      ],
+                      "default": null
+                    },
+                    "keyboardBrightness": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "keyboardMode": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "keyboardColor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "keyboardSpeed": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "default": null
+                    }
+                  },
+                  "default": null
+                },
+                "extraConfig": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "applyMode": {
+                  "type": "string",
+                  "default": "restart"
+                },
+                "fallbackToRestart": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "exposeToHa": {
+                  "type": "boolean",
+                  "default": true
+                },
+                "description": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "revision": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "updatedAt": {
+                  "default": null
+                },
+                "origin": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "schemaVersion",
+                "id",
+                "name"
+              ]
+            }
+          },
+          "activeProfileId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "profiles",
+          "activeProfileId"
+        ]
+      },
+      "GHelperStatus": {
+        "type": "object",
+        "properties": {
+          "supported": {
+            "type": "boolean"
+          },
+          "available": {
+            "type": "boolean"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "manualPath": {
+            "type": "boolean"
+          },
+          "running": {
+            "type": "boolean"
+          },
+          "configReadable": {
+            "type": "boolean"
+          },
+          "live": {
+            "type": "object",
+            "properties": {
+              "performanceMode": {
+                "type": "boolean"
+              },
+              "chargeLimit": {
+                "type": "boolean"
+              },
+              "message": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "performanceMode",
+              "chargeLimit"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "exePath": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "configPath": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "activeProfileId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          }
+        },
+        "required": [
+          "supported",
+          "available",
+          "installed",
+          "manualPath",
+          "running",
+          "configReadable",
+          "live"
         ]
       },
       "HardwareSensorStatus": {

@@ -217,6 +217,14 @@ disabled in Windows are not active and cannot be selected.
     line. `process.kill` refuses names that contain a path separator, a wildcard or a quote. Still, think about who can
     trigger a command that starts programs: see [Security](../security.md).
 
+## G-Helper
+
+| Action | Run as | Parameters | What it does |
+|--------|--------|------------|--------------|
+| `ghelper.apply_profile` | `system` | `Profile` (string, required, the id of a saved profile) | Applies a [G-Helper profile](../ghelper.md) on an ASUS laptop with Windows. Unless the profile is live, G-Helper restarts, which needs a logged-in user and can take up to a minute. |
+
+The system command `agent_ghelper_profile` offers the same as a select in Home Assistant as soon as there is an enabled and exposed profile.
+
 ## Errors
 
 | Error code | When |

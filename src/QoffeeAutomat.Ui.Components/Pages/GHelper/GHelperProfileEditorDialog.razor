@@ -1,0 +1,162 @@
+@using QoffeeAutomat.Contracts.Config
+@inherits LocalizedComponentBase
+
+@* Create / edit dialog for a G-Helper profile (PLAN.md S11, D-058, T728). *@
+<MudDialog>
+  <DialogContent>
+    @if (_validationMessage is not null)
+    {
+      <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="mb-3" data-testid="ghelper-dialog-error">@_validationMessage</MudAlert>
+    }
+    <ErrorDisplay Error="_saveError" Class="mb-3" />
+
+    <div class="mb-3">
+      <MudButton Variant="Variant.Outlined"
+                 Color="Color.Primary"
+                 StartIcon="@Icons.Material.Filled.Download"
+                 Disabled="@(_saving || _capturing || !CanCapture)"
+                 OnClick="CaptureAsync"
+                 data-testid="ghelper-capture">@L["GHelper.Capture"]</MudButton>
+      <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block">@L["GHelper.Capture.Help"]</MudText>
+      @if (_captured)
+      {
+        <MudAlert Severity="Severity.Success" Variant="Variant.Outlined" Dense="true" Class="mt-2" data-testid="ghelper-captured">@L["GHelper.Captured"]</MudAlert>
+      }
+    </div>
+
+    <MudGrid Spacing="2">
+      <MudItem xs="12" sm="6">
+        <MudTextField T="string" @bind-Value="_id" Label="@L["GHelper.Field.Id"]" HelperText="@L["GHelper.Field.Id.Help"]" Disabled="@(_isEdit || _saving)" Required="true" data-testid="ghelper-field-id" />
+      </MudItem>
+      <MudItem xs="12" sm="6">
+        <MudTextField T="string" @bind-Value="_name" Label="@L["GHelper.Field.Name"]" Disabled="@_saving" Required="true" data-testid="ghelper-field-name" />
+      </MudItem>
+      <MudItem xs="12" sm="6">
+        <MudTextField T="string" @bind-Value="_icon" Label="@L["GHelper.Field.Icon"]" HelperText="@L["GHelper.Field.Icon.Help"]" Disabled="@_saving" data-testid="ghelper-field-icon" />
+      </MudItem>
+      <MudItem xs="12" sm="6">
+        <MudTextField T="string" @bind-Value="_description" Label="@L["GHelper.Field.Description"]" Disabled="@_saving" data-testid="ghelper-field-description" />
+      </MudItem>
+    </MudGrid>
+
+    <div class="d-flex flex-wrap gap-6 my-3">
+      <MudSwitch T="bool" @bind-Value="_enabled" Color="Color.Primary" Disabled="@_saving" Label="@L["GHelper.Enabled"]" data-testid="ghelper-field-enabled" />
+      <MudSwitch T="bool" @bind-Value="_exposeToHa" Color="Color.Info" Disabled="@_saving" Label="@L["GHelper.ExposeToHa"]" data-testid="ghelper-field-expose" />
+    </div>
+
+    <SelectBox Label="@L["GHelper.ApplyMode"]" Value="@_applyMode" ValueChanged="@(value => _applyMode = value)" Disabled="@_saving" TestId="ghelper-field-applymode">
+      @foreach (string mode in GHelperApplyModes.All)
+      {
+        <option value="@mode" selected="@(mode == _applyMode)">@L["GHelper.ApplyMode." + mode]</option>
+      }
+    </SelectBox>
+    @if (IsLive)
+    {
+      <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mt-2" data-testid="ghelper-live-help">@L["GHelper.ApplyMode.live.Help"]</MudAlert>
+      <MudSwitch T="bool" @bind-Value="_fallback" Color="Color.Primary" Disabled="@_saving" Label="@L["GHelper.Fallback"]" data-testid="ghelper-field-fallback" />
+    }
+
+    <MudText Typo="Typo.subtitle1" Class="mt-4">@L["GHelper.Settings.Title"]</MudText>
+    <MudText Typo="Typo.caption" Color="Color.Secondary" Class="d-block mb-2">@L["GHelper.Settings.Help"]</MudText>
+    <MudGrid Spacing="2">
+      <MudItem xs="12" sm="6">
+        <SelectBox Label="@L["GHelper.PerformanceMode"]" Value="@_performanceMode" ValueChanged="@(value => _performanceMode = value)" Disabled="@_saving" TestId="ghelper-field-performance">
+          <option value="" selected="@(_performanceMode.Length == 0)">@L["GHelper.Unchanged"]</option>
+          @foreach (int mode in PerformanceModeOptions())
+          {
+            string value = GHelperText.Number(mode);
+            <option value="@value" selected="@(value == _performanceMode)">@GHelperText.PerformanceMode(L, mode)</option>
+          }
+        </SelectBox>
+        @if (!IsLive)
+        {
+          <MudText Typo="Typo.caption" Color="Color.Secondary">@L["GHelper.PerformanceMode.Help"]</MudText>
+        }
+      </MudItem>
+      <MudItem xs="12" sm="6">
+        <MudNumericField T="int?" @bind-Value="_chargeLimit" Label="@L["GHelper.ChargeLimit"]" HelperText="@L["GHelper.ChargeLimit.Help"]" Min="@((int?)GHelperNames.MinChargeLimitPercent)" Max="100" Clearable="true" Disabled="@_saving" data-testid="ghelper-field-charge" />
+      </MudItem>
+      @if (!IsLive)
+      {
+        <MudItem xs="12" sm="6">
+          <SelectBox Label="@L["GHelper.GpuMode"]" Value="@_gpuMode" ValueChanged="@(value => _gpuMode = value)" Disabled="@_saving" TestId="ghelper-field-gpu">
+            <option value="" selected="@(_gpuMode.Length == 0)">@L["GHelper.Unchanged"]</option>
+            @foreach (string mode in GHelperGpuModes.All)
+            {
+              <option value="@mode" selected="@(mode == _gpuMode)">@L["GHelper.GpuMode." + mode]</option>
+            }
+          </SelectBox>
+          <MudText Typo="Typo.caption" Color="Color.Secondary">@L["GHelper.GpuMode.Help"]</MudText>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+          <MudNumericField T="int?" @bind-Value="_refreshRate" Label="@L["GHelper.RefreshRate"]" HelperText="@L["GHelper.RefreshRate.Help"]" Min="0" Max="@((int?)GHelperNames.MaxRefreshRateHz)" Clearable="true" Disabled="@_saving" data-testid="ghelper-field-refreshrate" />
+        </MudItem>
+        <MudItem xs="12">
+          <MudText Typo="Typo.body2">@L["GHelper.PowerLimits"]</MudText>
+          <MudText Typo="Typo.caption" Color="Color.Secondary">@L["GHelper.PowerLimits.Help"]</MudText>
+        </MudItem>
+        <MudItem xs="6" sm="3">
+          <MudNumericField T="int?" @bind-Value="_sustained" Label="@L["GHelper.PowerLimits.Sustained"]" Min="@MinWatts" Max="@MaxWatts" Clearable="true" Disabled="@_saving" data-testid="ghelper-field-sustained" />
+        </MudItem>
+        <MudItem xs="6" sm="3">
+          <MudNumericField T="int?" @bind-Value="_slow" Label="@L["GHelper.PowerLimits.Slow"]" Min="@MinWatts" Max="@MaxWatts" Clearable="true" Disabled="@_saving" data-testid="ghelper-field-slow" />
+        </MudItem>
+        <MudItem xs="6" sm="3">
+          <MudNumericField T="int?" @bind-Value="_fast" Label="@L["GHelper.PowerLimits.Fast"]" Min="@MinWatts" Max="@MaxWatts" Clearable="true" Disabled="@_saving" data-testid="ghelper-field-fast" />
+        </MudItem>
+        <MudItem xs="6" sm="3">
+          <MudNumericField T="int?" @bind-Value="_cpu" Label="@L["GHelper.PowerLimits.Cpu"]" Min="@MinWatts" Max="@MaxWatts" Clearable="true" Disabled="@_saving" data-testid="ghelper-field-cpu" />
+        </MudItem>
+        <MudItem xs="12" sm="6">
+          <SelectBox Label="@L["GHelper.Keyboard.Brightness"]" Value="@_keyboardBrightness" ValueChanged="@(value => _keyboardBrightness = value)" Disabled="@_saving" TestId="ghelper-field-kb-brightness">
+            <option value="" selected="@(_keyboardBrightness.Length == 0)">@L["GHelper.Unchanged"]</option>
+            @for (int level = 0; level <= GHelperNames.MaxKeyboardBrightness; level++)
+            {
+              string value = GHelperText.Number(level);
+              <option value="@value" selected="@(value == _keyboardBrightness)">@L["GHelper.Keyboard.Brightness." + value]</option>
+            }
+          </SelectBox>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+          <SelectBox Label="@L["GHelper.Keyboard.Mode"]" Value="@_keyboardMode" ValueChanged="@(value => _keyboardMode = value)" Disabled="@_saving" TestId="ghelper-field-kb-mode">
+            <option value="" selected="@(_keyboardMode.Length == 0)">@L["GHelper.Unchanged"]</option>
+            @foreach (int mode in KeyboardModeOptions())
+            {
+              string value = GHelperText.Number(mode);
+              <option value="@value" selected="@(value == _keyboardMode)">@GHelperText.KeyboardMode(L, mode)</option>
+            }
+          </SelectBox>
+        </MudItem>
+        <MudItem xs="12" sm="6">
+          <MudTextField T="string" @bind-Value="_keyboardColor" Label="@L["GHelper.Keyboard.Color"]" Placeholder="#RRGGBB" Disabled="@_saving" data-testid="ghelper-field-kb-color" />
+        </MudItem>
+        <MudItem xs="12" sm="6">
+          <SelectBox Label="@L["GHelper.Keyboard.Speed"]" Value="@_keyboardSpeed" ValueChanged="@(value => _keyboardSpeed = value)" Disabled="@_saving" TestId="ghelper-field-kb-speed">
+            <option value="" selected="@(_keyboardSpeed.Length == 0)">@L["GHelper.Unchanged"]</option>
+            @for (int speed = 0; speed <= GHelperNames.MaxKeyboardSpeed; speed++)
+            {
+              string value = GHelperText.Number(speed);
+              <option value="@value" selected="@(value == _keyboardSpeed)">@L["GHelper.Keyboard.Speed." + value]</option>
+            }
+          </SelectBox>
+        </MudItem>
+        <MudItem xs="12">
+          <MudTextField T="string"
+                        @bind-Value="_extra"
+                        Label="@L["GHelper.Extra"]"
+                        HelperText="@L["GHelper.Extra.Help"]"
+                        Lines="8"
+                        Variant="Variant.Outlined"
+                        Disabled="@_saving"
+                        spellcheck="false"
+                        Style="font-family: monospace;"
+                        data-testid="ghelper-field-extra" />
+        </MudItem>
+      }
+    </MudGrid>
+  </DialogContent>
+  <DialogActions>
+    <MudButton OnClick="Cancel" Disabled="@_saving">@L["Common.Cancel"]</MudButton>
+    <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@_saving" OnClick="SaveAsync" data-testid="ghelper-dialog-save">@L["Common.Save"]</MudButton>
+  </DialogActions>
+</MudDialog>

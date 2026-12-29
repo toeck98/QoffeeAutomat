@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Core.Commands;
 using QoffeeAutomat.Core.Commands.Conditions;
+using QoffeeAutomat.Core.GHelper;
 using QoffeeAutomat.Core.Secrets.Named;
 
 namespace QoffeeAutomat.Core.Validation;
@@ -35,6 +36,7 @@ public static class DocumentValidator
     private static readonly Regex ScriptNamePattern = new(@"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}\z", RegexOptions.CultureInvariant, RegexTimeout);
     private static readonly Regex PlaceholderPattern = new(@"\{\{(?<name>[^{}]*)\}\}", RegexOptions.CultureInvariant, RegexTimeout);
     private static readonly Regex PlaceholderNamePattern = new(@"^[A-Za-z][A-Za-z0-9_]*\z", RegexOptions.CultureInvariant, RegexTimeout);
+    private static readonly Regex GHelperKeyPattern = new(@"^[A-Za-z0-9_.: -]{1,100}\z", RegexOptions.CultureInvariant, RegexTimeout);
 
     private static readonly HashSet<string> RunAsSet = new(StringComparer.Ordinal)
     {
@@ -304,6 +306,7 @@ public static class DocumentValidator
         CheckPrometheus(document.Prometheus, errors);
         CheckReverseLink(document.ReverseLink, errors);
         CheckHotkeys(document.Hotkeys, errors);
+        CheckGHelperPaths(document.GHelper, errors);
 
         if (document.Updates?.IntervalHours is { } hours
             && (hours < AgentSettingsDefaults.MinUpdateIntervalHours || hours > AgentSettingsDefaults.MaxUpdateIntervalHours))
@@ -601,6 +604,149 @@ public static class DocumentValidator
         if (monitor.CloneGroup is < 0)
         {
             Add(errors, path + "/cloneGroup", ValidationCodes.Range, "cloneGroup must not be negative.");
+        }
+    }
+
+    /// <summary>
+    /// Validates a G-Helper profile document (PLAN.md S06, D-058, T728): header, id and name, the ranges of the settings, the extra keys and
+    /// that the profile sets something. A profile that is applied live can only set what the firmware takes.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="lookup">Not used; the signature matches the other documents of the store.</param>
+    /// <returns>The errors; empty when the document is valid.</returns>
+    public static ValidationResult ValidateGHelperProfile(GHelperProfileDocument document, Func<string, CommandDocument?>? lookup = null)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        _ = lookup;
+        var errors = new List<ValidationError>();
+
+        CheckHeader(document, errors);
+        CheckId(document.Id, "/id", errors);
+        if (string.Equals(document.Id, GHelperNames.CustomProfileValue, StringComparison.Ordinal))
+        {
+            Add(errors, "/id", ValidationCodes.Conflict, "The id custom stands for settings that match no profile.");
+        }
+
+        CheckName(document.Name, "/name", errors);
+        CheckDescriptionAndIcon(document.Description, document.Icon, errors);
+
+        GHelperProfileSettings settings = document.Settings ?? new GHelperProfileSettings();
+        CheckGHelperSettings(settings, errors);
+        CheckGHelperExtras(settings, document.ExtraConfig, errors);
+
+        bool hasExtras = document.ExtraConfig is { Count: > 0 };
+        if (settings.IsEmpty && !hasExtras)
+        {
+            Add(errors, "/settings", ValidationCodes.Required, "A profile needs at least one setting.");
+        }
+
+        if (!GHelperApplyModes.All.Contains(document.ApplyMode, StringComparer.Ordinal))
+        {
+            Add(errors, "/applyMode", ValidationCodes.Invalid, "applyMode must be restart or live.");
+        }
+        else if (string.Equals(document.ApplyMode, GHelperApplyModes.Live, StringComparison.Ordinal))
+        {
+            bool onlyLiveSettings = (settings with { PerformanceMode = null, ChargeLimitPercent = null }).IsEmpty && !hasExtras;
+            if (!onlyLiveSettings || settings.PerformanceMode is > GHelperNames.MaxFirmwarePerformanceMode)
+            {
+                Add(errors, "/applyMode", ValidationCodes.Conflict, "Only the performance modes Balanced, Turbo and Silent and the charge limit can be applied live.");
+            }
+        }
+
+        return new ValidationResult(errors);
+    }
+
+    private static void CheckGHelperSettings(GHelperProfileSettings settings, List<ValidationError> errors)
+    {
+        CheckRange(settings.PerformanceMode, 0, GHelperNames.MaxPerformanceMode, "/settings/performanceMode", errors);
+        CheckRange(settings.ChargeLimitPercent, GHelperNames.MinChargeLimitPercent, 100, "/settings/chargeLimitPercent", errors);
+        CheckRange(settings.KeyboardBrightness, 0, GHelperNames.MaxKeyboardBrightness, "/settings/keyboardBrightness", errors);
+        CheckRange(settings.KeyboardMode, 0, GHelperNames.MaxKeyboardMode, "/settings/keyboardMode", errors);
+        CheckRange(settings.KeyboardSpeed, 0, GHelperNames.MaxKeyboardSpeed, "/settings/keyboardSpeed", errors);
+        if (settings.RefreshRateHz != GHelperNames.AutomaticRefreshRate)
+        {
+            CheckRange(settings.RefreshRateHz, GHelperNames.MinRefreshRateHz, GHelperNames.MaxRefreshRateHz, "/settings/refreshRateHz", errors);
+        }
+
+        if (settings.GpuMode is not null && !GHelperGpuModes.All.Contains(settings.GpuMode, StringComparer.Ordinal))
+        {
+            Add(errors, "/settings/gpuMode", ValidationCodes.Invalid, "gpuMode must be eco, standard or optimized.");
+        }
+
+        if (settings.KeyboardColor is not null && !GHelperConfigMapper.TryParseColor(settings.KeyboardColor, out _))
+        {
+            Add(errors, "/settings/keyboardColor", ValidationCodes.Invalid, "keyboardColor must look like #RRGGBB.");
+        }
+
+        if (settings.PowerLimits is { } limits)
+        {
+            if (settings.PerformanceMode is null)
+            {
+                Add(errors, "/settings/performanceMode", ValidationCodes.Required, "The power limits belong to a performance mode, so the profile must set one.");
+            }
+
+            CheckRange(limits.SustainedWatts, GHelperNames.MinWatts, GHelperNames.MaxWatts, "/settings/powerLimits/sustainedWatts", errors);
+            CheckRange(limits.SlowWatts, GHelperNames.MinWatts, GHelperNames.MaxWatts, "/settings/powerLimits/slowWatts", errors);
+            CheckRange(limits.FastWatts, GHelperNames.MinWatts, GHelperNames.MaxWatts, "/settings/powerLimits/fastWatts", errors);
+            CheckRange(limits.CpuWatts, GHelperNames.MinWatts, GHelperNames.MaxWatts, "/settings/powerLimits/cpuWatts", errors);
+        }
+    }
+
+    private static void CheckGHelperExtras(GHelperProfileSettings settings, IReadOnlyDictionary<string, JsonElement>? extras, List<ValidationError> errors)
+    {
+        if (extras is null)
+        {
+            return;
+        }
+
+        if (extras.Count > GHelperNames.MaxExtraKeys)
+        {
+            Add(errors, "/extraConfig", ValidationCodes.Invalid, $"A profile can have at most {GHelperNames.MaxExtraKeys} extra keys.");
+        }
+
+        IReadOnlyDictionary<string, JsonElement> fromSettings = GHelperConfigMapper.ToChanges(settings);
+        foreach ((string key, JsonElement value) in extras)
+        {
+            string path = JsonPointer.Member("/extraConfig", key);
+            if (!GHelperKeyPattern.IsMatch(key))
+            {
+                Add(errors, path, ValidationCodes.Invalid, "A key has 1 to 100 letters, digits, spaces or the characters _ . : -.");
+            }
+
+            if (fromSettings.ContainsKey(key))
+            {
+                Add(errors, path, ValidationCodes.Conflict, "A form field of the profile sets this key already.");
+            }
+
+            if (value.ValueKind != JsonValueKind.Null && !GHelperConfigMapper.IsScalar(value))
+            {
+                Add(errors, path, ValidationCodes.Invalid, "The value must be a text, a number, true, false or null.");
+            }
+            else if (value.ValueKind == JsonValueKind.String && value.GetString()!.Length > GHelperNames.MaxExtraTextLength)
+            {
+                Add(errors, path, ValidationCodes.Invalid, $"A text can have at most {GHelperNames.MaxExtraTextLength} characters.");
+            }
+        }
+    }
+
+    private static void CheckGHelperPaths(GHelperPathSettings? paths, List<ValidationError> errors)
+    {
+        if (paths?.ExePath is not null && !GHelperPaths.IsValidExePath(paths.ExePath))
+        {
+            Add(errors, "/ghelper/exePath", ValidationCodes.Invalid, @"exePath must be the full path of GHelper.exe on a local drive, for example C:\Tools\GHelper\GHelper.exe.");
+        }
+
+        if (paths?.ConfigPath is not null && !GHelperPaths.IsValidConfigPath(paths.ConfigPath))
+        {
+            Add(errors, "/ghelper/configPath", ValidationCodes.Invalid, "configPath must be the full path of a .json file on a local drive.");
+        }
+    }
+
+    private static void CheckRange(int? value, int min, int max, string path, List<ValidationError> errors)
+    {
+        if (value is { } number && (number < min || number > max))
+        {
+            Add(errors, path, ValidationCodes.Range, $"The value must be between {min} and {max}.");
         }
     }
 

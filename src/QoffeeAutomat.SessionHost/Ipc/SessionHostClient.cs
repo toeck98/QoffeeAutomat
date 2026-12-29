@@ -5,6 +5,7 @@ using System.Text.Json;
 using QoffeeAutomat.Contracts.Session;
 using QoffeeAutomat.Core.Execution;
 using QoffeeAutomat.Core.Execution.PowerShell;
+using QoffeeAutomat.Core.GHelper;
 using QoffeeAutomat.Core.Platform;
 using QoffeeAutomat.SessionHost.Actions;
 using QoffeeAutomat.SessionHost.Execution;
@@ -94,6 +95,7 @@ public sealed class SessionHostClient
     private readonly IUserMetricProbe _metrics;
     private readonly IMetricChangeSource? _changes;
     private readonly IDisplayConfigService? _displays;
+    private readonly IGHelperService? _ghelper;
     private readonly ConcurrentDictionary<string, TaskCompletionSource<SessionLoginTokenMessage>> _tokenRequests = new(StringComparer.Ordinal);
     private volatile Func<SessionMessage, Task>? _send;
     private volatile int _subscribedMetricCount;
@@ -109,6 +111,7 @@ public sealed class SessionHostClient
     /// <param name="metrics">Reads the user metrics that the agent subscribes to; null makes every user metric unavailable.</param>
     /// <param name="changes">The source of the metrics with dynamic options (the audio devices, T713): its options are sent to the agent after the handshake and whenever they change, and the changed metrics are sampled at once; null sends no options.</param>
     /// <param name="displays">Reads and changes the monitor topology for the display profiles (T727); null answers every display request with an error.</param>
+    /// <param name="ghelper">Finds and changes G-Helper for its profiles (T728); null answers every G-Helper request with an error.</param>
     public SessionHostClient(
         SessionHostClientOptions options,
         IPipeServerVerifier verifier,
@@ -119,7 +122,8 @@ public sealed class SessionHostClient
         ISessionHostLog? log = null,
         IUserMetricProbe? metrics = null,
         IMetricChangeSource? changes = null,
-        IDisplayConfigService? displays = null)
+        IDisplayConfigService? displays = null,
+        IGHelperService? ghelper = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(verifier);
@@ -136,6 +140,7 @@ public sealed class SessionHostClient
         _metrics = metrics ?? NoUserMetricProbe.Instance;
         _changes = changes;
         _displays = displays;
+        _ghelper = ghelper;
     }
 
     private enum Outcome
@@ -549,6 +554,12 @@ public sealed class SessionHostClient
             }
         }
 
+        // G-Helper (T728, D-058): like the display requests, one answer per request whatever happens.
+        Task AnswerGHelperRequestAsync(SessionMessage request)
+        {
+            return AnswerGHelperRequest(request) is { } answer ? TrySendAsync(answer) : Task.CompletedTask;
+        }
+
         async Task PublishMetricsAsync()
         {
             try
@@ -662,6 +673,12 @@ public sealed class SessionHostClient
                         runs.RemoveAll(task => task.IsCompleted);
                         runs.Add(AnswerDisplayRequestAsync(message));
                         break;
+                    case SessionQueryGHelperRequestMessage or SessionApplyGHelperRequestMessage:
+                        // On a thread of its own: a restart of G-Helper takes seconds, and the pipe must be read meanwhile.
+                        SessionMessage ghelperRequest = message;
+                        runs.RemoveAll(task => task.IsCompleted);
+                        runs.Add(Task.Run(() => AnswerGHelperRequestAsync(ghelperRequest), CancellationToken.None));
+                        break;
                     case SessionLoginTokenMessage tokenAnswer:
                         if (_tokenRequests.TryGetValue(tokenAnswer.RequestId, out TaskCompletionSource<SessionLoginTokenMessage>? waiting))
                         {
@@ -706,6 +723,52 @@ public sealed class SessionHostClient
         catch (ObjectDisposedException)
         {
             // The run ended already.
+        }
+    }
+
+    /// <summary>Builds the answer to a G-Helper request; an exception becomes a failed answer, as in <see cref="AnswerDisplayRequest"/>.</summary>
+    private SessionMessage? AnswerGHelperRequest(SessionMessage request)
+    {
+        const string Missing = "This session helper cannot work with G-Helper.";
+        try
+        {
+            switch (request)
+            {
+                case SessionQueryGHelperRequestMessage query:
+                    GHelperReading read = _ghelper?.Query(query.ExePath, query.ConfigPath) ?? new GHelperReading(false, Error: Missing);
+                    return new SessionQueryGHelperResponseMessage(
+                        query.RequestId, read.Installed, read.ProcessId, read.Source, read.ExePath, read.ConfigPath, read.Config, read.Error);
+                case SessionApplyGHelperRequestMessage apply:
+                    GHelperWriteOutcome written = _ghelper?.Apply(apply.Changes, apply.ExePath, apply.ConfigPath)
+                        ?? new GHelperWriteOutcome(false, Missing, QoffeeAutomat.Contracts.Link.ErrorCodes.BadRequest);
+                    if (written.Success)
+                    {
+                        _log.Info("G-Helper: " + written.Message);
+                    }
+                    else
+                    {
+                        _log.Warning($"G-Helper request failed ({written.ErrorCode ?? "no code"}): {written.Message}");
+                    }
+
+                    return new SessionApplyGHelperResponseMessage(apply.RequestId, written.Success, written.Message, written.ErrorCode, written.BlockedProcessIds);
+                default:
+                    return null;
+            }
+        }
+#pragma warning disable CA1031 // Any failure of the native code must still be answered; it is logged and reported to the agent.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            string reason = $"{exception.GetType().Name}: {exception.Message}";
+            _log.Warning("The G-Helper request failed with an exception: " + reason);
+            return request switch
+            {
+                SessionQueryGHelperRequestMessage query => new SessionQueryGHelperResponseMessage(
+                    query.RequestId, false, Error: "The session helper failed to read G-Helper: " + reason),
+                SessionApplyGHelperRequestMessage apply => new SessionApplyGHelperResponseMessage(
+                    apply.RequestId, false, "The session helper failed to change G-Helper: " + reason, QoffeeAutomat.Contracts.Link.ErrorCodes.Internal),
+                _ => null,
+            };
         }
     }
 

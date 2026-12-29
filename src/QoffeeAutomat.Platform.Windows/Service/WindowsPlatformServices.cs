@@ -10,6 +10,7 @@ using QoffeeAutomat.Core.Config;
 using QoffeeAutomat.Core.Displays;
 using QoffeeAutomat.Core.Events;
 using QoffeeAutomat.Core.Execution.PowerShell;
+using QoffeeAutomat.Core.GHelper;
 using QoffeeAutomat.Core.Metrics;
 using QoffeeAutomat.Core.Metrics.Custom;
 using QoffeeAutomat.Core.Platform;
@@ -282,6 +283,19 @@ public static class WindowsPlatformServices
         services.RemoveAll<IDisplayConfigProvider>();
         services.AddSingleton<IDisplayConfigProvider>(provider => new WindowsDisplayConfigProvider(
             provider.GetRequiredService<WindowsSessionBridge>(),
+            logger: provider.GetRequiredService<ILoggerFactory>().CreateLogger(SessionsLogCategory)));
+
+        // G-Helper (D-058, T728): the SessionHost works with the program and its configuration, the service ends an elevated one and calls
+        // the ASUS firmware.
+        services.TryAddSingleton<IAsusFirmware, AsusWmiFirmware>();
+        services.TryAddSingleton<IGHelperTerminator, GHelperTerminator>();
+        services.RemoveAll<IGHelperProvider>();
+        services.AddSingleton<IGHelperProvider>(provider => new WindowsGHelperProvider(
+            provider.GetRequiredService<WindowsSessionBridge>(),
+            provider.GetRequiredService<IConfigStore>(),
+            provider.GetRequiredService<IAsusFirmware>(),
+            provider.GetRequiredService<IGHelperTerminator>(),
+            provider.GetService<TimeProvider>(),
             logger: provider.GetRequiredService<ILoggerFactory>().CreateLogger(SessionsLogCategory)));
 
         // Commands with runAs: user_elevated (T311, D-036).
