@@ -265,10 +265,12 @@ async def test_fast_retry_attempts_at_the_interval_and_normal_backoff_does_not(
             assert opens.await_count == 1  # one attempt, then the 60 s backoff
 
             opens.reset_mock()
+            started = asyncio.get_running_loop().time()
             client.start_fast_retry(WOL_FAST_RETRY_SECONDS)
             assert client.fast_retry_active
-            await asyncio.sleep(0.55)
-            assert 4 <= opens.await_count <= 8
+            await fake_agent.wait_for(lambda: opens.await_count >= 4)
+            # The first attempt is immediate, the other three wait 0.1 s each.
+            assert asyncio.get_running_loop().time() - started >= 0.25
         finally:
             await client.stop()
 

@@ -190,6 +190,9 @@ public sealed class LinkRequestTests
     {
         await using var host = new LinkTestHost();
         await using LinkTestClient staying = await host.ConnectAsync();
+
+        // The answer shows that the agent has handled client_hello; events from before that moment are not delivered.
+        await staying.RequestAsync(MessageTypes.GetManifest);
         LinkTestClient leaving = await host.ConnectAsync();
         int before = leaving.Count;
         await leaving.DisposeAsync();

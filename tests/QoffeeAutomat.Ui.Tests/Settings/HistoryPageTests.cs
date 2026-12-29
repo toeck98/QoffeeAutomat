@@ -216,12 +216,15 @@ public sealed class HistoryPageTests : BunitContext, IAsyncLifetime
         Assert.Equal("false", cut.Find("[data-testid=log-follow]").GetAttribute("data-checked"));
 
         cut.Find("[data-testid=log-follow] input").Change(true);
-        _api.LogEntries.Add(new LogEntry(Samples.Now, "Error", "Run", "a new failure", null));
+
+        // The page reads the list on another thread by now, so it gets a new one.
+        _api.LogEntries = [.. _api.LogEntries, new LogEntry(Samples.Now, "Error", "Run", "a new failure", null)];
 
         cut.WaitForAssertion(() => Assert.Contains("a new failure", cut.Find("[data-testid=log-output]").TextContent, StringComparison.Ordinal), Patience);
         Assert.Equal("true", cut.Find("[data-testid=log-follow]").GetAttribute("data-checked"));
 
         cut.Find("[data-testid=log-follow] input").Change(false);
+        cut.WaitForAssertion(() => Assert.Equal("false", cut.Find("[data-testid=log-follow]").GetAttribute("data-checked")), Patience);
         int atSwitchOff = _api.LogQueries.Count;
         Assert.True(atSwitchOff > before);
         Thread.Sleep(150);

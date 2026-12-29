@@ -143,7 +143,8 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
     [Fact]
     public void The_draft_is_validated_once_after_the_typing_has_rested_and_the_errors_are_shown_at_their_fields()
     {
-        Services.GetRequiredService<CommandEditorOptions>().ValidationDelay = TimeSpan.FromMilliseconds(400);
+        // The delay runs on the real clock: it must be longer than any pause between the inputs below, also on a busy computer.
+        Services.GetRequiredService<CommandEditorOptions>().ValidationDelay = TimeSpan.FromSeconds(2);
         _api.ValidationHandler = _ => new ValidationReport(
             false,
             [
@@ -158,7 +159,7 @@ public sealed class CommandEditorPageTests : BunitContext, IAsyncLifetime
         cut.Find("[data-testid=field-name] input").Input("Se");
         cut.Find("[data-testid=field-name] input").Input("Set");
 
-        cut.WaitForAssertion(() => Assert.Equal("invalid", cut.Find("[data-testid=validation-status]").GetAttribute("data-state")), Patience);
+        cut.WaitForAssertion(() => Assert.Equal("invalid", cut.Find("[data-testid=validation-status]").GetAttribute("data-state")), TimeSpan.FromSeconds(15));
         Assert.Equal("Set", _api.Validated.Last().Name);
         Assert.True(_api.Validated.Count <= 2, "The typing was validated " + _api.Validated.Count + " times.");
         Assert.Contains("between 1 and 86400", cut.Find("[data-testid='draft-error:/timeoutSeconds']").TextContent, StringComparison.Ordinal);

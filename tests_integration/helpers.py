@@ -89,6 +89,24 @@ def changed_manifest(
     return manifest
 
 
+async def wait_subscription_complete(
+    fake_agent: FakeAgent, entry: MockConfigEntry
+) -> None:
+    """Wait until the last subscription names every metric the entities follow.
+
+    The platforms may register their metrics in more than one debounce window. Every
+    ``subscribe`` is answered with a snapshot, so a value that a test pushes before the
+    last one is overwritten.
+    """
+
+    def complete() -> bool:
+        sent = fake_agent.subscribed_metrics()
+        wanted = entry.runtime_data.subscriptions.metric_ids
+        return bool(sent) and set(sent[-1]) == wanted
+
+    await fake_agent.wait_for(complete)
+
+
 async def reconnect(fake_agent: FakeAgent, client: QoffeeLinkClient) -> None:
     """Drop the connection and let the client connect again right away."""
     fake_agent.drop_connections()

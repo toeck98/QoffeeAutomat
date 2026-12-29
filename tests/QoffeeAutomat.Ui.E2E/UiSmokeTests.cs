@@ -41,6 +41,9 @@ public sealed class UiSmokeTests : IClassFixture<AgentFixture>
         });
         context.SetDefaultTimeout(StepTimeout);
         context.SetDefaultNavigationTimeout(StepTimeout);
+
+        // The timeouts of the context do not apply to Expect, which would give up after 5 seconds.
+        SetDefaultExpectTimeout(StepTimeout);
         await context.Tracing.StartAsync(new TracingStartOptions { Screenshots = true, Snapshots = true, Sources = false });
 
         IPage page = await context.NewPageAsync();
