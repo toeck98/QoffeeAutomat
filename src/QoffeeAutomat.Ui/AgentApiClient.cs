@@ -568,6 +568,62 @@ public class AgentApiClient : IAgentApi
     }
 
     /// <inheritdoc />
+    public Task<GHelperStatus> GetGHelperStatusAsync(CancellationToken cancellationToken = default)
+    {
+        return GetAsync("ghelper/status", ApiJsonContext.Default.GHelperStatus, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<GHelperConfigSnapshot> GetGHelperConfigAsync(CancellationToken cancellationToken = default)
+    {
+        return GetAsync("ghelper/config", ApiDocumentJsonContext.Default.GHelperConfigSnapshot, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<GHelperProfileList> GetGHelperProfilesAsync(CancellationToken cancellationToken = default)
+    {
+        return GetAsync("ghelper/profiles", ApiDocumentJsonContext.Default.GHelperProfileList, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<GHelperProfileDocument> PutGHelperProfileAsync(GHelperProfileDocument profile, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentException.ThrowIfNullOrEmpty(profile.Id);
+
+        return SendJsonAsync(
+            HttpMethod.Put,
+            "ghelper/profiles/" + Uri.EscapeDataString(profile.Id),
+            profile,
+            ApiDocumentJsonContext.Default.GHelperProfileDocument,
+            ApiDocumentJsonContext.Default.GHelperProfileDocument,
+            cancellationToken,
+            profile.Revision);
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteGHelperProfileAsync(string id, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+
+        using HttpResponseMessage response = await SendAsync(
+            HttpMethod.Delete,
+            "ghelper/profiles/" + Uri.EscapeDataString(id),
+            null,
+            HttpCompletionOption.ResponseContentRead,
+            streaming: false,
+            cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<GHelperApplyResult> ApplyGHelperProfileAsync(string id, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(id);
+
+        return PostEmptyAsync("ghelper/profiles/" + Uri.EscapeDataString(id) + "/apply", ApiJsonContext.Default.GHelperApplyResult, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task<ModeGroupDocument> CreateModeGroupAsync(ModeGroupDocument group, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(group);

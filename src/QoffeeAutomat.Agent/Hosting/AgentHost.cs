@@ -25,6 +25,7 @@ using QoffeeAutomat.Core.Events;
 using QoffeeAutomat.Core.Execution;
 using QoffeeAutomat.Core.Execution.Bash;
 using QoffeeAutomat.Core.Execution.PowerShell;
+using QoffeeAutomat.Core.GHelper;
 using QoffeeAutomat.Core.History;
 using QoffeeAutomat.Core.Manifest;
 using QoffeeAutomat.Core.Metrics;
@@ -323,6 +324,16 @@ public static class AgentHost
         services.AddSingleton<IDisplayProfileController>(provider => provider.GetRequiredService<DisplayProfileEngine>());
         services.AddSingleton<IMetricProvider>(provider => new DisplayProfileMetricProvider(provider.GetRequiredService<DisplayProfileEngine>()));
         DecorateWithDisplayActions(services);
+
+        // G-Helper profiles (D-057, T728): the built-in action ghelper.apply_profile, the select command agent_ghelper_profile and the
+        // metric ghelper.profile.
+        services.TryAddSingleton<IGHelperProvider>(UnsupportedGHelperProvider.Instance);
+        services.AddSingleton(provider => new GHelperProfileEngine(
+            provider.GetRequiredService<IConfigStore>(),
+            provider.GetRequiredService<IGHelperProvider>()));
+        services.AddSingleton<IGHelperProfileController>(provider => provider.GetRequiredService<GHelperProfileEngine>());
+        services.AddSingleton<IMetricProvider>(provider => new GHelperProfileMetricProvider(provider.GetRequiredService<GHelperProfileEngine>()));
+        DecorateWithGHelperActions(services);
         services.AddSingleton(provider =>
         {
             IConfigStore config = provider.GetRequiredService<IConfigStore>();
@@ -403,6 +414,9 @@ public static class AgentHost
 
             // After a display profile was applied, confirmed or reverted, refresh display.profile immediately (D-054, T727).
             provider.GetRequiredService<DisplayProfileEngine>().StateChanged += (_, _) => engine.RequestSample(DisplayNames.MetricId);
+
+            // The same for ghelper.profile after a G-Helper profile was applied (D-057, T728).
+            provider.GetRequiredService<GHelperProfileEngine>().StateChanged += (_, _) => engine.RequestSample(GHelperNames.MetricId);
             ILogger logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger("QoffeeAutomat.Metrics");
             engine.ProviderFailed += (_, failure) => AgentLog.MetricProviderFailed(logger, failure.MetricIds.Count, failure.Exception.Message, failure.RetryIn.TotalSeconds);
             return engine;
@@ -494,6 +508,7 @@ public static class AgentHost
         services.AddSingleton<IPlatformInfo>(provider => provider.GetRequiredService<SimulatedPlatform>().Info);
         services.AddSingleton<IProcessNameSource>(provider => provider.GetRequiredService<SimulatedPlatform>().Processes);
         services.AddSingleton<IDisplayConfigProvider>(provider => provider.GetRequiredService<SimulatedPlatform>().Displays);
+        services.AddSingleton<IGHelperProvider>(provider => provider.GetRequiredService<SimulatedPlatform>().GHelper);
     }
 
     /// <summary>Wraps the built-in actions that are registered so far (the platform's, with the update action) with <c>display.apply_profile</c>.</summary>
@@ -506,6 +521,18 @@ public static class AgentHost
             CreateBuiltinActions(provider, inner),
             provider.GetRequiredService<IDisplayProfileController>(),
             provider.GetRequiredService<IDisplayConfigProvider>()));
+    }
+
+    /// <summary>Wraps the built-in actions that are registered so far with <c>ghelper.apply_profile</c>.</summary>
+    private static void DecorateWithGHelperActions(IServiceCollection services)
+    {
+        ServiceDescriptor inner = services.LastOrDefault(descriptor => descriptor.ServiceType == typeof(IBuiltinActionProvider) && !descriptor.IsKeyedService)
+            ?? throw new InvalidOperationException("The built-in actions of the platform must be registered before the G-Helper profiles.");
+        services.Remove(inner);
+        services.AddSingleton<IBuiltinActionProvider>(provider => new GHelperBuiltinActions(
+            CreateBuiltinActions(provider, inner),
+            provider.GetRequiredService<IGHelperProfileController>(),
+            provider.GetRequiredService<IGHelperProvider>()));
     }
 
     private static IBuiltinActionProvider CreateBuiltinActions(IServiceProvider provider, ServiceDescriptor descriptor)

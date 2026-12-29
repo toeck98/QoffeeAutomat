@@ -9,6 +9,7 @@ using QoffeeAutomat.Core.Displays;
 using QoffeeAutomat.Core.Events;
 using QoffeeAutomat.Core.Execution.Bash;
 using QoffeeAutomat.Core.Execution.PowerShell;
+using QoffeeAutomat.Core.GHelper;
 using QoffeeAutomat.Core.Platform;
 using QoffeeAutomat.Platform.Linux.Actions;
 using QoffeeAutomat.Platform.Linux.Metrics.Session;
@@ -117,6 +118,10 @@ public static class LinuxPlatformServices
         // Display profiles (T727) need the Windows CCD API; the simulated desktop must not leak into a real Linux agent.
         services.RemoveAll<IDisplayConfigProvider>();
         services.AddSingleton<IDisplayConfigProvider>(UnsupportedDisplayConfigProvider.Instance);
+
+        // G-Helper (T728) only exists on Windows; the simulated one must not leak into a real Linux agent.
+        services.RemoveAll<IGHelperProvider>();
+        services.AddSingleton<IGHelperProvider>(UnsupportedGHelperProvider.Instance);
 
         // Windows-only action types and built-in actions are flagged as unsupported, and the command documents are kept (S17).
         services.RemoveAll<CommandPlatformSupport>();

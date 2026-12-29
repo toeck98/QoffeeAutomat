@@ -384,6 +384,24 @@ public sealed class SetupAndLoginTests : BunitContext, IAsyncLifetime
         public Task<DisplayApplyResult> RevertDisplayChangeAsync(CancellationToken cancellationToken = default)
             => _inner.RevertDisplayChangeAsync(cancellationToken);
 
+        public Task<GHelperStatus> GetGHelperStatusAsync(CancellationToken cancellationToken = default)
+            => _inner.GetGHelperStatusAsync(cancellationToken);
+
+        public Task<GHelperConfigSnapshot> GetGHelperConfigAsync(CancellationToken cancellationToken = default)
+            => _inner.GetGHelperConfigAsync(cancellationToken);
+
+        public Task<GHelperProfileList> GetGHelperProfilesAsync(CancellationToken cancellationToken = default)
+            => _inner.GetGHelperProfilesAsync(cancellationToken);
+
+        public Task<GHelperProfileDocument> PutGHelperProfileAsync(GHelperProfileDocument profile, CancellationToken cancellationToken = default)
+            => _inner.PutGHelperProfileAsync(profile, cancellationToken);
+
+        public Task DeleteGHelperProfileAsync(string id, CancellationToken cancellationToken = default)
+            => _inner.DeleteGHelperProfileAsync(id, cancellationToken);
+
+        public Task<GHelperApplyResult> ApplyGHelperProfileAsync(string id, CancellationToken cancellationToken = default)
+            => _inner.ApplyGHelperProfileAsync(id, cancellationToken);
+
         public Task DeleteAppAsync(string id, CancellationToken cancellationToken = default)
             => _inner.DeleteAppAsync(id, cancellationToken);
 

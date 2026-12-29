@@ -228,6 +228,17 @@ public class ConfigDocumentTests
     }
 
     [Fact]
+    public void The_paths_of_G_Helper_are_absent_unless_the_settings_name_them()
+    {
+        AgentSettingsDocument read = Read("config/settings.ghelper.json", ConfigJsonContext.Default.AgentSettingsDocument);
+
+        Assert.Null(new AgentSettingsDocument(DocumentSchema.CurrentVersion, "Gaming-PC").GHelper);
+        Assert.Equal(new GHelperPathSettings(@"D:\Tools\GHelper\GHelper.exe", @"D:\Tools\GHelper\settings.json"), read.GHelper);
+        using JsonDocument written = JsonDocument.Parse(JsonSerializer.Serialize(read, ConfigJsonContext.Default.AgentSettingsDocument));
+        Assert.Equal(@"D:\Tools\GHelper\GHelper.exe", written.RootElement.GetProperty("ghelper").GetProperty("exePath").GetString());
+    }
+
+    [Fact]
     public void The_automatic_installation_of_updates_is_off_unless_the_settings_turn_it_on()
     {
         var absent = new AgentSettingsDocument(DocumentSchema.CurrentVersion, "Gaming-PC");

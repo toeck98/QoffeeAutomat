@@ -426,6 +426,86 @@ internal sealed class FakeAgentApi : IAgentApi
         return Task.FromResult(new DisplayApplyResult(true, "Display settings reverted.", false, null));
     }
 
+    /// <summary>What the PC says about G-Helper; not installed by default, like on most PCs.</summary>
+    public GHelperStatus GHelper { get; set; } = new(true, true, false, false, false, false, new GHelperLiveCapability(false, false));
+
+    public GHelperConfigSnapshot? GHelperConfig { get; set; }
+
+    public List<GHelperProfileDocument> GHelperProfiles { get; } = [];
+
+    public List<GHelperProfileDocument> SavedGHelperProfiles { get; } = [];
+
+    public List<string> DeletedGHelperProfiles { get; } = [];
+
+    public List<string> AppliedGHelperProfiles { get; } = [];
+
+    public int GHelperStatusCalls { get; private set; }
+
+    public ApiException? GHelperFailure { get; set; }
+
+    /// <summary>Fails only applying a G-Helper profile; the page still loads.</summary>
+    public ApiException? GHelperApplyFailure { get; set; }
+
+    public Task<GHelperStatus> GetGHelperStatusAsync(CancellationToken cancellationToken = default)
+    {
+        GHelperStatusCalls++;
+        return GHelperFailure is null ? Task.FromResult(GHelper) : Task.FromException<GHelperStatus>(GHelperFailure);
+    }
+
+    public Task<GHelperConfigSnapshot> GetGHelperConfigAsync(CancellationToken cancellationToken = default)
+    {
+        ApiException? failure = GHelperFailure
+            ?? (GHelperConfig is null
+                ? new ApiException(409, new ApiProblem("about:blank", "Conflict", 409, "The configuration cannot be read.", "ghelper_config_unavailable"))
+                : null);
+        return failure is null ? Task.FromResult(GHelperConfig!) : Task.FromException<GHelperConfigSnapshot>(failure);
+    }
+
+    public Task<GHelperProfileList> GetGHelperProfilesAsync(CancellationToken cancellationToken = default)
+    {
+        return GHelperFailure is null
+            ? Task.FromResult(new GHelperProfileList([.. GHelperProfiles.OrderBy(p => p.Id, StringComparer.Ordinal)], GHelper.ActiveProfileId))
+            : Task.FromException<GHelperProfileList>(GHelperFailure);
+    }
+
+    public Task<GHelperProfileDocument> PutGHelperProfileAsync(GHelperProfileDocument profile, CancellationToken cancellationToken = default)
+    {
+        if (GHelperFailure is not null)
+        {
+            return Task.FromException<GHelperProfileDocument>(GHelperFailure);
+        }
+
+        GHelperProfileDocument saved = profile with { Revision = (profile.Revision ?? 0) + 1, UpdatedAt = DateTimeOffset.UtcNow };
+        SavedGHelperProfiles.Add(saved);
+        GHelperProfiles.RemoveAll(p => string.Equals(p.Id, saved.Id, StringComparison.Ordinal));
+        GHelperProfiles.Add(saved);
+        return Task.FromResult(saved);
+    }
+
+    public Task DeleteGHelperProfileAsync(string id, CancellationToken cancellationToken = default)
+    {
+        if (GHelperFailure is not null)
+        {
+            return Task.FromException(GHelperFailure);
+        }
+
+        DeletedGHelperProfiles.Add(id);
+        GHelperProfiles.RemoveAll(p => string.Equals(p.Id, id, StringComparison.Ordinal));
+        return Task.CompletedTask;
+    }
+
+    public Task<GHelperApplyResult> ApplyGHelperProfileAsync(string id, CancellationToken cancellationToken = default)
+    {
+        if ((GHelperFailure ?? GHelperApplyFailure) is { } failure)
+        {
+            return Task.FromException<GHelperApplyResult>(failure);
+        }
+
+        AppliedGHelperProfiles.Add(id);
+        GHelper = GHelper with { ActiveProfileId = id };
+        return Task.FromResult(new GHelperApplyResult(true, $"Applied '{id}'.", GHelperApplyModes.Restart));
+    }
+
     public Task<SetupState?> GetSetupStateAsync(CancellationToken cancellationToken = default) => Task.FromResult(Setup);
 
     public Task<AuthMeResponse> SetUpAsync(SetupRequest request, CancellationToken cancellationToken = default)

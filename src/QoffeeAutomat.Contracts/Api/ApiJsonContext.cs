@@ -80,6 +80,8 @@ namespace QoffeeAutomat.Contracts.Api;
 [JsonSerializable(typeof(DisplayTopologySnapshot))]
 [JsonSerializable(typeof(DisplayApplyRequest))]
 [JsonSerializable(typeof(DisplayApplyResult))]
+[JsonSerializable(typeof(GHelperStatus))]
+[JsonSerializable(typeof(GHelperApplyResult))]
 public sealed partial class ApiJsonContext : JsonSerializerContext
 {
 }

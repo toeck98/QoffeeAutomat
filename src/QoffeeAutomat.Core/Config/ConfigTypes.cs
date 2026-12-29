@@ -29,6 +29,9 @@ public enum ConfigKind
     /// <summary>A display profile document, <c>config/displays/&lt;id&gt;.json</c> (D-054, T727).</summary>
     Display,
 
+    /// <summary>A G-Helper profile document, <c>config/ghelper/&lt;id&gt;.json</c> (D-057, T728).</summary>
+    GHelper,
+
     /// <summary>Something of the hub layer (T908) that is no effective document: a variables document, or the layer's own state file under <c>config/hub/</c>.</summary>
     Hub,
 }

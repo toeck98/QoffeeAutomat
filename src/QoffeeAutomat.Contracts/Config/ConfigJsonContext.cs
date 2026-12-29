@@ -25,6 +25,7 @@ namespace QoffeeAutomat.Contracts.Config;
 [JsonSerializable(typeof(AppDocument))]
 [JsonSerializable(typeof(DisplayProfileDocument))]
 [JsonSerializable(typeof(DisplayMonitorConfig))]
+[JsonSerializable(typeof(GHelperProfileDocument))]
 [JsonSerializable(typeof(CommandAction))]
 [JsonSerializable(typeof(PowerShellAction))]
 [JsonSerializable(typeof(BashAction))]

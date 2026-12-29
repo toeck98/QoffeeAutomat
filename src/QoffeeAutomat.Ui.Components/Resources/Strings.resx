@@ -1127,4 +1127,118 @@
   <data name="Displays.ConfirmFailed" xml:space="preserve"><value>Could not confirm the display change.</value></data>
   <data name="Displays.RevertFailed" xml:space="preserve"><value>Could not revert the display change.</value></data>
   <data name="Displays.DeleteFailed" xml:space="preserve"><value>Could not delete "{0}".</value></data>
+
+  <data name="Nav.GHelper" xml:space="preserve"><value>G-Helper</value></data>
+  <data name="GHelper.Title" xml:space="preserve"><value>G-Helper</value></data>
+  <data name="GHelper.Intro" xml:space="preserve"><value>Save sets of G-Helper settings for ASUS laptops and switch between them. Enabled profiles also appear as a select entity in Home Assistant and can be used in modes and sequences.</value></data>
+  <data name="GHelper.Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="GHelper.New" xml:space="preserve"><value>New profile</value></data>
+  <data name="GHelper.Applying" xml:space="preserve"><value>Applying the profile. A restart of G-Helper can take up to a minute.</value></data>
+  <data name="GHelper.Unsupported" xml:space="preserve"><value>G-Helper is only available on Windows.</value></data>
+  <data name="GHelper.NotFound" xml:space="preserve"><value>G-Helper was not found on this PC. It is found when it runs, when it starts with Windows, or when you enter its path in the settings.</value></data>
+  <data name="GHelper.ToSettings" xml:space="preserve"><value>To the settings</value></data>
+  <data name="GHelper.Unavailable" xml:space="preserve"><value>No user is logged in on the PC, so G-Helper cannot be reached. The details below are the last known ones.</value></data>
+  <data name="GHelper.Status.Title" xml:space="preserve"><value>Status</value></data>
+  <data name="GHelper.Status.Running" xml:space="preserve"><value>Running</value></data>
+  <data name="GHelper.Status.Stopped" xml:space="preserve"><value>Not running</value></data>
+  <data name="GHelper.Status.Program" xml:space="preserve"><value>Program</value></data>
+  <data name="GHelper.Status.Config" xml:space="preserve"><value>Configuration file</value></data>
+  <data name="GHelper.Status.Source" xml:space="preserve"><value>Found through</value></data>
+  <data name="GHelper.Source.settings" xml:space="preserve"><value>the path in the settings</value></data>
+  <data name="GHelper.Source.process" xml:space="preserve"><value>the running program</value></data>
+  <data name="GHelper.Source.task" xml:space="preserve"><value>the startup task</value></data>
+  <data name="GHelper.Status.Live" xml:space="preserve"><value>Without a restart</value></data>
+  <data name="GHelper.Live.Both" xml:space="preserve"><value>performance mode and charge limit</value></data>
+  <data name="GHelper.Live.PerformanceMode" xml:space="preserve"><value>performance mode only</value></data>
+  <data name="GHelper.Live.ChargeLimit" xml:space="preserve"><value>charge limit only</value></data>
+  <data name="GHelper.Live.None" xml:space="preserve"><value>not possible on this PC</value></data>
+  <data name="GHelper.Profile.Custom" xml:space="preserve"><value>No matching profile</value></data>
+  <data name="GHelper.Config.Show" xml:space="preserve"><value>Show the current G-Helper configuration</value></data>
+  <data name="GHelper.Profiles.Title" xml:space="preserve"><value>Saved profiles</value></data>
+  <data name="GHelper.None" xml:space="preserve"><value>No G-Helper profiles saved yet. Set up G-Helper the way you like it, create a profile and take over the current configuration.</value></data>
+  <data name="GHelper.Active" xml:space="preserve"><value>Active</value></data>
+  <data name="GHelper.Apply" xml:space="preserve"><value>Apply</value></data>
+  <data name="GHelper.Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="GHelper.EditTitle" xml:space="preserve"><value>Edit "{0}"</value></data>
+  <data name="GHelper.Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="GHelper.Delete.Confirm" xml:space="preserve"><value>Delete G-Helper profile "{0}"?</value></data>
+  <data name="GHelper.Enabled" xml:space="preserve"><value>Enabled</value></data>
+  <data name="GHelper.Disabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="GHelper.ExposeToHa" xml:space="preserve"><value>Expose in Home Assistant</value></data>
+  <data name="GHelper.Exposed" xml:space="preserve"><value>In Home Assistant</value></data>
+  <data name="GHelper.Extra.Count" xml:space="preserve"><value>{0} further settings</value></data>
+  <data name="GHelper.Capture" xml:space="preserve"><value>Take over current G-Helper configuration</value></data>
+  <data name="GHelper.Capture.Help" xml:space="preserve"><value>Fills all fields below with what is set in G-Helper right now, including the fan curves of the current performance mode.</value></data>
+  <data name="GHelper.Captured" xml:space="preserve"><value>The current configuration was taken over. Remove what the profile should not change.</value></data>
+  <data name="GHelper.Unchanged" xml:space="preserve"><value>Unchanged</value></data>
+  <data name="GHelper.Field.Id" xml:space="preserve"><value>Profile ID</value></data>
+  <data name="GHelper.Field.Id.Help" xml:space="preserve"><value>Lowercase letters, digits and underscores (e.g. gaming, quiet_battery).</value></data>
+  <data name="GHelper.Field.Name" xml:space="preserve"><value>Name</value></data>
+  <data name="GHelper.Field.Icon" xml:space="preserve"><value>Icon</value></data>
+  <data name="GHelper.Field.Icon.Help" xml:space="preserve"><value>Optional mdi: icon (defaults to mdi:laptop).</value></data>
+  <data name="GHelper.Field.Description" xml:space="preserve"><value>Description</value></data>
+  <data name="GHelper.ApplyMode" xml:space="preserve"><value>How to apply</value></data>
+  <data name="GHelper.ApplyMode.restart" xml:space="preserve"><value>Restart G-Helper (all settings)</value></data>
+  <data name="GHelper.ApplyMode.live" xml:space="preserve"><value>Live, without a restart</value></data>
+  <data name="GHelper.ApplyMode.live.Help" xml:space="preserve"><value>Sets the performance mode (Balanced, Turbo, Silent) and the charge limit directly in the firmware. G-Helper does not notice: its window keeps showing the old values, and its fan curves and power limits are not applied. After a restart of G-Helper its own settings are in effect again.</value></data>
+  <data name="GHelper.Fallback" xml:space="preserve"><value>Restart G-Helper when live is not possible</value></data>
+  <data name="GHelper.Settings.Title" xml:space="preserve"><value>Settings</value></data>
+  <data name="GHelper.Settings.Help" xml:space="preserve"><value>Empty fields stay as they are in G-Helper.</value></data>
+  <data name="GHelper.PerformanceMode" xml:space="preserve"><value>Performance mode</value></data>
+  <data name="GHelper.PerformanceMode.Help" xml:space="preserve"><value>To use a custom mode, select it in G-Helper and take over the current configuration.</value></data>
+  <data name="GHelper.PerformanceMode.0" xml:space="preserve"><value>Balanced</value></data>
+  <data name="GHelper.PerformanceMode.1" xml:space="preserve"><value>Turbo</value></data>
+  <data name="GHelper.PerformanceMode.2" xml:space="preserve"><value>Silent</value></data>
+  <data name="GHelper.PerformanceMode.Custom" xml:space="preserve"><value>Custom mode {0}</value></data>
+  <data name="GHelper.GpuMode" xml:space="preserve"><value>GPU mode</value></data>
+  <data name="GHelper.GpuMode.Help" xml:space="preserve"><value>Ultimate needs a reboot and is only available in G-Helper itself.</value></data>
+  <data name="GHelper.GpuMode.eco" xml:space="preserve"><value>Eco (dedicated GPU off)</value></data>
+  <data name="GHelper.GpuMode.standard" xml:space="preserve"><value>Standard</value></data>
+  <data name="GHelper.GpuMode.optimized" xml:space="preserve"><value>Optimized (Eco on battery)</value></data>
+  <data name="GHelper.ChargeLimit" xml:space="preserve"><value>Battery charge limit (%)</value></data>
+  <data name="GHelper.ChargeLimit.Help" xml:space="preserve"><value>40 to 100. Some models only know 60, 80 and 100.</value></data>
+  <data name="GHelper.RefreshRate" xml:space="preserve"><value>Screen refresh rate (Hz)</value></data>
+  <data name="GHelper.RefreshRate.Help" xml:space="preserve"><value>0 = automatic: highest rate on mains power, 60 Hz on battery.</value></data>
+  <data name="GHelper.PowerLimits" xml:space="preserve"><value>Power limits of the performance mode (watts)</value></data>
+  <data name="GHelper.PowerLimits.Help" xml:space="preserve"><value>Needs a performance mode. Empty limits follow the sustained one.</value></data>
+  <data name="GHelper.PowerLimits.Sustained" xml:space="preserve"><value>Sustained (SPL)</value></data>
+  <data name="GHelper.PowerLimits.Slow" xml:space="preserve"><value>Slow boost (sPPT)</value></data>
+  <data name="GHelper.PowerLimits.Fast" xml:space="preserve"><value>Fast boost (fPPT)</value></data>
+  <data name="GHelper.PowerLimits.Cpu" xml:space="preserve"><value>CPU</value></data>
+  <data name="GHelper.Keyboard.Brightness" xml:space="preserve"><value>Keyboard brightness</value></data>
+  <data name="GHelper.Keyboard.Brightness.0" xml:space="preserve"><value>Off</value></data>
+  <data name="GHelper.Keyboard.Brightness.1" xml:space="preserve"><value>Low</value></data>
+  <data name="GHelper.Keyboard.Brightness.2" xml:space="preserve"><value>Medium</value></data>
+  <data name="GHelper.Keyboard.Brightness.3" xml:space="preserve"><value>High</value></data>
+  <data name="GHelper.Keyboard.Mode" xml:space="preserve"><value>Keyboard effect</value></data>
+  <data name="GHelper.Keyboard.Mode.0" xml:space="preserve"><value>Static</value></data>
+  <data name="GHelper.Keyboard.Mode.1" xml:space="preserve"><value>Breathe</value></data>
+  <data name="GHelper.Keyboard.Mode.2" xml:space="preserve"><value>Colour cycle</value></data>
+  <data name="GHelper.Keyboard.Mode.3" xml:space="preserve"><value>Rainbow</value></data>
+  <data name="GHelper.Keyboard.Mode.10" xml:space="preserve"><value>Strobe</value></data>
+  <data name="GHelper.Keyboard.Mode.20" xml:space="preserve"><value>Heatmap</value></data>
+  <data name="GHelper.Keyboard.Mode.21" xml:space="preserve"><value>GPU mode</value></data>
+  <data name="GHelper.Keyboard.Mode.22" xml:space="preserve"><value>Ambient</value></data>
+  <data name="GHelper.Keyboard.Mode.23" xml:space="preserve"><value>Battery</value></data>
+  <data name="GHelper.Keyboard.Mode.24" xml:space="preserve"><value>Gradient</value></data>
+  <data name="GHelper.Keyboard.Mode.Other" xml:space="preserve"><value>Effect {0}</value></data>
+  <data name="GHelper.Keyboard.Color" xml:space="preserve"><value>Keyboard colour</value></data>
+  <data name="GHelper.Keyboard.Speed" xml:space="preserve"><value>Effect speed</value></data>
+  <data name="GHelper.Keyboard.Speed.0" xml:space="preserve"><value>Slow</value></data>
+  <data name="GHelper.Keyboard.Speed.1" xml:space="preserve"><value>Normal</value></data>
+  <data name="GHelper.Keyboard.Speed.2" xml:space="preserve"><value>Fast</value></data>
+  <data name="GHelper.Extra" xml:space="preserve"><value>Further settings (JSON)</value></data>
+  <data name="GHelper.Extra.Help" xml:space="preserve"><value>Any further keys of the G-Helper configuration, for example fan curves or power plans. The value null removes a key. All keys that are not listed here stay as they are.</value></data>
+  <data name="GHelper.Validation.Required" xml:space="preserve"><value>Profile ID and name are required.</value></data>
+  <data name="GHelper.Validation.Empty" xml:space="preserve"><value>The profile must change at least one setting.</value></data>
+  <data name="GHelper.Validation.Json" xml:space="preserve"><value>The further settings are not a valid JSON object: {0}</value></data>
+  <data name="GHelper.Validation.PowerLimits" xml:space="preserve"><value>Power limits need a performance mode and the sustained limit.</value></data>
+  <data name="GHelper.Saved" xml:space="preserve"><value>Saved G-Helper profile "{0}".</value></data>
+  <data name="GHelper.Deleted" xml:space="preserve"><value>Deleted "{0}".</value></data>
+  <data name="GHelper.ApplyFailed" xml:space="preserve"><value>Could not apply "{0}".</value></data>
+  <data name="GHelper.DeleteFailed" xml:space="preserve"><value>Could not delete "{0}".</value></data>
+  <data name="Settings.GHelper.Title" xml:space="preserve"><value>G-Helper</value></data>
+  <data name="Settings.GHelper.Help" xml:space="preserve"><value>The tool for ASUS laptops is found automatically. Enter paths only if it is not, for example for a portable copy. Its page then always appears in the menu.</value></data>
+  <data name="Settings.GHelper.ExePath" xml:space="preserve"><value>Path of GHelper.exe</value></data>
+  <data name="Settings.GHelper.ConfigPath" xml:space="preserve"><value>Path of the configuration file</value></data>
 ></root>

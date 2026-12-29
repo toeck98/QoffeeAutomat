@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO.Pipes;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using QoffeeAutomat.Contracts.Config;
 using QoffeeAutomat.Contracts.Link;
@@ -126,7 +127,7 @@ public sealed class SessionConnection : IDisposable
     private readonly TimeSpan _cancelGrace;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly ConcurrentDictionary<string, PendingRun> _runs = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, TaskCompletionSource<SessionMessage>> _displayRequests = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, TaskCompletionSource<SessionMessage>> _requests = new(StringComparer.Ordinal);
     private readonly CancellationTokenSource _stop = new();
     private readonly CancellationToken _stopToken;
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -378,6 +379,52 @@ public sealed class SessionConnection : IDisposable
         return answer as SessionApplyDisplayConfigResponseMessage ?? throw new IOException("The session helper sent an unexpected answer to apply_display_config_request.");
     }
 
+    /// <summary>Asks the SessionHost to find G-Helper and to read its configuration (T728, D-057).</summary>
+    /// <param name="exePath">The path of the program from the agent settings; null finds it.</param>
+    /// <param name="configPath">The path of the configuration file from the agent settings; null finds it.</param>
+    /// <param name="timeout">How long to wait for the answer.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="TimeoutException">The SessionHost did not answer in time.</exception>
+    /// <exception cref="IOException">The connection ended before the answer arrived.</exception>
+    public async Task<SessionQueryGHelperResponseMessage> QueryGHelperAsync(
+        string? exePath,
+        string? configPath,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        SessionMessage answer = await RequestAsync(
+            requestId => new SessionQueryGHelperRequestMessage(requestId, exePath, configPath),
+            timeout,
+            cancellationToken).ConfigureAwait(false);
+        return answer as SessionQueryGHelperResponseMessage ?? throw new IOException("The session helper sent an unexpected answer to query_ghelper_request.");
+    }
+
+    /// <summary>Asks the SessionHost to change the configuration of G-Helper and to restart it (T728, D-057).</summary>
+    /// <param name="changes">The members to set; the value null removes a member.</param>
+    /// <param name="exePath">The path of the program from the agent settings; null finds it.</param>
+    /// <param name="configPath">The path of the configuration file from the agent settings; null finds it.</param>
+    /// <param name="timeout">How long to wait for the answer.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The answer.</returns>
+    /// <exception cref="TimeoutException">The SessionHost did not answer in time.</exception>
+    /// <exception cref="IOException">The connection ended before the answer arrived.</exception>
+    public async Task<SessionApplyGHelperResponseMessage> ApplyGHelperAsync(
+        IReadOnlyDictionary<string, JsonElement> changes,
+        string? exePath,
+        string? configPath,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+
+        SessionMessage answer = await RequestAsync(
+            requestId => new SessionApplyGHelperRequestMessage(requestId, changes, exePath, configPath),
+            timeout,
+            cancellationToken).ConfigureAwait(false);
+        return answer as SessionApplyGHelperResponseMessage ?? throw new IOException("The session helper sent an unexpected answer to apply_ghelper_request.");
+    }
+
     /// <summary>Tells the SessionHost which global hotkeys to register (replaces the previous list, T708).</summary>
     /// <param name="hotkeys">The hotkeys; empty unregisters all.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
@@ -519,7 +566,7 @@ public sealed class SessionConnection : IDisposable
     {
         string requestId = Guid.NewGuid().ToString("N");
         var pending = new TaskCompletionSource<SessionMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
-        _displayRequests[requestId] = pending;
+        _requests[requestId] = pending;
         try
         {
             if (!IsOpen)
@@ -532,13 +579,13 @@ public sealed class SessionConnection : IDisposable
         }
         finally
         {
-            _displayRequests.TryRemove(requestId, out _);
+            _requests.TryRemove(requestId, out _);
         }
     }
 
-    private void CompleteDisplayRequest(string requestId, SessionMessage answer)
+    private void CompleteRequest(string requestId, SessionMessage answer)
     {
-        if (_displayRequests.TryGetValue(requestId, out TaskCompletionSource<SessionMessage>? pending))
+        if (_requests.TryGetValue(requestId, out TaskCompletionSource<SessionMessage>? pending))
         {
             pending.TrySetResult(answer);
         }
@@ -643,10 +690,16 @@ public sealed class SessionConnection : IDisposable
                 HotkeyStateReceived?.Invoke(this, new SessionHotkeyStateEventArgs(hotkeyState));
                 return true;
             case SessionQueryDisplaysResponseMessage displays:
-                CompleteDisplayRequest(displays.RequestId, displays);
+                CompleteRequest(displays.RequestId, displays);
                 return true;
             case SessionApplyDisplayConfigResponseMessage displayConfig:
-                CompleteDisplayRequest(displayConfig.RequestId, displayConfig);
+                CompleteRequest(displayConfig.RequestId, displayConfig);
+                return true;
+            case SessionQueryGHelperResponseMessage ghelper:
+                CompleteRequest(ghelper.RequestId, ghelper);
+                return true;
+            case SessionApplyGHelperResponseMessage ghelperConfig:
+                CompleteRequest(ghelperConfig.RequestId, ghelperConfig);
                 return true;
             case SessionShutdownMessage:
                 return false;
@@ -681,7 +734,7 @@ public sealed class SessionConnection : IDisposable
             }
         }
 
-        foreach (TaskCompletionSource<SessionMessage> pending in _displayRequests.Values)
+        foreach (TaskCompletionSource<SessionMessage> pending in _requests.Values)
         {
             pending.TrySetException(new IOException("The session helper disconnected."));
         }

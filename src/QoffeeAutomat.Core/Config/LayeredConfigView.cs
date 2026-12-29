@@ -61,6 +61,7 @@ internal sealed class LayeredConfigView : IConfigView
                     ModeGroupDocument mode => mode.Id,
                     AppDocument app => app.Id,
                     DisplayProfileDocument display => display.Id,
+                    GHelperProfileDocument ghelper => ghelper.Id,
                     MetricOverridesDocument => ConfigIds.MetricOverrides,
                     AgentSettingsDocument => ConfigIds.Settings,
                     _ => null,

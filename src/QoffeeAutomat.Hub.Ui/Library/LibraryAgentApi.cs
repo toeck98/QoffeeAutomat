@@ -291,6 +291,24 @@ public sealed class LibraryAgentApi : IAgentApi
     public Task<DisplayApplyResult> RevertDisplayChangeAsync(CancellationToken cancellationToken = default) => throw Unsupported();
 
     /// <inheritdoc />
+    public Task<GHelperStatus> GetGHelperStatusAsync(CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task<GHelperConfigSnapshot> GetGHelperConfigAsync(CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task<GHelperProfileList> GetGHelperProfilesAsync(CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task<GHelperProfileDocument> PutGHelperProfileAsync(GHelperProfileDocument profile, CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task DeleteGHelperProfileAsync(string id, CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
+    public Task<GHelperApplyResult> ApplyGHelperProfileAsync(string id, CancellationToken cancellationToken = default) => throw Unsupported();
+
+    /// <inheritdoc />
     public Task<TemplateList> GetTemplatesAsync(CancellationToken cancellationToken = default) => throw Unsupported();
 
     /// <inheritdoc />

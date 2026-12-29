@@ -578,7 +578,8 @@ internal sealed class SessionHarness : IDisposable
         IUserMetricProbe? metrics = null,
         Action<SessionHostClient>? beforeStart = null,
         IMetricChangeSource? changes = null,
-        QoffeeAutomat.SessionHost.Actions.IDisplayConfigService? displays = null)
+        QoffeeAutomat.SessionHost.Actions.IDisplayConfigService? displays = null,
+        QoffeeAutomat.Core.GHelper.IGHelperService? ghelper = null)
     {
         var options = new SessionHostClientOptions
         {
@@ -589,7 +590,7 @@ internal sealed class SessionHarness : IDisposable
             ReconnectDelay = TimeSpan.FromMilliseconds(50),
             MaxReconnectDelay = TimeSpan.FromMilliseconds(200),
         };
-        var client = new SessionHostClient(options, Verifier, HostRunner, HostBuiltins, Locator, TimeProvider.System, log: null, metrics, changes, displays);
+        var client = new SessionHostClient(options, Verifier, HostRunner, HostBuiltins, Locator, TimeProvider.System, log: null, metrics, changes, displays, ghelper);
 
         // Subscribers must exist before the client runs, or they miss the first events.
         beforeStart?.Invoke(client);

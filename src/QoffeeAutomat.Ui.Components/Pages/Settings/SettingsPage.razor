@@ -205,6 +205,24 @@ else if (_settings is not null)
         </div>
       </MudItem>
       <MudItem xs="12">
+        <div data-testid="settings-ghelper">
+          <MudText Typo="Typo.h6" Class="mb-1">@L["Settings.GHelper.Title"]</MudText>
+          <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">@L["Settings.GHelper.Help"]</MudText>
+          <MudGrid Spacing="2">
+            <MudItem xs="12" md="6">
+              <div data-testid="setting-ghelper-exe">
+                <MudTextField T="string" @bind-Value="_ghelperExe" Label="@L["Settings.GHelper.ExePath"]" Placeholder="C:\Tools\GHelper\GHelper.exe" Variant="Variant.Outlined" Margin="Margin.Dense" />
+              </div>
+            </MudItem>
+            <MudItem xs="12" md="6">
+              <div data-testid="setting-ghelper-config">
+                <MudTextField T="string" @bind-Value="_ghelperConfig" Label="@L["Settings.GHelper.ConfigPath"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
+              </div>
+            </MudItem>
+          </MudGrid>
+        </div>
+      </MudItem>
+      <MudItem xs="12">
         <div data-testid="hotkeys">
           <MudText Typo="Typo.h6" Class="mb-1">@L["Settings.Hotkeys.Title"]</MudText>
           <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-2">@L["Settings.Hotkeys.Help"]</MudText>

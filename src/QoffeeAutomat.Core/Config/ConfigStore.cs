@@ -95,6 +95,7 @@ public sealed class ConfigStore : IConfigStore, IDisposable
         PublishLocal<ModeGroupDocument>(ConfigKind.Mode, type);
         PublishLocal<AppDocument>(ConfigKind.App, type);
         PublishLocal<DisplayProfileDocument>(ConfigKind.Display, type);
+        PublishLocal<GHelperProfileDocument>(ConfigKind.GHelper, type);
         PublishLocal<MetricOverridesDocument>(ConfigKind.MetricOverrides, type);
         foreach (ScriptInfo script in _local.ListScriptsAsync(CancellationToken.None).GetAwaiter().GetResult())
         {
@@ -114,6 +115,7 @@ public sealed class ConfigStore : IConfigStore, IDisposable
                 ModeGroupDocument mode => mode.Id,
                 AppDocument app => app.Id,
                 DisplayProfileDocument display => display.Id,
+                GHelperProfileDocument ghelper => ghelper.Id,
                 _ => ConfigIds.MetricOverrides,
             };
             _broadcaster.Publish(new ConfigChange(FileConfigLayer.LayerName, kind, id, type, ConfigChangeSource.Hub, document.Revision));

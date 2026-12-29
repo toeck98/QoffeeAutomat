@@ -37,6 +37,10 @@ namespace QoffeeAutomat.Contracts.Session;
 [JsonSerializable(typeof(SessionQueryDisplaysResponseMessage))]
 [JsonSerializable(typeof(SessionApplyDisplayConfigRequestMessage))]
 [JsonSerializable(typeof(SessionApplyDisplayConfigResponseMessage))]
+[JsonSerializable(typeof(SessionQueryGHelperRequestMessage))]
+[JsonSerializable(typeof(SessionQueryGHelperResponseMessage))]
+[JsonSerializable(typeof(SessionApplyGHelperRequestMessage))]
+[JsonSerializable(typeof(SessionApplyGHelperResponseMessage))]
 public sealed partial class SessionJsonContext : JsonSerializerContext
 {
 }

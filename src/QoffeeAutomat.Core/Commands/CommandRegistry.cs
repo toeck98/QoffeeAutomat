@@ -26,6 +26,8 @@ public sealed class CommandRegistry : IDisposable
     private Dictionary<string, CommandDocument> _appById = new(StringComparer.Ordinal);
     private IReadOnlyList<DisplayProfileDocument> _displayProfiles = [];
     private IReadOnlyList<CommandDocument> _displayCommands = [];
+    private IReadOnlyList<GHelperProfileDocument> _ghelperProfiles = [];
+    private IReadOnlyList<CommandDocument> _ghelperCommands = [];
     private IReadOnlyList<CommandDocument> _generatedCommands = [];
     private bool _notifyPending;
     private Task? _pump;
@@ -108,8 +110,24 @@ public sealed class CommandRegistry : IDisposable
     }
 
     /// <summary>
-    /// The generated commands that the manifest announces next to the stored ones: <see cref="AppCommands"/> and <see cref="DisplayCommands"/>.
-    /// The list is replaced, never changed, so a reader can compare it by reference to find out whether anything changed.
+    /// The command that the G-Helper profiles provide (<c>agent_ghelper_profile</c>, PLAN.md S06, D-057, T728), with the same rules as
+    /// <see cref="DisplayCommands"/>.
+    /// </summary>
+    public IReadOnlyList<CommandDocument> GHelperCommands
+    {
+        get
+        {
+            Refresh(markPending: true);
+            lock (_gate)
+            {
+                return _ghelperCommands;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The generated commands that the manifest announces next to the stored ones: <see cref="AppCommands"/>, <see cref="DisplayCommands"/> and
+    /// <see cref="GHelperCommands"/>. The list is replaced, never changed, so a reader can compare it by reference to find out whether anything changed.
     /// </summary>
     public IReadOnlyList<CommandDocument> GeneratedCommands
     {
@@ -123,7 +141,7 @@ public sealed class CommandRegistry : IDisposable
         }
     }
 
-    /// <summary>Finds a command: a stored one, the command of a mode group, the command of a managed app, the display profile command, or one of the <see cref="SystemCommands"/>.</summary>
+    /// <summary>Finds a command: a stored one, the command of a mode group, the command of a managed app, the command of the display or G-Helper profiles, or one of the <see cref="SystemCommands"/>.</summary>
     /// <param name="id">The command id.</param>
     /// <returns>The document, or null when there is no such command.</returns>
     public CommandDocument? TryGet(string id)
@@ -140,6 +158,7 @@ public sealed class CommandRegistry : IDisposable
                 ?? _modeById.GetValueOrDefault(id)
                 ?? _appById.GetValueOrDefault(id)
                 ?? _displayCommands.FirstOrDefault(command => string.Equals(command.Id, id, StringComparison.Ordinal))
+                ?? _ghelperCommands.FirstOrDefault(command => string.Equals(command.Id, id, StringComparison.Ordinal))
                 ?? SystemCommands.TryGet(id);
         }
     }
@@ -208,7 +227,7 @@ public sealed class CommandRegistry : IDisposable
         {
             await foreach (ConfigChange change in _subscription.Changes.ReadAllAsync(cancellationToken))
             {
-                if (change.Kind is not (ConfigKind.Command or ConfigKind.Mode or ConfigKind.App or ConfigKind.Display))
+                if (change.Kind is not (ConfigKind.Command or ConfigKind.Mode or ConfigKind.App or ConfigKind.Display or ConfigKind.GHelper))
                 {
                     continue;
                 }
@@ -239,13 +258,15 @@ public sealed class CommandRegistry : IDisposable
         IReadOnlyList<ModeGroupDocument> groups = _config.Effective.List<ModeGroupDocument>();
         IReadOnlyList<AppDocument> apps = _config.Effective.List<AppDocument>();
         IReadOnlyList<DisplayProfileDocument> displays = _config.Effective.List<DisplayProfileDocument>();
+        IReadOnlyList<GHelperProfileDocument> ghelperProfiles = _config.Effective.List<GHelperProfileDocument>();
         lock (_gate)
         {
             bool commandsChanged = !SameDocuments(_commands, current);
             bool groupsChanged = !SameDocuments(_groups, groups);
             bool appsChanged = !SameDocuments(_apps, apps);
             bool displaysChanged = !SameDocuments(_displayProfiles, displays);
-            if (!commandsChanged && !groupsChanged && !appsChanged && !displaysChanged)
+            bool ghelperChanged = !SameDocuments(_ghelperProfiles, ghelperProfiles);
+            if (!commandsChanged && !groupsChanged && !appsChanged && !displaysChanged && !ghelperChanged)
             {
                 return;
             }
@@ -283,7 +304,17 @@ public sealed class CommandRegistry : IDisposable
                 && !_appById.ContainsKey(displayCommand.Id)
                     ? [displayCommand]
                     : [];
-            _generatedCommands = [.. _appCommands, .. _displayCommands];
+
+            // The command of the G-Helper profiles (T728), with the same rule.
+            _ghelperProfiles = ghelperProfiles;
+            CommandDocument? ghelperCommand = GHelper.GHelperProfileCommands.Generate(ghelperProfiles);
+            _ghelperCommands = ghelperCommand is not null
+                && !_byId.ContainsKey(ghelperCommand.Id)
+                && !_modeById.ContainsKey(ghelperCommand.Id)
+                && !_appById.ContainsKey(ghelperCommand.Id)
+                    ? [ghelperCommand]
+                    : [];
+            _generatedCommands = [.. _appCommands, .. _displayCommands, .. _ghelperCommands];
             _notifyPending |= markPending;
         }
     }
